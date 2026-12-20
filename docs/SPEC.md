@@ -1,0 +1,218 @@
+# SPEC — Harborfall (working title)
+
+Original browser game in the "trade, build, settle" genre. Single-player (1 human + 3 bots) in v1; the engine is
+server-authoritative-ready so online play can be added without rewriting rules.
+
+Working title lives in ONE constant: `GAME_TITLE` in `src/config.ts`. No third-party names, logos, art or card text anywhere.
+
+Status: **Phase 1 of 5** (engine core, no visuals). Phases: 1 engine core · 2 remaining rules · 3 bots · 4 render/UI · 5 polish/online-prep.
+
+---
+
+## 1. Rules (full set; Phase column says when implemented)
+
+### 1.1 Components
+
+| Item               | Value                                                                                             | Phase                    |
+| ------------------ | ------------------------------------------------------------------------------------------------- | ------------------------ |
+| Terrains           | 4 forest (wood), 4 pasture (wool), 4 fields (grain), 3 hills (brick), 3 mountains (ore), 1 desert | 1                        |
+| Number tokens (18) | 2,3,3,4,4,5,5,6,6,8,8,9,9,10,10,11,11,12; desert has none                                         | 1                        |
+| Robber             | starts on desert                                                                                  | 1                        |
+| Harbors (9)        | 4 generic 3:1, plus one 2:1 per resource (5); each touches 2 coastal vertices                     | 1                        |
+| Bank               | 19 of each resource                                                                               | 1                        |
+| Pieces per player  | 5 settlements, 4 cities, 15 roads                                                                 | 1 (limits), 2 (building) |
+| Dev deck (25)      | 14 knight, 5 victory point, 2 road building, 2 year of plenty, 2 monopoly                         | 1 (deck built), 2 (play) |
+
+Display names (UI only, in `src/config.ts`, engine uses ids): knight → "Warden", road_building → "Surveyor",
+year_of_plenty → "Harvest Festival", monopoly → "Grand Bazaar", victory_point → one of Lighthouse / Library /
+Market Hall / Observatory / Guildhall (flavor only).
+
+### 1.2 Costs
+
+road = 1 brick + 1 wood · settlement = brick + wood + wool + grain · city = 2 grain + 3 ore · dev card = ore + wool + grain.
+
+### 1.3 Setup (Phase 1)
+
+- Snake order by seat: `0,1,2,3,3,2,1,0` (setup_forward then setup_backward).
+- Each turn: place 1 settlement, then 1 road touching THAT settlement. Nothing else is allowed.
+- Distance rule: a settlement may not be placed on a vertex adjacent to any existing settlement/city (any owner). No road connection needed in setup.
+- Second (backward) settlement grants 1 resource per adjacent producing hex (a hex counted once per adjacency; desert gives nothing), paid from the bank.
+- After the last setup road (seat 0), phase becomes `roll` for seat 0.
+
+### 1.4 Turn (Phase 1 dice/production; rest Phase 2)
+
+1. `roll`: current player rolls 2d6 (from the in-state RNG). (Phase 2: a knight may be played before rolling.)
+2. Non-7: every hex with that token and without the robber produces: settlement 1, city 2 of its resource to the owner.
+3. Bank shortage: if the bank cannot pay the full amount owed for a resource, nobody receives that resource, UNLESS exactly one player is owed it — then that player gets whatever the bank has left (up to what they are owed). Resources are evaluated independently.
+4. 7: no production. Players with more than 7 cards discard half rounded down (`discard`), roller moves robber (`move_robber`), steals one random card from an adjacent opponent (`steal`), then `main`.
+5. `main`: build, trade, play dev cards, then end turn (→ next seat, `roll`).
+
+### 1.5 Remaining rules (Phase 2, recorded now)
+
+- **Build road**: connects to own road or own building; not through an opponent's settlement/city. Cost 1 brick + 1 wood. Piece limits enforced.
+- **Build settlement**: distance rule + must touch one of the player's own roads. **City**: upgrade own settlement; the settlement piece returns to supply.
+- **Bank trade**: 4:1; 3:1 with a generic harbor; 2:1 with the matching resource harbor (owning a settlement/city on a harbor vertex).
+- **Player trade**: current player offers; others accept/decline; only the current player trades in v1 (no trades between two non-active players). Bots may counter-offer later.
+- **Dev cards**: bought from the top of the hidden deck; cannot be played the turn bought (except victory point cards, which only count at win-check); max one non-VP card played per turn; knight may be played before the roll.
+  - Knight: move robber + steal. Road building: 2 free roads. Year of plenty: take any 2 resources from bank (bank shortage applies). Monopoly: name a resource, all others give all of it.
+- **Robber**: must move to a different hex; steal is random from one adjacent opponent with ≥1 card.
+- **Longest road**: ≥5 continuous roads, 2 VP, longest holder keeps it on ties; an opponent's settlement/city can cut a chain; recomputed after every road/building.
+- **Largest army**: ≥3 played knights, strictly more than the holder to take it, 2 VP.
+- **Victory**: 10 VP (settlement 1, city 2, longest road 2, largest army 2, hidden VP cards 1 each). Checked only on the ACTIVE player's turn (after each of their actions); a player who reaches 10 off-turn wins on their own next action. Then phase `game_over`.
+
+---
+
+## 2. Architecture
+
+Layers (arrows = "may import"): `app → ui → render → engine`, `app → bots → engine`. `engine` imports nothing from the other folders.
+
+- **Engine** is pure: no DOM, no Pixi, no timers, no `Date.now`, no `Math.random`. Enforced by ESLint (`no-restricted-globals`, `no-restricted-properties`, `no-restricted-imports`).
+- **State** is plain JSON: objects, arrays, numbers, strings, booleans, null. No classes, Maps, Sets, undefined-holes. `JSON.parse(JSON.stringify(s))` must deep-equal `s` (tested).
+- **Static topology** (vertex/edge/adjacency tables, derived from the fixed 19-hex layout) is NOT in state. It is computed once at module load and cached; state refers to it by integer index. This keeps state small and the topology identical on client and server.
+- **Single entry point**: `applyAction(state, action) → { ok: true, state, events } | { ok: false, error: { code, message } }`. Never mutates input (copy-on-write; tests freeze inputs with deep `Object.freeze`).
+- **Runtime validation**: actions arrive as `unknown`-capable JSON; `parseAction(raw: unknown)` validates shape (hand-written guards, no `any`, no dependency) before `applyAction` checks rules. `applyAction` accepts `Action` (typed) and also re-validates player/phase/legality.
+- **RNG**: mulberry32, one uint32 in `state.rng`. Every random draw returns `[value, nextRngState]`; dice, shuffles, steals, dev-deck shuffle all go through it. Same seed + same actions ⇒ identical final state.
+- **State hash**: `hashState(state)` = FNV-1a 53-bit-safe (cyrb53) over canonical JSON (sorted keys). Used by determinism tests and future client/server desync checks.
+- **Redaction**: `viewFor(state, playerId)` → `PlayerView`: own hand and dev cards in full, others as counts; dev deck reduced to a count; RNG state removed; the log of events filtered the same way (Phase 2).
+- **Legal actions**: `getLegalActions(state, playerId) → Action[]`; the bot layer and the UI (highlighting) use ONLY this plus `applyAction`.
+
+### 2.1 Folder layout
+
+```
+docs/SPEC.md            this file
+CLAUDE.md               working conventions
+src/config.ts           GAME_TITLE, display names (UI/app only; engine does not import it)
+src/engine/
+  types.ts              all state/action/event/error types
+  rng.ts                mulberry32 + helpers (nextInt, shuffle, rollDie)
+  hex.ts                axial coords, hex list, corner geometry
+  topology.ts           vertex/edge ids, adjacency tables (cached singleton)
+  boardGen.ts           generateBoard(rng) -> Board + validateBoard()
+  state.ts              createGame(options) initial state
+  actions.ts            parseAction (runtime validation)
+  reducer.ts            applyAction state machine; setup, dice, production, robber flow, victory check
+  legal.ts              getLegalActions
+  view.ts               viewFor
+  hash.ts               canonical JSON + hashState
+  index.ts              public API barrel (only thing other layers import)
+src/bots/  src/render/  src/ui/  src/app/      empty placeholders (index.ts with a comment) until Phases 3-4
+tests/engine/*.test.ts  one file per module + rules + determinism + boardgen-10k
+```
+
+### 2.2 Hex model & ids
+
+- Axial `(q, r)`, **pointy-top**, radius 2 ⇒ 19 hexes (`max(|q|,|r|,|q+r|) ≤ 2`). Hex index = position in a fixed row-major list (row r = -2..2, q ascending) → `hexes[0..18]`.
+- Corner geometry in an **integer lattice** (no floats): hex center `(x,y) = (2q + r, 3r)`; corner offsets `(0,-2) (1,-1) (1,1) (0,2) (-1,1) (-1,-1)`. A vertex is the unique `(x,y)`; deduplication gives exactly 54 vertices. Vertex ids = rank after sorting by `(y, x)` ⇒ stable, deterministic ids 0..53.
+- Edge = unordered pair of adjacent vertices; id = rank after sorting by `(min,max)` ⇒ ids 0..71.
+- Tables: `hexVertices[h]` (6), `vertexHexes[v]` (1–3), `vertexEdges[v]` (2–3), `edgeVertices[e]` (2), `vertexNeighbors[v]` (2–3), `edgeHexes[e]` (1–2), `edgeNeighbors[e]` (adjacent edges, needed for roads/longest road in Phase 2), `coastEdges` ordered clockwise (30 edges).
+- Tests assert counts (54/72/30 coast), degree distributions, and symmetry of every table.
+
+### 2.3 Board generation (`generateBoard(rngState)`)
+
+1. Shuffle the 19-terrain multiset into the hex slots.
+2. Shuffle the 18 tokens onto the non-desert hexes. **Constraint**: no two hexes holding {6,8} tokens (6-6, 8-8, 6-8) are adjacent. On violation, reshuffle the tokens only (terrains stay), bounded to `MAX_TOKEN_RETRIES = 200`; on exhaustion reshuffle terrains too and retry (outer bound 20), finally throw. (Expected: ≈ a few retries; measured in the 10k test.)
+3. Harbors: walk the 30 coast edges clockwise from a seeded random start; place 9 harbors at fixed gaps `[3,3,4]×3` (sum = 30) so no two harbors share a vertex; shuffle the 9 harbor types (4 generic + 5 resource) over the 9 slots. Each harbor stores its edge id and its 2 vertex ids.
+4. Robber hex = the desert.
+   Perf budget: < 5 ms average per board (topology is cached; generation touches only small arrays).
+
+### 2.4 State (sketch; final in `types.ts`)
+
+```ts
+type PlayerId = 0 | 1 | 2 | 3; // seat index
+type Resource = 'wood' | 'brick' | 'wool' | 'grain' | 'ore';
+type Hand = Record<Resource, number>;
+type Phase =
+  | 'setup_forward'
+  | 'setup_backward'
+  | 'roll'
+  | 'discard'
+  | 'move_robber'
+  | 'steal'
+  | 'main'
+  | 'game_over';
+interface GameState {
+  v: 1;
+  rng: number;
+  phase: Phase;
+  current: PlayerId;
+  turnNumber: number;
+  setup: { step: number; pendingRoadFrom: number | null }; // step 0..7, vertex awaiting its road
+  board: {
+    hexes: { terrain: Terrain; token: number | null }[];
+    harbors: { type: HarborType; edge: number; vertices: [number, number] }[];
+    robber: number;
+  };
+  vertices: ({ owner: PlayerId; kind: 'settlement' | 'city' } | null)[]; // length 54
+  edges: (PlayerId | null)[]; // length 72
+  bank: Hand;
+  devDeck: DevCard[]; // top = last
+  players: {
+    hand: Hand;
+    devCards: DevCard[];
+    piecesLeft: { settlement: number; city: number; road: number };
+    knightsPlayed: number;
+  }[];
+  lastRoll: [number, number] | null;
+  discardsOwed: number[]; // per seat, 0 when none
+  winner: PlayerId | null;
+}
+```
+
+Config (player count 4, VP target 10) is passed to `createGame({ seed, playerCount?: 4 })`; v1 UI always uses 4.
+
+### 2.5 Actions (Phase 1 implemented unless noted)
+
+| Action                                    | Phase allowed | Notes                                   |
+| ----------------------------------------- | ------------- | --------------------------------------- |
+| `place_setup_settlement {player, vertex}` | setup_*       | distance rule; at most one pending road |
+| `place_setup_road {player, edge}`         | setup_*       | must touch the just-placed settlement   |
+| `roll_dice {player}`                      | roll          | dice from RNG                           |
+| `end_turn {player}`                       | main          | minimal in Ph1 so games can proceed     |
+| `discard {player, cards}`                 | discard       | see Open Question 1                     |
+| `move_robber {player, hex}`               | move_robber   | see Open Question 1                     |
+| `steal {player, victim}`                  | steal         | see Open Question 1                     |
+| `build_*, trade_*, buy/play_dev_card, …`  | main          | Phase 2                                 |
+
+Errors: `{code: 'WRONG_PHASE'|'NOT_YOUR_TURN'|'INVALID_ACTION'|'ILLEGAL_PLACEMENT'|'DISTANCE_RULE'|'NOT_CONNECTED'|'OCCUPIED'|'GAME_OVER'|…, message}`.
+
+### 2.6 Events (emitted by `applyAction`; used by animation and logs)
+
+`setup_settlement_placed`, `setup_road_placed`, `setup_resources_granted {player, resources}`, `turn_started {player}`, `phase_changed {from,to}`, `dice_rolled {player, dice}`, `resources_produced {player, resource, amount, hex}` (one per player×resource), `production_blocked {resource, owed, reason:'bank_shortage'}`, `bank_partial_payout {resource, player, amount}`, `robber_moved`, `card_stolen` (card hidden in redacted view), `player_discarded`, `game_won`.
+
+---
+
+## 3. Decisions and reasons
+
+| Decision                                                  | Reason                                                                                           |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Topology outside state, referenced by index               | Small serializable state; identical tables on client/server; no cycles in JSON                   |
+| Arrays indexed by vertex/edge id instead of maps          | JSON-safe, deterministic ordering, O(1)                                                          |
+| mulberry32 with a single uint32                           | Trivial to serialize; quality sufficient for dice/shuffle; 4B states acceptable for a board game |
+| RNG draws thread `rngState` explicitly                    | Pure functions, deterministic replays                                                            |
+| Integer lattice for hex corners                           | Avoids float rounding in vertex dedupe                                                           |
+| Fixed harbor slots, shuffled types                        | Guarantees harbors never overlap and are evenly spread; avoids a long reject loop                |
+| Reshuffle tokens (not terrains) on 6/8 conflict           | Fast convergence, bounded retries                                                                |
+| Seat 0 starts; "random first player" is an app concern    | Keeps engine deterministic and simple; UI can rotate seat labels                                 |
+| `parseAction(unknown)` hand-written, no schema library    | No dependencies; needed for future network input                                                 |
+| Seed lives in `createGame`; engine never reads clocks     | Replays and server authority                                                                     |
+| Vitest + v8 coverage, threshold 90% lines on `src/engine` | Matches the acceptance criteria                                                                  |
+| Plain Vite vanilla-ts template, no UI framework           | Per brief                                                                                        |
+
+## 4. Test plan (Vitest)
+
+- topology: counts, symmetry, degrees, coast ring; hex adjacency.
+- boardGen: 10,000 boards validated (terrain counts, token multiset, no adjacent 6/8, 9 harbors on coast, no shared vertex between harbors, harbor type counts, robber on desert); timing average < 5 ms.
+- setup: snake order, distance rule (adjacent rejected, distance-2 accepted, any owner), corner & coast vertices, road must touch pending settlement, wrong player/phase rejected, second settlement grants resources (desert, coastal vertex with 1 hex, 3-hex corner), bank decreases, phase transitions to `roll`.
+- dice/production: settlement 1 / city 2, robber blocks hex, several players, bank shortage (nobody paid; single-owed player gets remainder; independent per resource), 7 behavior.
+- immutability (deep-frozen input), JSON round-trip, `viewFor` redaction, `getLegalActions` agrees with `applyAction` (every legal action succeeds; sampled illegal ones fail).
+- determinism: 100 seeds, random-legal-action playthrough, identical `hashState`; also replay-from-log equality.
+
+## 5. Commit plan (one logical change each)
+
+1. docs: SPEC + CLAUDE · 2. scaffold (Vite/TS/Vitest/ESLint/Prettier) · 3. types + rng + hash · 4. hex & topology · 5. board generation + 10k test · 6. state/createGame + view · 7. action parsing + reducer skeleton · 8. setup phase · 9. dice + production + bank shortage · 10. legal actions · 11. determinism + coverage gate · 12. handoff notes.
+
+## 6. Open questions (answers needed before coding)
+
+1. **Roll of 7 in Phase 1.** Brief lists `discard / move_robber / steal` in the state machine but assigns the rules to Phase 2. Recommendation: implement the robber flow now (small, tightly coupled to the dice), leave dev cards/trade/building to Phase 2. Otherwise a 7 would dead-end the state machine.
+2. **First player.** Seat 0 always starts (recommended) vs. seed-chosen start seat.
+3. **Harbor placement.** Fixed 3-3-4 slot pattern with shuffled types (recommended) vs. fully random coast positions.
