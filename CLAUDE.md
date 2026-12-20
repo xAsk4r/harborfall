@@ -44,6 +44,7 @@ npm run lint
 npm run format
 npm test            # vitest run
 npm run coverage    # vitest run --coverage
+npm run sim -- --games 1000 --seed 1   # RandomBot simulation + invariants
 ```
 
 ## Style
