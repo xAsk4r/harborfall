@@ -312,3 +312,71 @@ Art direction lives in `docs/ART.md`; every visual number lives in `src/render/t
 - **Tests**: Playwright (system Edge, production build) plays three seeded games to `game_over`
   through the UI, plus reload-hash and QA scenarios. `?dev=1` exposes `window.__hf` for them.
 - **Online multiplayer path**: see README.
+
+## 11. Phase 6 design: expansion mode, core engine (PLAN, awaiting approval)
+
+Mechanics only. Original names (ids in code, Arabic and English in `src/ui/i18n`; no UI work in this phase):
+
+| Mechanic           | Id in code                                                    | English                    | Arabic                      |
+| ------------------ | ------------------------------------------------------------- | -------------------------- | --------------------------- |
+| commodities        | `fabric`, `ingot`, `scroll`                                   | Fabric, Ingot, Scroll      | قماش، سبيكة، مخطوطة         |
+| improvement tracks | `commerce`, `council`, `academy`                              | Commerce, Council, Academy | التجارة، المجلس، الأكاديمية |
+| knights            | `warden` (level 1/2/3)                                        | Warden, Veteran, Champion  | حارس، محارب، بطل            |
+| barbarians         | `raiders`                                                     | Raiders                    | الغزاة                      |
+| city walls         | `rampart`                                                     | Rampart                    | سور                         |
+| event die          | `omen die`: 3 `sail`, 3 `seal` (commerce / council / academy) | Omen die                   | نرد الفأل                   |
+| defender card      | `guardian`                                                    | Guardian medal             | وسام الحامي                 |
+| progress cards     | `boon`                                                        | Boon                       | منحة                        |
+
+### 11.1 Expansion rules (checked against the published rulebook, mechanics only)
+
+Legend: ✔ read in the official rulebook; ⚠ not found in the text I could read, my choice (see 11.2).
+
+1. **Win** at 13 VP (✔ target stays checked on the active player's turn, as in base).
+2. **Setup** ✔ same order as base. Round 1: settlement + road. Round 2 (reverse order): **city** + road. The second city pays **1 resource per adjacent producing hex** (resource cards only, no commodities, 1 not 2).
+3. **Dice** ✔ red + yellow + omen die. Order of resolution: (a) omen die first; (b) `sail`: raiders advance 1 space, and if they reach the last space the attack resolves now (before production); (c) `seal`: every player whose level on that track covers the red die gets a boon (**stub**: event only); (d) production by red+yellow; a 7 produces nothing.
+4. **Production** ✔ settlement: 1 resource as in base. City: forest 1 wood + 1 scroll; pasture 1 wool + 1 fabric; mountains 1 ore + 1 ingot; hills 2 brick; fields 2 grain. Robber hex produces nothing. Commodities count toward the hand limit.
+5. **Improvements** ✔ need ≥ 1 city on the board; level n costs n of the track's commodity (commerce: fabric, council: ingot, academy: scroll). A player who lost their last city keeps levels but cannot buy more until they own a city. Phase 6 caps at **level 3** (levels 4-5 and metropolises arrive in Phase 7). Seal coverage: level L covers red die 1..L+1 (level 0: none). Level-3 abilities: commerce: trade any **commodity** 2:1 with the bank; council: may promote champions-to-be (level 2 -> 3 knights); academy: if a non-7 roll gives the player no resource and no commodity, take 1 resource of choice from the bank.
+6. **Knights** ✔ 2 per level per player. Recruit (wool + ore) on an empty intersection that touches one of the player's roads; knights ignore the distance rule; arrives inactive. Activate: 1 grain. Promote 1->2 or 2->3: wool + ore; 2->3 needs council level 3; promotion keeps active state; once per knight per turn; allowed the turn it was built. An **active** knight may, once per activation: move along own roads (passing through own pieces) to an empty intersection; or displace a strictly weaker foe from an intersection reachable the same way; or chase the robber from an adjacent hex (any strength; robber moves to any hex, then steal as in base). After acting it becomes inactive. A knight cannot act on the turn it was activated (it may act first and be activated again later, but not act twice). A knight on an intersection blocks opponents from building a road through it and breaks their longest road, like a building. Your own knight must move away before you build on its intersection. Displaced knight: its owner moves it to any empty intersection connected by that owner's roads to the place it left, else it is removed; its state is unchanged. The displacer ends inactive.
+7. **Raiders** ✔ track of 7 spaces ⚠ (start at 0; `sail` +1; attack at 7). Strength = cities + metropolises on the board. Defense = sum of strengths of active knights. **Ties go to the defense** (defense ≥ strength). Defense wins: the single top contributor gets a guardian medal (+1 VP); tied top contributors get no medal and each draws a boon of choice (**stub**: event only). Raiders win: among players who own at least one non-metropolis city (players with no city or only a metropolis are immune and ignored when finding the lowest), each player tied for the lowest contribution (zero counts) loses one city (it becomes a settlement, its rampart is destroyed). Always afterwards: all knights become inactive and the ship returns to 0.
+8. **Ramparts** ✔ cost 2 brick; only under a city, one per city, max 3 per player; +2 to the discard threshold each (threshold 7 + 2 x ramparts; owners above it discard half, rounded down). Destroyed when the city is pillaged.
+9. **Robber lock** ✔ until the first attack: a 7 still triggers discards, but nobody moves the robber or steals, and knight chase is illegal. Base development cards and Largest Army do not exist in this mode.
+10. **Victory points**: settlement 1, city 2, longest road 2, guardian medal 1 each (metropolis and progress VP in Phase 7).
+
+### 11.2 Rule decisions
+
+| #   | Decision                                                                                                                                                           | Reason                                                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| D1  | Tied defense goes to the knights (the brief said only "defense wins").                                                                                             | ✔ rulebook: equal or greater wins.                                                         |
+| D2  | Immunity covers players with no cities as well as metropolis-only players.                                                                                         | ✔ rulebook.                                                                                |
+| D3  | Setup city pays resources only, 1 per hex.                                                                                                                         | ✔ rulebook; the brief's table (commodities, 2 for hills) applies to production, not setup. |
+| D4  | A knight activated this turn cannot act this turn; promotion limited to once per turn; recruit + activate in one turn is allowed.                                  | ✔ rulebook.                                                                                |
+| D5  | Commerce level 3 gives 2:1 for commodities only.                                                                                                                   | ✔ rulebook.                                                                                |
+| D6  | Academy ability triggers only when the player received no resources and no commodities, never on a 7.                                                              | ✔ rulebook.                                                                                |
+| D7  | The raiders attack resolves **before** production on the roll that moves the ship to space 7.                                                                      | ✔ event die is resolved first.                                                             |
+| D8  | The owner **chooses** which city is pillaged (new phase `pillage`, like discard); auto-picked when only one candidate.                                             | ⚠ not read; matches how I remember the game.                                               |
+| D9  | A displaced knight's owner chooses its new place (phase `relocate`); auto-resolved when 0 or 1 candidates. "Connected by roads" means the displaced owner's roads. | ✔ choice and removal; ⚠ whose roads.                                                       |
+| D10 | Track length 7.                                                                                                                                                    | ⚠                                                                                          |
+| D11 | Commodity supply 12 each; resources 19 each as in base; a shortage follows the base rule.                                                                          | ⚠ standard components.                                                                     |
+| D12 | Improvements cap at level 3 in this phase.                                                                                                                         | Level 4-5 only make sense with metropolises (Phase 7).                                     |
+| D13 | Metropolis exists in the data model as a flag on a city so the immunity and strength rules can be tested; nothing claims one yet.                                  | Needed by the acceptance test.                                                             |
+| D14 | Progress cards are events only (`boon_stub`): no deck, no prompts, so no "skip" action is needed in Phase 6.                                                       | Phase 7 adds deck and actions.                                                             |
+
+### 11.3 Data model and actions
+
+- `GameState.mode: 'base' | 'expansion'` and, only in expansion games, `exp: ExpansionState` (commodity hands, commodity bank, improvement levels, knights list, raiders position, first-attack flag, ramparts, guardian medals, `pillage`/`relocate` queues, per-turn knight flags).
+- **Hash identity (needs your decision)**: adding `mode` changes the canonical JSON of every base state, so base hashes would change. Option B (recommended): base states keep their exact current shape (`mode` absent means `'base'`, no `exp`), and the engine reads `state.mode ?? 'base'`; the base-1000-game hashes then stay identical. Option A: add `mode: 'base'` everywhere and treat the check as "same winners, turns and event stream", not the same hash.
+- Save file `v: 1 -> 2`: stores `mode`; v1 saves load as `base` (replay is unchanged).
+- New actions: `improve{track}`, `build_knight{vertex}`, `activate_knight{vertex}`, `promote_knight{vertex}`, `move_knight{from,to}` (displaces when `to` holds a weaker foe), `chase_robber{from,hex}` (then base `steal`), `build_rampart{vertex}`, `relocate_knight{vertex}`, `pillage_city{vertex}`; `roll_dice` rolls three dice; `bank_trade` accepts commodities as `give` at the commerce rate. All validated in `parseAction`.
+- Modules: `src/engine/expansion/{types,setup,dice,production,improvements,knights,raiders,ramparts,legal,view,invariants}.ts`, wired into the phase machine and reducer with `if (state.mode === 'expansion')` seams only.
+- `viewFor`: hidden = hands (resource, commodity), future boons; public = knights (level, active), improvement levels, raiders position, ramparts, medals.
+
+### 11.4 Invariants (added to `checkInvariants` and `npm run sim -- --mode expansion`)
+
+Per-resource and per-commodity supply (bank + hands) conserved; knights per level per player <= 2; raiders position in 0..6; every knight on a distinct empty intersection; ramparts <= 3 and each under a city; VP equals a from-scratch recount; no knight state flag on an absent knight.
+
+### 11.5 Tests and acceptance
+
+Every rule above gets at least one test. Raiders: 6+ cases (defense win; single top contributor; tied top contributors; raiders win; tied lowest contributors; metropolis-only player exempt), plus tie-goes-to-defense and no-city player immune. Base tests and the base seed-1 simulation must stay green. Expansion coverage >= 90% lines (separate threshold for `src/engine/expansion`).
+
+Risks: (1) random bots may rarely reach 13 VP, so the 10% cap-hit limit may need a lower VP target for the sim or a longer cap, which I would report instead of hiding; (2) D8-D11 are unverified and cheap to flip because each is one constant or one function.
