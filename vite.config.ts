@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // relative paths so dist/ works from any folder of a static host
+  base: './',
   // top-level await in src/app/main.ts
   build: { target: 'es2022' },
   test: {
