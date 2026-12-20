@@ -334,6 +334,9 @@
   transition: opacity 0.2s;
   pointer-events: none;
 }
+.hud-toast.info {
+  background: #1b4d5a;
+}
 .hud-toast.show {
   opacity: 1;
 }

@@ -151,8 +151,9 @@ export class Hud {
   }
 
   /** Short message for refused actions. */
-  toast(text: string): void {
+  toast(text: string, tone: 'error' | 'info' = 'error'): void {
     this.toastBox.textContent = text;
+    this.toastBox.classList.toggle('info', tone === 'info');
     this.toastBox.classList.add('show');
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => this.toastBox.classList.remove('show'), 3500);

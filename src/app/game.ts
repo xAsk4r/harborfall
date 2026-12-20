@@ -161,6 +161,27 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   function commit(action: Action): ActionError | null {
     const r = applyAction(state, action);
     if (!r.ok) return r.error;
+    // the human accepted someone else's offer: tell them how it ended, since the proposer decides
+    const waiting =
+      human !== null &&
+      state.trade !== null &&
+      state.trade.from !== human &&
+      state.trade.responses[human] === 'accept';
+    const proposer = state.trade?.from;
+    if (waiting || (action.type === 'accept_trade' && action.player === human)) {
+      const from = state.trade?.from ?? proposer;
+      for (const e of r.events) {
+        if (e.type === 'trade_completed' && from !== undefined)
+          hud.toast(
+            e.partner === human
+              ? t('trade.resultDone')
+              : t('trade.resultOther', { name: playerName(e.player) }),
+            e.partner === human ? 'info' : 'error',
+          );
+        if (e.type === 'trade_cancelled' && from !== undefined)
+          hud.toast(t('trade.resultCancelled', { name: playerName(from) }));
+      }
+    }
     const before = state;
     state = r.state;
     void before;
