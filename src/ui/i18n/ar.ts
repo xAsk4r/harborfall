@@ -1,6 +1,6 @@
 /** Every user-facing string lives here. Add `en.ts` with the same keys to localise later. */
 export const ar = {
-  'app.title': 'هاربرفول',
+  'app.title': 'خالد عبدالله بقصان ابو زهور',
   'app.tagline': 'ابنِ وتاجر واستوطن الجزيرة',
 
   'menu.new': 'لعبة جديدة',

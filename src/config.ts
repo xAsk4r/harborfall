@@ -1,5 +1,5 @@
 /** Working title: change it here only. */
-export const GAME_TITLE = 'Harborfall';
+export const GAME_TITLE = 'خالد عبدالله بقصان ابو زهور';
 
 /** Original display names for development cards (UI only; the engine uses ids). */
 export const DEV_CARD_NAMES = {

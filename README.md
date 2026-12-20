@@ -1,4 +1,4 @@
-# Harborfall (working title)
+# خالد عبدالله بقصان ابو زهور (game title)
 
 Original hex-island trade/build/settle game. Arabic-first (RTL), TypeScript, Vite, PixiJS, no UI framework.
 
