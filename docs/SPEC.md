@@ -282,3 +282,15 @@ Victory-point cards are never played; they count for the owner immediately (so b
   - Time budget: wide scans stop at `budgetMs` and use the best found so far.
 - **Benchmarks**: `npm run bench -- --games 500 --seed 1` (1 HeuristicBot vs 3 RandomBots with the heuristic seat rotating, then 4 HeuristicBots).
 - Known limit: the bot sees only public information, so it cannot target a monopoly or a steal by card type; it guesses from card counts.
+
+## 9. Phase 4 design (rendering)
+
+Art direction lives in `docs/ART.md`; every visual number lives in `src/render/theme.ts` (`DEFAULT_THEME`), so a reskin is a new `Theme` object.
+
+- **Layers** (`BoardRenderer`, `src/render/scene.ts`), back to front: table (TilingSprite of baked wood) → sea → tiles → tokens → harbors (these four are `cacheAsTexture`, drawn once) → roads (one Graphics, redrawn only when a road is added) → buildings (sprites, z-sorted by y) → robber → highlights → dev overlay → world effects; screen effects (dice, flying cards) sit above the world.
+- **Textures** (`textures.ts`) are generated once at start from Graphics: 2 variants per terrain, 10 tokens, 4×2 pieces, robber, shadow, 6 cards, 6 die faces, wood. No image files, no external URLs.
+- **No rules in render.** The renderer draws a `RenderState` (board, vertices, edges, robber) and animates engine events. Clickable spots come only from `pickableActions(getLegalActions(...), buildMode)` (`targets.ts`); build actions show only in their build mode.
+- **Event → animation**: `dice_rolled` → two dice tumble ~1 s and land on the engine's faces; `resources_produced` / `setup_resources_granted` / `bank_traded` / `card_stolen` / `dev_card_bought` / `monopoly_taken` → cards fly on arcs between hex, hand panel and bank; `built` / `setup_*_placed` → piece drops with an overshoot bounce; `robber_moved` → lift, arc, settle with a growing shadow. `prefers-reduced-motion` (or `?still=1`) makes every tween jump to its end.
+- **Sound**: `sound.play('dice'|'build'|'trade'|'robber'|'card'|'win')` hooks, no audio files; `sound.on(fn)` subscribes.
+- **Input**: drag to pan, wheel or pinch to zoom (0.8×–3× of fit), double-click to refit. Portrait screens fit the island and crop the sea frame.
+- **App** (`src/app/main.ts`): seat 0 is human, 1–3 HeuristicBots. Discards, steals and trade answers for the human are auto-played by the HeuristicBot for now; dev-card play and player trades have no UI yet (Phase 5). URL flags: `?demo=1` (4 bots), `&seed=N`, `&perf=30` (rAF frame-time probe → `window.__perf`), `&dev=1` or key D (dev overlay comparing highlights with `getLegalActions`), `&still=1`.
