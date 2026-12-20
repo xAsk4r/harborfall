@@ -294,3 +294,21 @@ Art direction lives in `docs/ART.md`; every visual number lives in `src/render/t
 - **Sound**: `sound.play('dice'|'build'|'trade'|'robber'|'card'|'win')` hooks, no audio files; `sound.on(fn)` subscribes.
 - **Input**: drag to pan, wheel or pinch to zoom (0.8×–3× of fit), double-click to refit. Portrait screens fit the island and crop the sea frame.
 - **App** (`src/app/main.ts`): seat 0 is human, 1–3 HeuristicBots. Discards, steals and trade answers for the human are auto-played by the HeuristicBot for now; dev-card play and player trades have no UI yet (Phase 5). URL flags: `?demo=1` (4 bots), `&seed=N`, `&perf=30` (rAF frame-time probe → `window.__perf`), `&dev=1` or key D (dev overlay comparing highlights with `getLegalActions`), `&still=1`.
+
+## 10. Phase 5 design (playable product)
+
+- **Layers**: `app/main.ts` shows the static menu first and loads `app/game.ts` (Pixi, bots) with a
+  dynamic `import()`. `ui` never imports the `render` barrel (only `render/theme`), so the menu paints
+  without Pixi. The UI only builds `Action`s from `getLegalActions` (plus free-form trade hands that
+  `applyAction` validates) and renders `viewFor`.
+- **Arabic / RTL**: `dir="rtl" lang="ar"`, one dictionary in `src/ui/i18n/ar.ts`, Tajawal (OFL)
+  self-hosted via `@fontsource/tajawal`, CSS logical properties. `npm run lint` also runs
+  `scripts/check-strings.ts`, which fails on Arabic text or hard-coded literals at text sinks outside
+  `src/ui/i18n`.
+- **Save**: after every action `{seed, actions, state, hash}` goes to localStorage. On load the
+  action log is replayed from `createGame({seed})`; the save is accepted only if the replayed hash
+  equals the stored state hash. Storage access is wrapped in try/catch; a bad save is ignored.
+- **Pacing**: bot delay fast/normal, "skip animations" (also follows `prefers-reduced-motion`).
+- **Tests**: Playwright (system Edge, production build) plays three seeded games to `game_over`
+  through the UI, plus reload-hash and QA scenarios. `?dev=1` exposes `window.__hf` for them.
+- **Online multiplayer path**: see README.

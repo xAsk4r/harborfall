@@ -1,0 +1,37 @@
+# Harborfall (working title)
+
+Original hex-island trade/build/settle game. Arabic-first (RTL), TypeScript, Vite, PixiJS, no UI framework.
+
+## Run, build, deploy
+
+```
+npm install
+npm run dev          # http://localhost:5173
+npm run build        # type-check + production bundle in dist/
+npm run preview      # serve dist/ locally
+```
+
+`dist/` is plain static files (relative asset paths): upload it to any static host (GitHub Pages, Netlify, S3, nginx). No server is needed.
+
+## Checks
+
+```
+npm run lint         # eslint + hard-coded string check
+npm run typecheck
+npm test             # engine/bot/render unit tests
+npm run coverage
+npm run e2e          # Playwright; needs Microsoft Edge installed; builds and serves dist/ itself
+```
+
+Add `?dev=1` to the URL for test hooks and the highlight overlay. `?demo=1&seed=N` watches four bots.
+
+## Online multiplayer roadmap
+
+The engine is already shaped for it: `applyAction(state, action)` is pure and deterministic,
+state is plain JSON, randomness lives in `state.rng`, and `viewFor(state, seat)` redacts hidden info.
+
+1. Run the same engine in a small server (Node/Deno/Cloudflare Durable Object) holding the one true `GameState` per room.
+2. Clients send `Action`s over WebSocket; the server validates with `parseAction` + `applyAction`, then broadcasts `redactEvent` events and `viewFor` snapshots per seat. Never send the full state or the dev deck.
+3. Turn the controller's `commit()` into "send, then apply the server's reply"; keep bots as server-side seats for empty chairs (`nextActor` + `decideSync`).
+4. Reconnect: the action log + `hashState` already give resume and desync detection (client sends its hash, server answers with a snapshot on mismatch).
+5. Add seat tokens, a lobby, per-action timers (trade offers need a timeout), and spectator views (`viewFor` with no seat).
