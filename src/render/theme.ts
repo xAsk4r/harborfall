@@ -43,7 +43,7 @@ export interface Theme {
     readonly hot: number;
     readonly radius: number;
   };
-  readonly resource: Readonly<Record<Resource, { readonly color: number; readonly label: string }>>;
+  readonly resource: Readonly<Record<Resource, { readonly color: number }>>;
   readonly harbor: {
     readonly badge: number;
     readonly ink: number;
@@ -97,11 +97,11 @@ export const DEFAULT_THEME: Theme = {
   },
   token: { face: 0xf4ead2, rim: 0xb9a57c, ink: 0x2b2118, hot: 0xb3261e, radius: 0.3 },
   resource: {
-    wood: { color: 0x3f7a3a, label: 'Wood' },
-    brick: { color: 0xc0643a, label: 'Brick' },
-    wool: { color: 0x8fc75a, label: 'Wool' },
-    grain: { color: 0xe3b745, label: 'Grain' },
-    ore: { color: 0x8a8f99, label: 'Ore' },
+    wood: { color: 0x3f7a3a },
+    brick: { color: 0xc0643a },
+    wool: { color: 0x8fc75a },
+    grain: { color: 0xe3b745 },
+    ore: { color: 0x8a8f99 },
   },
   harbor: {
     badge: 0xf4ead2,

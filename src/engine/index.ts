@@ -10,3 +10,5 @@ export { TOPOLOGY, VERTEX_COUNT, EDGE_COUNT, HEX_COUNT } from './topology';
 export { checkInvariants } from './invariants';
 export { longestRoadLength } from './awards';
 export { nextInt } from './rng';
+export { COST as BUILD_COSTS, bankRatio } from './core';
+export { handTotal, emptyHand, PLAYER_COUNT } from './state';

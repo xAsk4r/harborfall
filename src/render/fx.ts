@@ -25,6 +25,9 @@ interface Running {
 export class Tweener {
   private running: Running[] = [];
 
+  /** Playback speed multiplier: 2 makes every tween take half as long. */
+  speed = 1;
+
   constructor(
     ticker: Ticker,
     public reduced: boolean,
@@ -43,7 +46,7 @@ export class Tweener {
     }
     update(0);
     return new Promise((resolve) =>
-      this.running.push({ elapsed: 0, duration, update, ease, resolve }),
+      this.running.push({ elapsed: 0, duration: duration / this.speed, update, ease, resolve }),
     );
   }
 

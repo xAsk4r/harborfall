@@ -47,6 +47,10 @@ export interface RendererOptions {
   /** Space (px) covered by HUD on each side, kept clear when fitting the board. */
   readonly insets?: () => { top: number; right: number; bottom: number; left: number };
   readonly reducedMotion?: boolean;
+  /** Accessible name of the canvas (Arabic text supplied by the app). */
+  readonly label?: string;
+  /** Keyboard focus moved to a legal spot (index is 1-based), or none are available. */
+  readonly onFocus?: (f: (Pick & { index: number; total: number }) | null) => void;
 }
 
 export interface DevReport {
@@ -93,6 +97,9 @@ export class BoardRenderer {
   private board: Board;
   private highlighted = new Set<string>();
   private onPick: ((p: Pick) => void) | null = null;
+  private order: Pick[] = [];
+  private focusIdx = -1;
+  private focusRing = new Graphics();
   private dragged = false;
   private userView = false;
 
@@ -121,13 +128,30 @@ export class BoardRenderer {
       background: (opts.theme ?? DEFAULT_THEME).table.base,
     });
     host.appendChild(app.canvas);
+    app.canvas.tabIndex = 0;
+    app.canvas.setAttribute('role', 'application');
+    if (opts.label) app.canvas.setAttribute('aria-label', opts.label);
     const r = new BoardRenderer(app, state, opts);
-    window.addEventListener('resize', () => r.fit());
+    r.onResize = () => r.fit();
+    window.addEventListener('resize', r.onResize);
     return r;
+  }
+
+  private onResize: (() => void) | null = null;
+
+  /** Frees GPU memory and listeners; the renderer cannot be used afterwards. */
+  destroy(): void {
+    if (this.onResize) window.removeEventListener('resize', this.onResize);
+    this.app.destroy(true, { children: true, texture: true });
   }
 
   set reducedMotion(on: boolean) {
     this.tween.reduced = on;
+  }
+
+  /** 1 = normal, 2 = twice as fast. */
+  set speed(x: number) {
+    this.tween.speed = x;
   }
 
   get animating(): boolean {
@@ -766,6 +790,7 @@ export class BoardRenderer {
     this.highlights.removeChildren().forEach((c) => c.destroy());
     this.highlighted.clear();
     this.onPick = onPick;
+    this.order = [];
     const { theme, L } = this;
     const gold = theme.highlight.color;
     const add = (g: Graphics, kind: Pick['kind'], id: number) => {
@@ -778,6 +803,7 @@ export class BoardRenderer {
       });
       this.highlights.addChild(g);
       this.highlighted.add(`${kind}:${id}`);
+      this.order.push({ kind, id });
     };
     for (const h of targets.hexes) {
       const g = new Graphics();
@@ -810,6 +836,70 @@ export class BoardRenderer {
       add(g, 'vertex', v);
     }
     this.highlights.alpha = 1;
+    // reading order for keyboard users: top to bottom, then along the row
+    const at = (p: Pick) =>
+      p.kind === 'vertex' ? L.vertex(p.id) : p.kind === 'edge' ? L.edge(p.id) : L.hex(p.id);
+    this.order.sort((a, b) => at(a).y - at(b).y || at(a).x - at(b).x);
+    this.focusRing = new Graphics();
+    this.focusRing.eventMode = 'none';
+    this.highlights.addChild(this.focusRing);
+    this.focusIdx = this.order.length > 0 && this.canvasFocused ? 0 : -1;
+    this.drawFocus();
+  }
+
+  private get canvasFocused(): boolean {
+    return document.activeElement === this.app.canvas;
+  }
+
+  private drawFocus(): void {
+    const g = this.focusRing;
+    g.clear();
+    const p = this.order[this.focusIdx];
+    if (!p || !this.canvasFocused) return;
+    const w =
+      p.kind === 'vertex'
+        ? this.L.vertex(p.id)
+        : p.kind === 'edge'
+          ? this.L.edge(p.id)
+          : this.L.hex(p.id);
+    const r = p.kind === 'hex' ? 46 : 30;
+    g.circle(w.x, w.y, r).stroke({ width: 7, color: 0x111111 });
+    g.circle(w.x, w.y, r).stroke({ width: 3.5, color: 0xffffff });
+  }
+
+  private emitFocus(): void {
+    const p = this.order[this.focusIdx];
+    this.opts.onFocus?.(p ? { ...p, index: this.focusIdx + 1, total: this.order.length } : null);
+  }
+
+  private setupKeyboard(): void {
+    const c = this.app.canvas;
+    c.addEventListener('focus', () => {
+      this.focusIdx = this.order.length > 0 ? 0 : -1;
+      this.drawFocus();
+      this.emitFocus();
+    });
+    c.addEventListener('blur', () => this.drawFocus());
+    c.addEventListener('keydown', (e) => {
+      const n = this.order.length;
+      if (
+        e.key === 'ArrowRight' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'ArrowUp'
+      ) {
+        e.preventDefault();
+        if (n === 0) return;
+        const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+        this.focusIdx = (this.focusIdx + step + n) % n;
+        this.drawFocus();
+        this.emitFocus();
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        const p = this.order[this.focusIdx];
+        if (p) this.onPick?.(p);
+      }
+    });
   }
 
   /** Dev check: marks every expected target and compares it with what is highlighted. */
@@ -848,6 +938,7 @@ export class BoardRenderer {
   }
 
   private setupInput(): void {
+    this.setupKeyboard();
     const { app, world } = this;
     app.stage.eventMode = 'static';
     app.stage.hitArea = app.screen;

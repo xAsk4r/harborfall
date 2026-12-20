@@ -7,15 +7,17 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
+    "lint": "eslint . && tsx scripts/check-strings.ts",
     "format": "prettier --write .",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "sim": "tsx scripts/sim.ts",
-    "bench": "tsx scripts/bench.ts"
+    "bench": "tsx scripts/bench.ts",
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
@@ -28,6 +30,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@fontsource/tajawal": "^5.3.1",
     "pixi.js": "^8.24.0"
   }
 }
