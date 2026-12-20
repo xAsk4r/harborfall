@@ -1,4 +1,11 @@
-import { createRandomBot } from '../src/bots';
+import {
+  type Bot,
+  type BotRng,
+  createBotRng,
+  createRandomBot,
+  decideSync,
+  nextActor,
+} from '../src/bots';
 import {
   applyAction,
   checkInvariants,
@@ -6,8 +13,6 @@ import {
   getLegalActions,
   viewFor,
   type Action,
-  type GameState,
-  type PlayerId,
 } from '../src/engine';
 
 const arg = (name: string, def: number): number => {
@@ -20,17 +25,6 @@ const TURN_CAP = arg('cap', 500);
 /** How often each rule fired across all games: shows the simulation exercises the rules. */
 const tally: Record<string, number> = {};
 
-/** Who must act: discarding players first, then unanswered trade responders, else the active player. */
-function actor(s: GameState): PlayerId {
-  if (s.phase === 'discard') return s.discardsOwed.findIndex((n) => n > 0) as PlayerId;
-  if (s.phase === 'main' && s.trade !== null) {
-    const t = s.trade;
-    const i = t.responses.findIndex((r, p) => p !== s.current && r === null);
-    if (i >= 0) return i as PlayerId;
-  }
-  return s.current;
-}
-
 interface Result {
   seed: number;
   turns: number;
@@ -42,7 +36,8 @@ interface Result {
 
 function playGame(seed: number): Result {
   let s = createGame({ seed });
-  const bots = [0, 1, 2, 3].map((p) => createRandomBot(seed * 31 + p + 1));
+  const bots = [0, 1, 2, 3].map(() => createRandomBot());
+  const rngs = [0, 1, 2, 3].map((p) => createBotRng(seed * 31 + p + 1));
   let actions = 0;
   const fin = (capped: boolean, problem: string | null = null): Result => ({
     seed,
@@ -55,12 +50,14 @@ function playGame(seed: number): Result {
   try {
     while (s.phase !== 'game_over') {
       if (s.turnNumber > TURN_CAP) return fin(true);
-      const who = actor(s);
+      const who = nextActor(s);
       const legal = getLegalActions(s, who);
-      const action: Action = (bots[who] as ReturnType<typeof createRandomBot>).choose(
+      const action: Action = decideSync(
+        bots[who] as Bot,
         viewFor(s, who),
         legal,
-      );
+        rngs[who] as BotRng,
+      ).action;
       const r = applyAction(s, action);
       if (!r.ok)
         return fin(

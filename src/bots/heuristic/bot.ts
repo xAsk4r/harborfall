@@ -1,0 +1,322 @@
+import {
+  RESOURCES,
+  type Action,
+  type Hand,
+  type PlayerId,
+  type PlayerView,
+  type Resource,
+  type TradeOffer,
+} from '../../engine';
+import type { Bot, TradeResponse } from '../types';
+import {
+  ends,
+  isFree,
+  nbrs,
+  PIPS,
+  publicVp,
+  ratioFor,
+  roadDistances,
+  total,
+  vertexScore,
+  verts,
+  zero,
+} from './board';
+import {
+  bestCityVertex,
+  makeCtx,
+  missing,
+  missingCount,
+  pickGoal,
+  type Ctx,
+  type Goal,
+} from './goal';
+import { DEFAULT_WEIGHTS, type Weights } from './weights';
+
+export interface HeuristicOptions {
+  readonly weights?: Weights;
+  /** Soft per-decision budget in ms: wide scans stop early and use the best found so far. */
+  readonly budgetMs?: number;
+}
+
+const of = <T extends Action['type']>(
+  legal: readonly Action[],
+  type: T,
+): Extract<Action, { type: T }>[] =>
+  legal.filter((a): a is Extract<Action, { type: T }> => a.type === type);
+
+const one = (r: Resource): Hand => ({ ...zero(), [r]: 1 });
+const paid = (have: Hand, need: Hand): boolean => RESOURCES.every((r) => have[r] >= need[r]);
+
+function maxBy<T>(xs: readonly T[], f: (x: T) => number): T | undefined {
+  let best: T | undefined;
+  let top = -Infinity;
+  for (const x of xs) {
+    const v = f(x);
+    if (v > top) {
+      top = v;
+      best = x;
+    }
+  }
+  return best;
+}
+
+export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
+  const w = options.weights ?? DEFAULT_WEIGHTS;
+  const budget = options.budgetMs ?? 30;
+  let offerTurn = -1;
+  let offers = 0;
+
+  const ctxFor = (view: PlayerView): Ctx => makeCtx(view, w, performance.now() + budget);
+
+  /** Edge whose endpoint is closest (in roads) to `target`. */
+  function roadToward(
+    view: PlayerView,
+    edges: readonly { edge: number }[],
+    target: number | null,
+  ): number | undefined {
+    if (target === null) return edges[0]?.edge;
+    const d = roadDistances(view, [target]);
+    return maxBy(
+      edges,
+      (a) => -Math.min(d[ends(a.edge)[0]] as number, d[ends(a.edge)[1]] as number),
+    )?.edge;
+  }
+
+  function setupRoad(view: PlayerView, legal: readonly Action[], c: Ctx): Action {
+    const roads = of(legal, 'place_setup_road');
+    const from = view.setup.pendingRoadFrom as number;
+    const value = (edge: number): number => {
+      const far = ends(edge).find((v) => v !== from) as number;
+      const spots = nbrs(far).filter((v) => v !== from && isFree(view, v));
+      return Math.max(-1, ...spots.map((v) => vertexScore(view, v, w, c.mine, c.pips)));
+    };
+    return maxBy(roads, (a) => value(a.edge)) as Action;
+  }
+
+  function robberHex(view: PlayerView, legal: readonly Action[]): Action {
+    const score = (hex: number): number => {
+      const tok = view.board.hexes[hex]?.token;
+      const pip = tok ? (PIPS[tok] ?? 0) : 0;
+      let s = 0;
+      for (const v of verts(hex)) {
+        const b = view.vertices[v];
+        if (b === null || b === undefined) continue;
+        const mult = b.kind === 'city' ? 2 : 1;
+        if (b.owner === view.viewer) s -= w.robberSelf * pip * mult;
+        else {
+          const cards = view.others.find((o) => o.id === b.owner)?.handCount ?? 0;
+          s +=
+            w.robberPips * pip * mult * (1 + w.robberLeader * publicVp(view, b.owner)) +
+            (cards > 0 ? 1 : 0);
+        }
+      }
+      return s;
+    };
+    return maxBy(of(legal, 'move_robber'), (a) => score(a.hex)) as Action;
+  }
+
+  /** True if the robber currently sits on one of the viewer's producing hexes. */
+  const robbedMe = (view: PlayerView): boolean =>
+    verts(view.robber).some((v) => view.vertices[v]?.owner === view.viewer) &&
+    (view.board.hexes[view.robber]?.token ?? 0) > 0;
+
+  function mainTurn(view: PlayerView, legal: readonly Action[], c: Ctx): Action {
+    const me = view.viewer;
+    const hand = view.me.hand;
+    const end = of(legal, 'end_turn')[0] as Action;
+
+    // an open offer: settle it before anything else
+    if (view.trade !== null) {
+      const t = view.trade;
+      const deals = of(legal, 'confirm_trade');
+      const goal = pickGoal(c);
+      const after: Hand = { ...hand };
+      for (const r of RESOURCES) after[r] += t.want[r] - t.give[r];
+      const good = goal !== null && missingCount(goal.cost, after) < missingCount(goal.cost, hand);
+      const best = good ? maxBy(deals, (a) => -publicVp(view, a.partner)) : undefined;
+      return best ?? of(legal, 'cancel_trade')[0] ?? end;
+    }
+
+    const goal = pickGoal(c);
+    const knight = of(legal, 'play_knight')[0];
+    if (knight !== undefined) return knight;
+    const rb = of(legal, 'play_road_building')[0];
+    if (rb !== undefined && goal !== null && goal.kind === 'road') return rb;
+
+    const need = goal?.cost ?? zero();
+    const lack = missing(need, hand);
+    const lackCount = goal === null ? 0 : missingCount(need, hand);
+
+    const yop = maxBy(of(legal, 'play_year_of_plenty'), (a) => {
+      const h2: Hand = { ...hand };
+      a.resources.forEach((r) => h2[r]++);
+      return missingCount(need, hand) - missingCount(need, h2);
+    });
+    if (yop !== undefined && goal !== null && lackCount >= 2 && lackCount <= 3) {
+      const h2: Hand = { ...hand };
+      yop.resources.forEach((r) => h2[r]++);
+      if (missingCount(need, h2) < lackCount) return yop;
+    }
+    const others = view.others.reduce((n, o) => n + o.handCount, 0);
+    if (goal !== null && lackCount > 0 && others >= w.monopolyMinOthers) {
+      const r = maxBy([...RESOURCES], (x) => lack[x]) as Resource;
+      const mono = of(legal, 'play_monopoly').find((a) => a.resource === r);
+      if (lack[r] > 0 && mono !== undefined) return mono;
+    }
+
+    if (goal !== null && lackCount === 0) {
+      const act = build(view, legal, goal, c);
+      if (act !== undefined) return act;
+    }
+
+    if (goal !== null && lackCount > 0) {
+      const surplus = (r: Resource): number => hand[r] - need[r];
+      const wantRes = maxBy(
+        RESOURCES.filter((r) => lack[r] > 0),
+        (r) => lack[r],
+      ) as Resource;
+      const offeredRes = maxBy(
+        RESOURCES.filter((r) => surplus(r) >= 1),
+        surplus,
+      );
+      if (view.turnNumber !== offerTurn) {
+        offerTurn = view.turnNumber;
+        offers = 0;
+      }
+      if (offeredRes !== undefined && offers < w.maxOffersPerTurn) {
+        const p = of(legal, 'propose_trade').find(
+          (a) => a.give[offeredRes] === 1 && a.want[wantRes] === 1,
+        );
+        if (p !== undefined) {
+          offers++;
+          return p;
+        }
+      }
+      const bank = of(legal, 'bank_trade').filter(
+        (a) =>
+          lack[a.receive] > 0 && lack[a.give] === 0 && surplus(a.give) >= ratioFor(view, a.give),
+      );
+      const bt = maxBy(bank, (a) => surplus(a.give) * 10 + lack[a.receive]);
+      if (bt !== undefined) return bt;
+    }
+
+    // holding many cards risks the robber: spend on anything useful
+    if (total(hand) >= w.dumpHand) {
+      const cities = of(legal, 'build_city');
+      const city = bestCityVertex(c);
+      const pickedCity = cities.find((a) => a.vertex === city?.v) ?? cities[0];
+      if (pickedCity !== undefined) return pickedCity;
+      const s = maxBy(of(legal, 'build_settlement'), (a) =>
+        vertexScore(view, a.vertex, w, c.mine, c.pips),
+      );
+      if (s !== undefined) return s;
+      const dev = of(legal, 'buy_dev_card')[0];
+      if (dev !== undefined) return dev;
+      const road = roadToward(view, of(legal, 'build_road'), goal?.target ?? null);
+      if (road !== undefined && goal?.kind === 'road')
+        return { type: 'build_road', player: me, edge: road };
+    }
+    return end;
+  }
+
+  function build(
+    view: PlayerView,
+    legal: readonly Action[],
+    goal: Goal,
+    c: Ctx,
+  ): Action | undefined {
+    switch (goal.kind) {
+      case 'city':
+        return (
+          of(legal, 'build_city').find((a) => a.vertex === goal.target) ??
+          of(legal, 'build_city')[0]
+        );
+      case 'settlement':
+        return (
+          of(legal, 'build_settlement').find((a) => a.vertex === goal.target) ??
+          maxBy(of(legal, 'build_settlement'), (a) =>
+            vertexScore(view, a.vertex, w, c.mine, c.pips),
+          )
+        );
+      case 'dev':
+        return of(legal, 'buy_dev_card')[0];
+      case 'road': {
+        const edges = of(legal, 'build_road');
+        const edge = roadToward(view, edges, goal.target);
+        return edge === undefined ? undefined : { type: 'build_road', player: view.viewer, edge };
+      }
+    }
+  }
+
+  return {
+    chooseAction(view, legal) {
+      const c = ctxFor(view);
+      switch (view.phase) {
+        case 'setup_forward':
+        case 'setup_backward': {
+          const spots = of(legal, 'place_setup_settlement');
+          if (spots.length > 0)
+            return maxBy(spots, (a) => vertexScore(view, a.vertex, w, c.mine, c.pips)) as Action;
+          return setupRoad(view, legal, c);
+        }
+        case 'roll': {
+          const knight = of(legal, 'play_knight')[0];
+          if (knight !== undefined && robbedMe(view)) return knight;
+          return of(legal, 'roll_dice')[0] as Action;
+        }
+        case 'move_robber':
+          return robberHex(view, legal);
+        case 'road_building': {
+          const goal = pickGoal(c);
+          const edge = roadToward(view, of(legal, 'build_road'), goal?.target ?? null);
+          return { type: 'build_road', player: view.viewer, edge: edge as number };
+        }
+        case 'main':
+          return mainTurn(view, legal, c);
+        default:
+          return legal[0] as Action;
+      }
+    },
+
+    respondToTrade(view, offer: TradeOffer): TradeResponse {
+      const hand = view.me.hand;
+      if (!paid(hand, offer.want) || publicVp(view, offer.from) >= w.tradeLeaderVp) return 'reject';
+      const goal = pickGoal(makeCtx(view, w, performance.now() + budget));
+      if (goal === null) return 'reject';
+      const after: Hand = { ...hand };
+      for (const r of RESOURCES) after[r] += offer.give[r] - offer.want[r];
+      const before = missingCount(goal.cost, hand);
+      if (missingCount(goal.cost, after) < before) return 'accept';
+      // not what we need: ask for a card we do need instead, same price
+      const lack = missing(goal.cost, hand);
+      const r = maxBy(
+        RESOURCES.filter((x) => lack[x] > 0 && offer.want[x] === 0),
+        (x) => lack[x],
+      );
+      return r === undefined ? 'reject' : { counter: { give: one(r), want: offer.want } };
+    },
+
+    chooseDiscard(view, count) {
+      const goal = pickGoal(makeCtx(view, w, performance.now() + budget));
+      const need = goal?.cost ?? zero();
+      const left: Hand = { ...view.me.hand };
+      const out = zero();
+      for (let i = 0; i < count; i++) {
+        const r = maxBy(
+          RESOURCES.filter((x) => left[x] > 0),
+          (x) => (left[x] - need[x]) * 10 - w.resource[x],
+        ) as Resource;
+        left[r]--;
+        out[r]++;
+      }
+      return out;
+    },
+
+    chooseVictim(view, victims: readonly PlayerId[]) {
+      return maxBy(
+        victims,
+        (p) => publicVp(view, p) * 100 + (view.others.find((o) => o.id === p)?.handCount ?? 0),
+      ) as PlayerId;
+    },
+  };
+}

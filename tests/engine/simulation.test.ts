@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createRandomBot } from '../../src/bots';
+import { createBotRng, createRandomBot, decideSync, nextActor } from '../../src/bots';
+import { type Bot, type BotRng } from '../../src/bots';
 import {
   applyAction,
   checkInvariants,
@@ -8,31 +9,23 @@ import {
   redactEvent,
   viewFor,
   type Action,
-  type GameState,
-  type PlayerId,
 } from '../../src/engine';
-import { actingPlayer } from './helpers';
-
-function actor(s: GameState): PlayerId {
-  if (s.phase === 'main' && s.trade !== null) {
-    const i = s.trade.responses.findIndex((r, p) => p !== s.current && r === null);
-    if (i >= 0) return i as PlayerId;
-  }
-  return actingPlayer(s);
-}
 
 describe('RandomBot + invariants', () => {
   it('plays whole games; every legal action applies; invariants hold after every action', () => {
     for (let seed = 1; seed <= 6; seed++) {
       let s = createGame({ seed });
-      const bots = [0, 1, 2, 3].map((p) => createRandomBot(seed + p));
+      const bots = [0, 1, 2, 3].map(() => createRandomBot());
+      const rngs = [0, 1, 2, 3].map((p) => createBotRng(seed + p));
       let steps = 0;
       while (s.phase !== 'game_over' && s.turnNumber < 500 && steps++ < 6000) {
-        const who = actor(s);
+        const who = nextActor(s);
         const legal = getLegalActions(s, who);
         if (steps % 7 === 0) for (const a of legal) expect(applyAction(s, a).ok).toBe(true);
         const view = viewFor(s, who);
-        const choice = (bots[who] as ReturnType<typeof createRandomBot>).choose(view, legal);
+        const d = decideSync(bots[who] as Bot, view, legal, rngs[who] as BotRng);
+        expect(d.fallback).toBe(false);
+        const choice = d.action;
         expect(legal).toContainEqual(choice);
         const r = applyAction(s, choice);
         if (!r.ok) throw new Error(`${choice.type}: ${r.error.message}`);
@@ -44,15 +37,18 @@ describe('RandomBot + invariants', () => {
 
   it('RandomBot refuses an empty legal list and is deterministic per seed', () => {
     const view = viewFor(createGame({ seed: 1 }), 0);
-    expect(() => createRandomBot(1).choose(view, [])).toThrow();
+    expect(() => createRandomBot().chooseAction(view, [], createBotRng(1))).toThrow();
     const legal: Action[] = Array.from({ length: 30 }, (_, i) => ({
       type: 'move_robber',
       player: 0,
       hex: i % 19,
     }));
-    const a = createRandomBot(9);
-    const b = createRandomBot(9);
-    for (let i = 0; i < 10; i++) expect(a.choose(view, legal)).toEqual(b.choose(view, legal));
+    const a = createRandomBot();
+    const b = createRandomBot();
+    const ra = createBotRng(9);
+    const rb = createBotRng(9);
+    for (let i = 0; i < 10; i++)
+      expect(a.chooseAction(view, legal, ra)).toEqual(b.chooseAction(view, legal, rb));
   });
 
   it('checkInvariants catches broken states', () => {
