@@ -1,0 +1,132 @@
+import type { HarborType, Resource, Terrain } from '../engine';
+
+/** Everything visual that can be reskinned. A new skin is another Theme object. */
+export interface Theme {
+  /** Hex circumradius in world units. */
+  readonly hexRadius: number;
+  /** Light comes from this direction (unit-ish vector); shadows fall the other way. */
+  readonly light: { readonly x: number; readonly y: number };
+  readonly shadow: { readonly color: number; readonly alpha: number; readonly offset: number };
+  readonly fontSerif: string;
+  readonly fontSans: string;
+  readonly table: {
+    readonly base: number;
+    readonly grainDark: number;
+    readonly grainLight: number;
+    readonly plank: number;
+  };
+  readonly sea: {
+    readonly deep: number;
+    readonly shallow: number;
+    readonly crest: number;
+    readonly rim: number;
+    readonly rimLight: number;
+    readonly beach: number;
+    /** Frame circumradius in hex radii. */
+    readonly frameRadius: number;
+  };
+  readonly terrain: Readonly<
+    Record<
+      Terrain,
+      {
+        readonly base: number;
+        readonly light: number;
+        readonly dark: number;
+        readonly accent: number;
+      }
+    >
+  >;
+  readonly token: {
+    readonly face: number;
+    readonly rim: number;
+    readonly ink: number;
+    readonly hot: number;
+    readonly radius: number;
+  };
+  readonly resource: Readonly<Record<Resource, { readonly color: number; readonly label: string }>>;
+  readonly harbor: {
+    readonly badge: number;
+    readonly ink: number;
+    readonly pier: number;
+    readonly colors: Readonly<Record<HarborType, number>>;
+  };
+  readonly players: readonly {
+    readonly color: number;
+    readonly dark: number;
+    readonly light: number;
+    readonly pattern: 'plain' | 'stripes' | 'dots' | 'hatch';
+    readonly name: string;
+  }[];
+  readonly robber: { readonly body: number; readonly light: number };
+  readonly highlight: { readonly color: number; readonly hover: number };
+  readonly dice: { readonly face: number; readonly pip: number; readonly edge: number };
+  /** Base durations in ms (scaled to ~0 when reduced motion is on). */
+  readonly motion: {
+    readonly dice: number;
+    readonly card: number;
+    readonly cardStagger: number;
+    readonly drop: number;
+    readonly robber: number;
+  };
+}
+
+export const DEFAULT_THEME: Theme = {
+  hexRadius: 100,
+  light: { x: -1, y: -1 },
+  shadow: { color: 0x1a0f08, alpha: 0.32, offset: 5 },
+  // lining figures matter for token legibility; Georgia's old-style numerals bob up and down
+  fontSerif: "'Palatino Linotype', 'Book Antiqua', Palatino, 'Times New Roman', serif",
+  fontSans: "system-ui, 'Segoe UI', Roboto, sans-serif",
+  table: { base: 0x6b4428, grainDark: 0x4e2f1a, grainLight: 0x8a5a36, plank: 0x3e2414 },
+  sea: {
+    deep: 0x1f5f73,
+    shallow: 0x3f8fa0,
+    crest: 0xf3ead2,
+    rim: 0x5a3a22,
+    rimLight: 0x9a6a40,
+    beach: 0xe8d29a,
+    frameRadius: 5.75,
+  },
+  terrain: {
+    forest: { base: 0x3f7a3a, light: 0x5f9a4c, dark: 0x2a5427, accent: 0x6b4a2a },
+    pasture: { base: 0x8fc75a, light: 0xb2dc7c, dark: 0x6a9f3e, accent: 0xf4efe0 },
+    fields: { base: 0xe3b745, light: 0xf2d27a, dark: 0xb98d2a, accent: 0x9c6f1c },
+    hills: { base: 0xc0643a, light: 0xdc8a5c, dark: 0x8f4526, accent: 0xe9c8a8 },
+    mountains: { base: 0x8a8f99, light: 0xb3b7bf, dark: 0x5d626b, accent: 0xf7f9fb },
+    desert: { base: 0xdcc48e, light: 0xeedcae, dark: 0xb89d63, accent: 0x5f8a4a },
+  },
+  token: { face: 0xf4ead2, rim: 0xb9a57c, ink: 0x2b2118, hot: 0xb3261e, radius: 0.3 },
+  resource: {
+    wood: { color: 0x3f7a3a, label: 'Wood' },
+    brick: { color: 0xc0643a, label: 'Brick' },
+    wool: { color: 0x8fc75a, label: 'Wool' },
+    grain: { color: 0xe3b745, label: 'Grain' },
+    ore: { color: 0x8a8f99, label: 'Ore' },
+  },
+  harbor: {
+    badge: 0xf4ead2,
+    ink: 0x2b2118,
+    pier: 0x8a5a36,
+    colors: {
+      generic: 0xf4ead2,
+      wood: 0x3f7a3a,
+      brick: 0xc0643a,
+      wool: 0x8fc75a,
+      grain: 0xe3b745,
+      ore: 0x8a8f99,
+    },
+  },
+  players: [
+    { color: 0x0072b2, dark: 0x004d78, light: 0x4a9fd0, pattern: 'plain', name: 'Blue' },
+    { color: 0xe69f00, dark: 0xa86f00, light: 0xf5c04d, pattern: 'stripes', name: 'Orange' },
+    { color: 0x009e73, dark: 0x006b4e, light: 0x47c19d, pattern: 'dots', name: 'Green' },
+    { color: 0xcc79a7, dark: 0x92527a, light: 0xe2a5c6, pattern: 'hatch', name: 'Purple' },
+  ],
+  robber: { body: 0x2e2a2a, light: 0x6a6262 },
+  highlight: { color: 0xffd34d, hover: 0xfff3b0 },
+  dice: { face: 0xfbf6ea, pip: 0x2b2118, edge: 0xcfc3a6 },
+  motion: { dice: 1000, card: 650, cardStagger: 90, drop: 420, robber: 700 },
+};
+
+/** CSS hex string for a theme color (used by the HTML HUD). */
+export const css = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
