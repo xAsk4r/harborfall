@@ -1,1 +1,2 @@
-// Placeholder: implemented in a later phase.
+export { Hud } from './hud';
+export type { HudHandlers, HudModel, PlayerPanel } from './hud';
