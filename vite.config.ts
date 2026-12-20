@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // top-level await in src/app/main.ts
+  build: { target: 'es2022' },
   test: {
     include: ['tests/**/*.test.ts'],
     coverage: {
