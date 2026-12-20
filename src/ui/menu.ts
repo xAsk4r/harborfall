@@ -72,7 +72,12 @@ export function showMenu(host: HTMLElement, m: MenuModel): () => void {
       { cls: 'logo', attrs: { 'aria-hidden': 'true' } },
       ...Array.from({ length: 7 }, (_, i) => h('i', { cls: `hx hx${i}` })),
     ),
-    h('h1', { text: t('app.title') }),
+    h(
+      'h1',
+      { attrs: { 'aria-label': t('app.title') } },
+      h('span', { cls: 'title-line', text: t('app.titleLine1') }),
+      h('span', { cls: 'title-line', text: t('app.titleLine2') }),
+    ),
     h('p', { cls: 'tagline', text: t('app.tagline') }),
     m.saved
       ? h(
