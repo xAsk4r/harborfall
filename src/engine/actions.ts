@@ -1,3 +1,11 @@
+import {
+  COMMODITIES,
+  TRACKS,
+  type Card,
+  type Commodity,
+  type CommodityHand,
+  type Track,
+} from './expansion/types';
 import { EDGE_COUNT, HEX_COUNT, VERTEX_COUNT } from './topology';
 import {
   RESOURCES,
@@ -24,6 +32,24 @@ const isIntIn = (x: unknown, max: number): x is number =>
   typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < max;
 
 const isPlayer = (x: unknown): x is PlayerId => isIntIn(x, 4);
+
+const isTrack = (x: unknown): x is Track =>
+  typeof x === 'string' && (TRACKS as readonly string[]).includes(x);
+
+const isCard = (x: unknown): x is Card =>
+  isResource(x) || (typeof x === 'string' && (COMMODITIES as readonly string[]).includes(x));
+
+function parseCommodities(x: unknown): CommodityHand | null {
+  if (!isRecord(x)) return null;
+  const out: CommodityHand = { fabric: 0, ingot: 0, scroll: 0 };
+  if (Object.keys(x).some((k) => !(COMMODITIES as readonly string[]).includes(k))) return null;
+  for (const c of COMMODITIES as readonly Commodity[]) {
+    const v = x[c] ?? 0;
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return null;
+    out[c] = v;
+  }
+  return out;
+}
 
 const isResource = (x: unknown): x is Resource =>
   typeof x === 'string' && (RESOURCES as readonly string[]).includes(x);
@@ -65,7 +91,11 @@ export function parseAction(raw: unknown): ParseResult {
     case 'discard': {
       const cards = parseHand(raw['cards']);
       if (cards === null) return bad('cards must be a hand of non-negative integers');
-      return { ok: true, action: { type: 'discard', player, cards } };
+      if (raw['commodities'] === undefined)
+        return { ok: true, action: { type: 'discard', player, cards } };
+      const commodities = parseCommodities(raw['commodities']);
+      if (commodities === null) return bad('commodities must be non-negative integers');
+      return { ok: true, action: { type: 'discard', player, cards, commodities } };
     }
     case 'move_robber': {
       const hex = raw['hex'];
@@ -122,6 +152,43 @@ export function parseAction(raw: unknown): ParseResult {
       const partner = raw['partner'];
       if (!isPlayer(partner)) return bad('partner must be an integer 0-3');
       return { ok: true, action: { type: 'confirm_trade', player, partner } };
+    }
+    case 'improve': {
+      const track = raw['track'];
+      if (!isTrack(track)) return bad('unknown improvement track');
+      return { ok: true, action: { type: 'improve', player, track } };
+    }
+    case 'build_knight':
+    case 'activate_knight':
+    case 'promote_knight':
+    case 'build_rampart':
+    case 'pillage_city':
+    case 'relocate_knight': {
+      const vertex = raw['vertex'];
+      if (!isIntIn(vertex, VERTEX_COUNT)) return bad('vertex out of range');
+      return { ok: true, action: { type: raw['type'], player, vertex } };
+    }
+    case 'move_knight': {
+      const { from, to } = raw;
+      if (!isIntIn(from, VERTEX_COUNT) || !isIntIn(to, VERTEX_COUNT))
+        return bad('vertex out of range');
+      return { ok: true, action: { type: 'move_knight', player, from, to } };
+    }
+    case 'chase_robber': {
+      const { from, hex } = raw;
+      if (!isIntIn(from, VERTEX_COUNT)) return bad('vertex out of range');
+      if (!isIntIn(hex, HEX_COUNT)) return bad('hex out of range');
+      return { ok: true, action: { type: 'chase_robber', player, from, hex } };
+    }
+    case 'exchange': {
+      const { give, receive } = raw;
+      if (!isCard(give) || !isCard(receive)) return bad('give/receive must be cards');
+      return { ok: true, action: { type: 'exchange', player, give, receive } };
+    }
+    case 'academy_pick': {
+      const resource = raw['resource'];
+      if (!isResource(resource)) return bad('resource expected');
+      return { ok: true, action: { type: 'academy_pick', player, resource } };
     }
     default:
       return bad('unknown action type');

@@ -14,6 +14,7 @@ export function longestRoadLength(state: GameState, p: PlayerId): number {
     best = Math.max(best, len);
     const b = state.vertices[v];
     if (len > 0 && b !== null && b !== undefined && b.owner !== p) return; // cannot pass through
+    if (len > 0 && state.exp?.knights.some((k) => k.vertex === v && k.owner !== p)) return;
     for (const e of TOPOLOGY.vertexEdges[v] as readonly number[]) {
       if (state.edges[e] !== p || used[e]) continue;
       used[e] = true;

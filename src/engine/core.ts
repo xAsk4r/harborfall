@@ -73,7 +73,9 @@ export function stealVictims(state: GameState, hex: number, thief: PlayerId): Pl
   for (const v of TOPOLOGY.hexVertices[hex] as readonly number[]) {
     const b = state.vertices[v];
     if (b === null || b === undefined || b.owner === thief || found.includes(b.owner)) continue;
-    if (handTotal(player(state, b.owner).hand) > 0) found.push(b.owner);
+    const comm = state.exp?.commodities[b.owner];
+    const extra = comm ? comm.fabric + comm.ingot + comm.scroll : 0; // expansion commodities
+    if (handTotal(player(state, b.owner).hand) + extra > 0) found.push(b.owner);
   }
   return found.sort((a, b) => a - b);
 }

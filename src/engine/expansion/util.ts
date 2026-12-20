@@ -1,0 +1,124 @@
+import { TOPOLOGY } from '../topology';
+import { handTotal } from '../state';
+import {
+  RESOURCES,
+  type GameMode,
+  type GameState,
+  type Hand,
+  type PlayerId,
+  type Resource,
+} from '../types';
+import {
+  COMMODITIES,
+  HAND_LIMIT,
+  RAMPART_BONUS,
+  type Card,
+  type Commodity,
+  type CommodityHand,
+  type ExpansionState,
+  type Knight,
+} from './types';
+
+export const modeOf = (s: GameState): GameMode => s.mode ?? 'base';
+export const isExpansion = (s: GameState): boolean => modeOf(s) === 'expansion' && !!s.exp;
+
+/** The expansion state; throws when called on a base game (a programming error). */
+export function X(s: GameState): ExpansionState {
+  if (s.mode !== 'expansion' || !s.exp) throw new Error('not an expansion game');
+  return s.exp;
+}
+
+export function withExp(s: GameState, patch: Partial<ExpansionState>): GameState {
+  return { ...s, exp: { ...X(s), ...patch } };
+}
+
+export const isCommodity = (c: Card): c is Commodity =>
+  (COMMODITIES as readonly string[]).includes(c);
+export const isResource = (c: Card): c is Resource => !isCommodity(c);
+
+export const emptyCommodities = (): CommodityHand => ({ fabric: 0, ingot: 0, scroll: 0 });
+export const commodityTotal = (h: CommodityHand): number =>
+  COMMODITIES.reduce((n, c) => n + h[c], 0);
+
+/** Resource plus commodity cards held (what counts toward the hand limit). */
+export function cardCount(s: GameState, p: PlayerId): number {
+  const own = handTotal((s.players[p] as GameState['players'][number]).hand);
+  return isExpansion(s) ? own + commodityTotal(X(s).commodities[p] as CommodityHand) : own;
+}
+
+export const knightAt = (s: GameState, v: number): Knight | null =>
+  isExpansion(s) ? (X(s).knights.find((k) => k.vertex === v) ?? null) : null;
+
+export const knightsOf = (s: GameState, p: PlayerId): Knight[] =>
+  X(s).knights.filter((k) => k.owner === p);
+
+export const rampartsOf = (s: GameState, p: PlayerId): number =>
+  X(s).ramparts.filter((v) => s.vertices[v]?.owner === p).length;
+
+/** Cards a player may hold when a 7 is rolled before they must discard. */
+export const handLimit = (s: GameState, p: PlayerId): number =>
+  HAND_LIMIT + RAMPART_BONUS * rampartsOf(s, p);
+
+/** No building and no knight on the intersection. */
+export const vertexEmpty = (s: GameState, v: number): boolean =>
+  s.vertices[v] === null && knightAt(s, v) === null;
+
+const foreignPiece = (s: GameState, v: number, p: PlayerId): boolean => {
+  const b = s.vertices[v];
+  if (b !== null && b !== undefined && b.owner !== p) return true;
+  const k = knightAt(s, v);
+  return k !== null && k.owner !== p;
+};
+
+/**
+ * Intersections reachable from `from` along `owner`'s roads. A walk may pass through empty
+ * intersections and the owner's own pieces, but stops at (and may end on) a foreign piece.
+ */
+export function reachable(s: GameState, owner: PlayerId, from: number): Set<number> {
+  const seen = new Set<number>([from]);
+  const queue = [from];
+  while (queue.length > 0) {
+    const v = queue.shift() as number;
+    for (const e of TOPOLOGY.vertexEdges[v] as readonly number[]) {
+      if (s.edges[e] !== owner) continue;
+      const [a, b] = TOPOLOGY.edgeVertices[e] as readonly [number, number];
+      const w = a === v ? b : a;
+      if (seen.has(w)) continue;
+      seen.add(w);
+      if (!foreignPiece(s, w, owner)) queue.push(w);
+    }
+  }
+  seen.delete(from);
+  return seen;
+}
+
+export const handOf = (s: GameState, p: PlayerId): Hand =>
+  (s.players[p] as GameState['players'][number]).hand;
+export const countCard = (s: GameState, p: PlayerId, c: Card): number =>
+  isCommodity(c) ? (X(s).commodities[p] as CommodityHand)[c] : handOf(s, p)[c];
+export const allCards: readonly Card[] = [...RESOURCES, ...COMMODITIES];
+
+/** Moves `n` cards of one kind from the bank to a player (negative: from the player to the bank). */
+export function moveCard(s: GameState, p: PlayerId, card: Card, n: number): GameState {
+  if (isCommodity(card)) {
+    const x = X(s);
+    return {
+      ...s,
+      exp: {
+        ...x,
+        commodities: x.commodities.map((h, i) => (i === p ? { ...h, [card]: h[card] + n } : h)),
+        commodityBank: { ...x.commodityBank, [card]: x.commodityBank[card] - n },
+      },
+    };
+  }
+  return {
+    ...s,
+    bank: { ...s.bank, [card]: s.bank[card] - n },
+    players: s.players.map((pl, i) =>
+      i === p ? { ...pl, hand: { ...pl.hand, [card]: pl.hand[card] + n } } : pl,
+    ),
+  };
+}
+
+export const bankCount = (s: GameState, c: Card): number =>
+  isCommodity(c) ? X(s).commodityBank[c] : s.bank[c];

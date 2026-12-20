@@ -1,0 +1,47 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { applyAction, createGame, getLegalActions, hashState, type Action } from '../../src/engine';
+import { loadGame, saveGame } from '../../src/app/save';
+
+const store = new Map<string, string>();
+beforeEach(() => {
+  store.clear();
+  (globalThis as unknown as { localStorage: Storage }).localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  } as Storage;
+});
+
+function play(mode: 'base' | 'expansion', n: number) {
+  let s = createGame({ seed: 4, mode });
+  const actions: Action[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = getLegalActions(s, s.current)[0] as Action;
+    const r = applyAction(s, a);
+    if (!r.ok) throw new Error(r.error.message);
+    s = r.state;
+    actions.push(a);
+  }
+  return { s, actions };
+}
+
+describe('save file versions', () => {
+  it('v2 round-trips an expansion game', () => {
+    const { s, actions } = play('expansion', 12);
+    saveGame(4, actions, s);
+    const { restored } = loadGame();
+    expect(restored?.state.mode).toBe('expansion');
+    expect(hashState(restored?.state)).toBe(hashState(s));
+  });
+
+  it('a v1 save (no mode) loads as a base game', () => {
+    const { s, actions } = play('base', 12);
+    store.set(
+      'harborfall.save.v1',
+      JSON.stringify({ v: 1, seed: 4, actions, state: s, hash: hashState(s) }),
+    );
+    const { restored } = loadGame();
+    expect(restored).not.toBeNull();
+    expect('mode' in (restored?.state ?? {})).toBe(false);
+  });
+});

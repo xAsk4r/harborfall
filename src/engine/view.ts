@@ -1,12 +1,18 @@
+import { cardCount } from './expansion/util';
 import { handTotal } from './state';
+import type { CommodityHand, PublicExpansion } from './expansion/types';
 import type { GameEvent, GameState, PlayerId, PlayerState, PlayerView } from './types';
 
 /** Redacted state for one player: others' hands are counts, deck order and RNG are hidden. */
 export function viewFor(state: GameState, viewer: PlayerId): PlayerView {
-  const { rng: _rng, devDeck, players, ...rest } = state;
+  const { rng: _rng, devDeck, players, exp, ...rest } = state;
   void _rng;
+  const { commodities, ...pub } = exp ?? { commodities: [] };
   return {
     ...rest,
+    ...(exp !== undefined
+      ? { exp: pub as PublicExpansion, myCommodities: commodities[viewer] as CommodityHand }
+      : {}),
     viewer,
     devDeckCount: devDeck.length,
     me: players[viewer] as PlayerState,
@@ -16,7 +22,7 @@ export function viewFor(state: GameState, viewer: PlayerId): PlayerView {
         : [
             {
               id: i as PlayerId,
-              handCount: handTotal(p.hand),
+              handCount: exp !== undefined ? cardCount(state, i as PlayerId) : handTotal(p.hand),
               devCardCount: p.devCards.length + p.newDevCards.length,
               piecesLeft: p.piecesLeft,
               knightsPlayed: p.knightsPlayed,
@@ -30,6 +36,9 @@ export function viewFor(state: GameState, viewer: PlayerId): PlayerView {
 export function redactEvent(event: GameEvent, viewer: PlayerId): GameEvent {
   if (event.type === 'card_stolen' && viewer !== event.thief && viewer !== event.victim) {
     return { ...event, resource: null };
+  }
+  if (event.type === 'commodity_stolen' && viewer !== event.thief && viewer !== event.victim) {
+    return { ...event, commodity: null };
   }
   if (event.type === 'dev_card_bought' && viewer !== event.player) return { ...event, card: null };
   return event;

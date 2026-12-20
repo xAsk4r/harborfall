@@ -11,7 +11,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/engine/**/*.ts'],
       exclude: ['src/engine/index.ts', 'src/engine/types.ts'],
-      thresholds: { lines: 90 },
+      thresholds: { lines: 90, 'src/engine/expansion/**': { lines: 90 } },
     },
   },
 });

@@ -86,7 +86,7 @@ export function describeEvent(ev: GameEvent): string | null {
         : t('log.largest', { name: playerName(ev.holder) });
     case 'game_won':
       return t('log.won', { name: playerName(ev.player) });
-    case 'phase_changed':
-      return null;
+    default:
+      return null; // phase_changed and expansion events have no log line yet
   }
 }

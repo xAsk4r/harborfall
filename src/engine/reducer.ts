@@ -1,4 +1,5 @@
 import { parseAction } from './actions';
+import { afterEndTurn, dispatchExpansion, rejectInBase } from './expansion';
 import { buildCity, buildRoad, buildSettlement } from './build';
 import {
   addHands,
@@ -22,12 +23,12 @@ import { nextInt, rollDie } from './rng';
 import {
   PLAYER_COUNT,
   TERRAIN_RESOURCE,
-  VICTORY_POINTS_TO_WIN,
   handTotal,
   setAt,
   setupPhaseFor,
   setupSeat,
   victoryPoints,
+  victoryTarget,
 } from './state';
 import {
   acceptTrade,
@@ -66,7 +67,10 @@ function placeSetupSettlement(
   if (!vertexFreeForSettlement(state, a.vertex))
     return fail('DISTANCE_RULE', 'too close to another settlement');
   const me = state.players[a.player] as PlayerState;
-  if (me.piecesLeft.settlement <= 0) return fail('NO_PIECES', 'no settlements left');
+  // expansion mode: the second setup piece is a city (SPEC 11.1 rule 1)
+  const city = state.mode === 'expansion' && state.phase === 'setup_backward';
+  if (city ? me.piecesLeft.city <= 0 : me.piecesLeft.settlement <= 0)
+    return fail('NO_PIECES', city ? 'no cities left' : 'no settlements left');
 
   const events: GameEvent[] = [
     { type: 'setup_settlement_placed', player: a.player, vertex: a.vertex },
@@ -87,11 +91,20 @@ function placeSetupSettlement(
     {
       ...state,
       bank,
-      vertices: setAt(state.vertices, a.vertex, { owner: a.player, kind: 'settlement' as const }),
+      vertices: setAt(state.vertices, a.vertex, {
+        owner: a.player,
+        kind: city ? ('city' as const) : ('settlement' as const),
+      }),
       setup: { ...state.setup, pendingRoadFrom: a.vertex },
     },
     a.player,
-    { ...me, hand, piecesLeft: { ...me.piecesLeft, settlement: me.piecesLeft.settlement - 1 } },
+    {
+      ...me,
+      hand,
+      piecesLeft: city
+        ? { ...me.piecesLeft, city: me.piecesLeft.city - 1 }
+        : { ...me.piecesLeft, settlement: me.piecesLeft.settlement - 1 },
+    },
   );
   return { state: next, events };
 }
@@ -291,6 +304,7 @@ function endTurn(state: GameState, a: Extract<Action, { type: 'end_turn' }>): St
     devCards: [...ender.devCards, ...ender.newDevCards],
     newDevCards: [],
   });
+  if (next.mode === 'expansion') next = afterEndTurn(next);
   next = changePhase(next, 'roll', events);
   events.push({ type: 'turn_started', player: current });
   return { state: next, events };
@@ -299,6 +313,17 @@ function endTurn(state: GameState, a: Extract<Action, { type: 'end_turn' }>): St
 // ---------- entry point ----------
 
 function dispatch(state: GameState, a: Action): StepResult {
+  if (state.mode === 'expansion') {
+    const x = dispatchExpansion(state, a);
+    if (x !== undefined) return x;
+  } else {
+    const r = rejectInBase(a);
+    if (r !== undefined) return r;
+  }
+  return dispatchBase(state, a);
+}
+
+function dispatchBase(state: GameState, a: Action): StepResult {
   switch (a.type) {
     case 'place_setup_settlement':
       return placeSetupSettlement(state, a);
@@ -344,6 +369,9 @@ function dispatch(state: GameState, a: Action): StepResult {
       return confirmTrade(state, a);
     case 'cancel_trade':
       return cancelTrade(state, a);
+    default:
+      // expansion actions are routed before this switch
+      return fail('INVALID_ACTION', 'unsupported action');
   }
 }
 
@@ -351,9 +379,11 @@ function dispatch(state: GameState, a: Action): StepResult {
 function checkVictory(step: Step, actor: PlayerId): Step {
   const { state } = step;
   if (state.phase === 'game_over' || state.phase.startsWith('setup')) return step;
-  if (state.current !== actor || victoryPoints(state, actor) < VICTORY_POINTS_TO_WIN) return step;
+  if (state.current !== actor || victoryPoints(state, actor) < victoryTarget(state)) return step;
   const events = [...step.events];
-  const next = changePhase({ ...state, winner: actor }, 'game_over', events);
+  let next = changePhase({ ...state, winner: actor }, 'game_over', events);
+  // a win ends any pending expansion choice (nobody needs to answer it any more)
+  if (next.exp?.choice) next = { ...next, exp: { ...next.exp, choice: null } };
   events.push({ type: 'game_won', player: actor });
   return { state: next, events };
 }

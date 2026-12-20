@@ -1,4 +1,5 @@
 import { longestRoadLength } from './awards';
+import { expansionInvariants, recountVpExpansion } from './expansion/invariants';
 import { PLAYER_COUNT, victoryPoints } from './state';
 import { RESOURCES, type GameState, type PlayerId } from './types';
 
@@ -6,6 +7,7 @@ import { RESOURCES, type GameState, type PlayerId } from './types';
 function recountVp(state: GameState, p: PlayerId): number {
   let vp = 0;
   for (const b of state.vertices) if (b !== null && b.owner === p) vp += b.kind === 'city' ? 2 : 1;
+  if (state.exp !== undefined) return recountVpExpansion(state, p);
   const pl = state.players[p];
   for (const c of [...(pl?.devCards ?? []), ...(pl?.newDevCards ?? [])])
     if (c === 'victory_point') vp++;
@@ -50,6 +52,7 @@ export function checkInvariants(state: GameState): string[] {
     if ((lens[lr] as number) < 5 || lens.some((n, i) => i !== lr && n > (lens[lr] as number)))
       bad.push('longest road holder invalid');
   }
+  if (state.exp !== undefined) bad.push(...expansionInvariants(state));
   const la = state.awards.largestArmy;
   if (la !== null) {
     const k = state.players.map((p) => p.knightsPlayed);

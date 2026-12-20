@@ -9,6 +9,7 @@ import {
 } from './core';
 import { PLAYER_COUNT, emptyHand } from './state';
 import { EDGE_COUNT, HEX_COUNT, TOPOLOGY, VERTEX_COUNT } from './topology';
+import { expansionLegal } from './expansion/legal';
 import { validTerms } from './trade';
 import {
   RESOURCES,
@@ -42,6 +43,11 @@ function discardChoices(hand: Hand, count: number): Hand[] {
 
 /** Every action `player` may legally take right now. */
 export function getLegalActions(state: GameState, player: PlayerId): Action[] {
+  const base = baseLegalActions(state, player);
+  return state.mode === 'expansion' ? expansionLegal(state, player, base) : base;
+}
+
+function baseLegalActions(state: GameState, player: PlayerId): Action[] {
   const out: Action[] = [];
   if (state.phase === 'game_over') return out;
 

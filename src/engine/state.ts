@@ -1,9 +1,11 @@
 import { desertIndex, generateBoard } from './boardGen';
+import { createExpansion } from './expansion/setup';
 import { seedToState, shuffle } from './rng';
 import { EDGE_COUNT, VERTEX_COUNT } from './topology';
 import {
   RESOURCES,
   type DevCard,
+  type GameMode,
   type GameState,
   type Hand,
   type PlayerId,
@@ -58,12 +60,22 @@ const DEV_DECK_COMPOSITION: readonly (readonly [DevCard, number])[] = [
 
 export interface CreateGameOptions {
   readonly seed: number;
+  /** Defaults to 'base'. Expansion games carry `mode` and `exp`; base games carry neither. */
+  readonly mode?: GameMode;
 }
+
+/** Points needed to win (SPEC 11.1). */
+export const victoryTarget = (state: GameState): number =>
+  state.mode === 'expansion' ? 13 : VICTORY_POINTS_TO_WIN;
 
 export function createGame(options: CreateGameOptions): GameState {
   const [board, rng1] = generateBoard(seedToState(options.seed));
-  const bag: DevCard[] = DEV_DECK_COMPOSITION.flatMap(([card, n]) => Array<DevCard>(n).fill(card));
-  const [devDeck, rng] = shuffle(rng1, bag);
+  const expansion = options.mode === 'expansion';
+  const bag: DevCard[] = expansion
+    ? []
+    : DEV_DECK_COMPOSITION.flatMap(([card, n]) => Array<DevCard>(n).fill(card));
+  // expansion games have no deck, so no shuffle: the RNG is used by the board only
+  const [devDeck, rng] = expansion ? [bag, rng1] : shuffle(rng1, bag);
 
   const bankHand = (): Hand => ({
     wood: BANK_PER_RESOURCE,
@@ -102,6 +114,7 @@ export function createGame(options: CreateGameOptions): GameState {
     trade: null,
     freeRoads: 0,
     robberReturn: 'main',
+    ...(expansion ? { mode: 'expansion' as const, exp: createExpansion(PLAYER_COUNT) } : {}),
   };
 }
 
@@ -110,6 +123,10 @@ export function victoryPoints(state: GameState, player: PlayerId): number {
   let vp = 0;
   for (const b of state.vertices) {
     if (b !== null && b.owner === player) vp += b.kind === 'city' ? 2 : 1;
+  }
+  if (state.exp !== undefined) {
+    // no VP cards and no largest army in expansion mode; guardian medals count
+    return vp + (state.awards.longestRoad === player ? 2 : 0) + (state.exp.medals[player] ?? 0);
   }
   const p = state.players[player] as PlayerState;
   vp += [...p.devCards, ...p.newDevCards].filter((c) => c === 'victory_point').length;

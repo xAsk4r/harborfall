@@ -11,6 +11,7 @@ import {
   checkInvariants,
   createGame,
   getLegalActions,
+  hashState,
   viewFor,
   type Action,
 } from '../src/engine';
@@ -21,7 +22,10 @@ const arg = (name: string, def: number): number => {
 };
 const GAMES = arg('games', 1000);
 const SEED = arg('seed', 1);
-const TURN_CAP = arg('cap', 500);
+const modeIdx = process.argv.indexOf('--mode');
+const MODE = modeIdx >= 0 && process.argv[modeIdx + 1] === 'expansion' ? 'expansion' : 'base';
+const TURN_CAP = arg('cap', MODE === 'expansion' ? 600 : 500);
+let digest = 0;
 /** How often each rule fired across all games: shows the simulation exercises the rules. */
 const tally: Record<string, number> = {};
 
@@ -34,8 +38,15 @@ interface Result {
   problem: string | null;
 }
 
+/** Order-sensitive fold of final-state hashes: equal digests mean identical games. */
+function foldHash(acc: number, h: string): number {
+  let x = acc;
+  for (let i = 0; i < h.length; i++) x = (Math.imul(x, 31) + h.charCodeAt(i)) | 0;
+  return x;
+}
+
 function playGame(seed: number): Result {
-  let s = createGame({ seed });
+  let s = MODE === 'expansion' ? createGame({ seed, mode: 'expansion' }) : createGame({ seed });
   const bots = [0, 1, 2, 3].map(() => createRandomBot());
   const rngs = [0, 1, 2, 3].map((p) => createBotRng(seed * 31 + p + 1));
   let actions = 0;
@@ -49,7 +60,10 @@ function playGame(seed: number): Result {
   });
   try {
     while (s.phase !== 'game_over') {
-      if (s.turnNumber > TURN_CAP) return fin(true);
+      if (s.turnNumber > TURN_CAP) {
+        digest = foldHash(digest, hashState(s));
+        return fin(true);
+      }
       const who = nextActor(s);
       const legal = getLegalActions(s, who);
       const action: Action = decideSync(
@@ -77,8 +91,31 @@ function playGame(seed: number): Result {
   } catch (e) {
     return fin(false, `action #${actions} crash: ${e instanceof Error ? e.stack : String(e)}`);
   }
+  digest = foldHash(digest, hashState(s));
   return fin(false);
 }
+
+const EXPANSION_RULES = [
+  'omen_rolled',
+  'raiders_advanced',
+  'raiders_attack',
+  'guardian_awarded',
+  'city_pillaged',
+  'commodities_produced',
+  'improved',
+  'knight_built',
+  'knight_activated',
+  'knight_promoted',
+  'knight_moved',
+  'knight_displaced',
+  'knight_relocated',
+  'rampart_built',
+  'exchanged',
+  'academy_resource',
+  'robber_moved',
+  'built_city',
+  'boon_stub',
+];
 
 const t0 = Date.now();
 const results: Result[] = [];
@@ -91,6 +128,7 @@ const avg = (xs: Result[], k: 'turns' | 'actions') =>
 console.log(
   `games: ${GAMES} (seeds ${SEED}..${SEED + GAMES - 1}), time ${((Date.now() - t0) / 1000).toFixed(1)}s`,
 );
+console.log(`mode: ${MODE}; state digest: ${(digest >>> 0).toString(16)}`);
 console.log(`completed (a player won): ${done.length}`);
 console.log(
   `hit ${TURN_CAP}-turn cap: ${capped.length} (${((capped.length / GAMES) * 100).toFixed(1)}%)`,
@@ -100,23 +138,26 @@ console.log(
 );
 console.log(`invariant violations / crashes / rejected actions: ${problems.length}`);
 for (const p of problems.slice(0, 10)) console.log(`  seed ${p.seed}: ${p.problem}`);
-const rules = [
-  'built_road',
-  'built_settlement',
-  'built_city',
-  'bank_traded',
-  'dev_card_bought',
-  'dev_card_played',
-  'trade_completed',
-  'longest_road_changed',
-  'largest_army_changed',
-  'robber_moved',
-  'card_stolen',
-  'player_discarded',
-  'production_blocked',
-  'bank_partial_payout',
-  'monopoly_taken',
-  'resources_gained',
-];
+const rules =
+  MODE === 'expansion'
+    ? EXPANSION_RULES
+    : [
+        'built_road',
+        'built_settlement',
+        'built_city',
+        'bank_traded',
+        'dev_card_bought',
+        'dev_card_played',
+        'trade_completed',
+        'longest_road_changed',
+        'largest_army_changed',
+        'robber_moved',
+        'card_stolen',
+        'player_discarded',
+        'production_blocked',
+        'bank_partial_payout',
+        'monopoly_taken',
+        'resources_gained',
+      ];
 console.log('rule coverage (event counts): ' + rules.map((k) => `${k}=${tally[k] ?? 0}`).join(' '));
 process.exitCode = problems.length > 0 ? 1 : 0;

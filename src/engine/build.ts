@@ -21,6 +21,8 @@ const err = (code: ErrorCode, message: string): Check => ({ code, message });
 function connects(state: GameState, p: PlayerId, v: number): boolean {
   const b = state.vertices[v];
   if (b !== null && b !== undefined) return b.owner === p;
+  const k = state.exp?.knights.find((x) => x.vertex === v);
+  if (k !== undefined && k.owner !== p) return false; // an enemy knight blocks the way
   return (TOPOLOGY.vertexEdges[v] as readonly number[]).some((e) => state.edges[e] === p);
 }
 
@@ -35,6 +37,8 @@ export function checkRoad(state: GameState, p: PlayerId, edge: number): Check {
 
 export function checkSettlement(state: GameState, p: PlayerId, v: number): Check {
   if (state.vertices[v] !== null) return err('OCCUPIED', 'vertex occupied');
+  if (state.exp?.knights.some((k) => k.vertex === v))
+    return err('OCCUPIED', 'a knight stands there; move it first');
   if (!vertexFreeForSettlement(state, v))
     return err('DISTANCE_RULE', 'too close to another settlement');
   if (player(state, p).piecesLeft.settlement <= 0) return err('NO_PIECES', 'no settlements left');

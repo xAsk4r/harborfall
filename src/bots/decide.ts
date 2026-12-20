@@ -1,5 +1,6 @@
 import {
   canonicalJson,
+  choiceActor,
   type Action,
   type GameState,
   type PlayerId,
@@ -9,6 +10,7 @@ import type { Bot, BotRng } from './types';
 
 /** Who must act next: discarders first, then unanswered trade responders, else the active player. */
 export function nextActor(s: GameState): PlayerId {
+  if (s.phase === 'exp_choice') return (choiceActor(s) ?? s.current) as PlayerId;
   if (s.phase === 'discard') return s.discardsOwed.findIndex((n) => n > 0) as PlayerId;
   if (s.phase === 'main' && s.trade !== null) {
     const i = s.trade.responses.findIndex((r, p) => p !== s.current && r === null);
@@ -36,7 +38,8 @@ export function decideSync(
   if (first === undefined) throw new Error('decide: no legal actions');
   const me = view.viewer;
   let wanted: Action;
-  if (view.phase === 'discard') {
+  // expansion discards may include commodities, so the bot picks from the legal list instead
+  if (view.phase === 'discard' && view.exp === undefined) {
     wanted = {
       type: 'discard',
       player: me,

@@ -313,7 +313,7 @@ Art direction lives in `docs/ART.md`; every visual number lives in `src/render/t
   through the UI, plus reload-hash and QA scenarios. `?dev=1` exposes `window.__hf` for them.
 - **Online multiplayer path**: see README.
 
-## 11. Phase 6 design: expansion mode, core engine (PLAN, awaiting approval)
+## 11. Phase 6 design: expansion mode, core engine (IMPLEMENTED; see 11.6 for deviations from this plan)
 
 Mechanics only. Original names (ids in code, Arabic and English in `src/ui/i18n`; no UI work in this phase):
 
@@ -380,3 +380,13 @@ Per-resource and per-commodity supply (bank + hands) conserved; knights per leve
 Every rule above gets at least one test. Raiders: 6+ cases (defense win; single top contributor; tied top contributors; raiders win; tied lowest contributors; metropolis-only player exempt), plus tie-goes-to-defense and no-city player immune. Base tests and the base seed-1 simulation must stay green. Expansion coverage >= 90% lines (separate threshold for `src/engine/expansion`).
 
 Risks: (1) random bots may rarely reach 13 VP, so the 10% cap-hit limit may need a lower VP target for the sim or a longer cap, which I would report instead of hiding; (2) D8-D11 are unverified and cheap to flip because each is one constant or one function.
+
+### 11.6 As built (deviations from the plan above)
+
+- `mode` is absent in base states (read as `'base'`) and `exp` exists only in expansion states, so base hashes did not change (1000-game base sim digest identical before and after).
+- One new phase `exp_choice` replaces separate `pillage` / `relocate` phases; `exp.choice` says which: `pillage` (queue of owners), `academy` (queue) or `relocate` (owner, knight, options). `exp.resume` says whether production still follows.
+- `bank_trade` stays resource-only. A new `exchange {give, receive}` action covers every bank trade that involves a commodity (4:1, or 2:1 for commodities at commerce level 3; harbor ratios for resources given).
+- New action `academy_pick {resource}` for the academy level-3 bonus; `discard` has an optional `commodities` field.
+- A win clears any pending choice. Setup city (backward round) uses a city piece.
+- Modules: `src/engine/expansion/{types,setup,util,dice,choices,improvements,knights,raiders,legal,invariants,index}.ts`.
+- Save files are v2 (`mode` stored); v1 files load as base.
