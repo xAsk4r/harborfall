@@ -1,4 +1,23 @@
 import { parseAction } from './actions';
+import { buildCity, buildRoad, buildSettlement } from './build';
+import {
+  addHands,
+  changePhase,
+  fail,
+  player,
+  stealVictims,
+  vertexFreeForSettlement,
+  withPlayer,
+  type Step,
+  type StepResult,
+} from './core';
+import {
+  buyDevCard,
+  playKnight,
+  playMonopoly,
+  playRoadBuilding,
+  playYearOfPlenty,
+} from './devcards';
 import { nextInt, rollDie } from './rng';
 import {
   PLAYER_COUNT,
@@ -10,65 +29,27 @@ import {
   setupSeat,
   victoryPoints,
 } from './state';
+import {
+  acceptTrade,
+  bankTrade,
+  cancelTrade,
+  confirmTrade,
+  counterTrade,
+  proposeTrade,
+  rejectTrade,
+} from './trade';
 import { TOPOLOGY } from './topology';
 import {
   RESOURCES,
   type Action,
   type ApplyResult,
-  type ErrorCode,
   type GameEvent,
   type GameState,
   type Hand,
-  type Phase,
   type PlayerId,
   type PlayerState,
   type Resource,
 } from './types';
-
-type Step = { readonly state: GameState; readonly events: readonly GameEvent[] };
-type StepResult = Step | { readonly error: { code: ErrorCode; message: string } };
-
-const fail = (code: ErrorCode, message: string): StepResult => ({ error: { code, message } });
-
-// ---------- shared helpers (also used by legal.ts) ----------
-
-/** A settlement may be placed on an empty vertex with no building on a neighbouring vertex. */
-export function vertexFreeForSettlement(state: GameState, v: number): boolean {
-  if (state.vertices[v] !== null) return false;
-  return (TOPOLOGY.vertexNeighbors[v] as readonly number[]).every(
-    (n) => state.vertices[n] === null,
-  );
-}
-
-/** Opponents with a building on the hex and at least one card. */
-export function stealVictims(state: GameState, hex: number, thief: PlayerId): PlayerId[] {
-  const found: PlayerId[] = [];
-  for (const v of TOPOLOGY.hexVertices[hex] as readonly number[]) {
-    const b = state.vertices[v];
-    if (b === null || b === undefined || b.owner === thief || found.includes(b.owner)) continue;
-    if (handTotal((state.players[b.owner] as PlayerState).hand) > 0) found.push(b.owner);
-  }
-  return found.sort((a, b) => a - b);
-}
-
-function withPlayer(state: GameState, id: PlayerId, p: PlayerState): GameState {
-  return { ...state, players: setAt(state.players, id, p) };
-}
-
-function changePhase(state: GameState, to: Phase, events: GameEvent[]): GameState {
-  if (state.phase !== to) events.push({ type: 'phase_changed', from: state.phase, to });
-  return { ...state, phase: to };
-}
-
-function addHands(a: Hand, b: Hand, sign: 1 | -1): Hand {
-  return {
-    wood: a.wood + sign * b.wood,
-    brick: a.brick + sign * b.brick,
-    wool: a.wool + sign * b.wool,
-    grain: a.grain + sign * b.grain,
-    ore: a.ore + sign * b.ore,
-  };
-}
 
 // ---------- setup ----------
 
@@ -215,7 +196,7 @@ function rollDice(state: GameState, a: Extract<Action, { type: 'roll_dice' }>): 
     const n = handTotal(p.hand);
     return n > 7 ? Math.floor(n / 2) : 0;
   });
-  next = { ...next, discardsOwed: owes };
+  next = { ...next, discardsOwed: owes, robberReturn: 'main' };
   next = changePhase(next, owes.some((n) => n > 0) ? 'discard' : 'move_robber', events);
   return { state: next, events };
 }
@@ -253,7 +234,7 @@ function moveRobber(state: GameState, a: Extract<Action, { type: 'move_robber' }
   let next: GameState = { ...state, robber: a.hex };
   next = changePhase(
     next,
-    stealVictims(next, a.hex, a.player).length > 0 ? 'steal' : 'main',
+    stealVictims(next, a.hex, a.player).length > 0 ? 'steal' : next.robberReturn,
     events,
   );
   return { state: next, events };
@@ -287,7 +268,7 @@ function steal(state: GameState, a: Extract<Action, { type: 'steal' }>): StepRes
     ...thief,
     hand: { ...thief.hand, [taken]: thief.hand[taken] + 1 },
   });
-  next = changePhase(next, 'main', events);
+  next = changePhase(next, next.robberReturn, events);
   return { state: next, events };
 }
 
@@ -296,7 +277,20 @@ function endTurn(state: GameState, a: Extract<Action, { type: 'end_turn' }>): St
   if (a.player !== state.current) return fail('NOT_YOUR_TURN', 'not your turn');
   const events: GameEvent[] = [];
   const current = ((state.current + 1) % PLAYER_COUNT) as PlayerId;
-  let next: GameState = { ...state, current, turnNumber: state.turnNumber + 1, lastRoll: null };
+  const ender = player(state, a.player);
+  let next: GameState = {
+    ...state,
+    current,
+    turnNumber: state.turnNumber + 1,
+    lastRoll: null,
+    devPlayed: false,
+    trade: null,
+  };
+  next = withPlayer(next, a.player, {
+    ...ender,
+    devCards: [...ender.devCards, ...ender.newDevCards],
+    newDevCards: [],
+  });
   next = changePhase(next, 'roll', events);
   events.push({ type: 'turn_started', player: current });
   return { state: next, events };
@@ -320,6 +314,36 @@ function dispatch(state: GameState, a: Action): StepResult {
       return steal(state, a);
     case 'end_turn':
       return endTurn(state, a);
+    case 'build_road':
+      return buildRoad(state, a);
+    case 'build_settlement':
+      return buildSettlement(state, a);
+    case 'build_city':
+      return buildCity(state, a);
+    case 'bank_trade':
+      return bankTrade(state, a);
+    case 'buy_dev_card':
+      return buyDevCard(state, a);
+    case 'play_knight':
+      return playKnight(state, a);
+    case 'play_road_building':
+      return playRoadBuilding(state, a);
+    case 'play_year_of_plenty':
+      return playYearOfPlenty(state, a);
+    case 'play_monopoly':
+      return playMonopoly(state, a);
+    case 'propose_trade':
+      return proposeTrade(state, a);
+    case 'accept_trade':
+      return acceptTrade(state, a);
+    case 'reject_trade':
+      return rejectTrade(state, a);
+    case 'counter_trade':
+      return counterTrade(state, a);
+    case 'confirm_trade':
+      return confirmTrade(state, a);
+    case 'cancel_trade':
+      return cancelTrade(state, a);
   }
 }
 

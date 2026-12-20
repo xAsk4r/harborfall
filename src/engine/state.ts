@@ -75,6 +75,7 @@ export function createGame(options: CreateGameOptions): GameState {
   const players: PlayerState[] = Array.from({ length: PLAYER_COUNT }, () => ({
     hand: emptyHand(),
     devCards: [],
+    newDevCards: [],
     piecesLeft: { settlement: 5, city: 4, road: 15 },
     knightsPlayed: 0,
   }));
@@ -96,6 +97,11 @@ export function createGame(options: CreateGameOptions): GameState {
     lastRoll: null,
     discardsOwed: players.map(() => 0),
     winner: null,
+    devPlayed: false,
+    awards: { longestRoad: null, largestArmy: null },
+    trade: null,
+    freeRoads: 0,
+    robberReturn: 'main',
   };
 }
 
@@ -106,6 +112,8 @@ export function victoryPoints(state: GameState, player: PlayerId): number {
     if (b !== null && b.owner === player) vp += b.kind === 'city' ? 2 : 1;
   }
   const p = state.players[player] as PlayerState;
-  vp += p.devCards.filter((c) => c === 'victory_point').length;
+  vp += [...p.devCards, ...p.newDevCards].filter((c) => c === 'victory_point').length;
+  if (state.awards.longestRoad === player) vp += 2;
+  if (state.awards.largestArmy === player) vp += 2;
   return vp;
 }

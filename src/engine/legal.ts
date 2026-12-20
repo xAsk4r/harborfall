@@ -1,7 +1,24 @@
-import { stealVictims, vertexFreeForSettlement } from './reducer';
-import { emptyHand } from './state';
-import { HEX_COUNT, TOPOLOGY, VERTEX_COUNT } from './topology';
-import { RESOURCES, type Action, type GameState, type Hand, type PlayerId } from './types';
+import { anyRoadSpot, checkCity, checkRoad, checkSettlement } from './build';
+import {
+  COST,
+  bankRatio,
+  canPay,
+  player as pstate,
+  stealVictims,
+  vertexFreeForSettlement,
+} from './core';
+import { PLAYER_COUNT, emptyHand } from './state';
+import { EDGE_COUNT, HEX_COUNT, TOPOLOGY, VERTEX_COUNT } from './topology';
+import { validTerms } from './trade';
+import {
+  RESOURCES,
+  type Action,
+  type DevCard,
+  type GameState,
+  type Hand,
+  type PlayerId,
+  type Resource,
+} from './types';
 
 /** All hands of exactly `count` cards that `hand` can pay. */
 function discardChoices(hand: Hand, count: number): Hand[] {
@@ -38,6 +55,9 @@ export function getLegalActions(state: GameState, player: PlayerId): Action[] {
     }
     return out;
   }
+  if (state.phase === 'main' && state.trade !== null && player !== state.current) {
+    return responses(state, player);
+  }
   if (player !== state.current) return out;
 
   switch (state.phase) {
@@ -57,7 +77,12 @@ export function getLegalActions(state: GameState, player: PlayerId): Action[] {
       return out;
     }
     case 'roll':
-      return [{ type: 'roll_dice', player }];
+      return [{ type: 'roll_dice', player }, ...devPlays(state, player, ['knight'])];
+    case 'road_building':
+      for (let edge = 0; edge < EDGE_COUNT; edge++) {
+        if (checkRoad(state, player, edge) === null) out.push({ type: 'build_road', player, edge });
+      }
+      return out;
     case 'move_robber':
       for (let hex = 0; hex < HEX_COUNT; hex++) {
         if (hex !== state.robber) out.push({ type: 'move_robber', player, hex });
@@ -70,8 +95,111 @@ export function getLegalActions(state: GameState, player: PlayerId): Action[] {
         victim,
       }));
     case 'main':
-      return [{ type: 'end_turn', player }];
+      return mainActions(state, player);
     default:
       return out;
   }
+}
+
+const one = (r: Resource): Hand => ({ ...emptyHand(), [r]: 1 });
+
+/** 1-for-1 swaps between two different resources: the only offers we enumerate (see SPEC 7.4). */
+function simpleOffers(has: Hand, wantsFrom: Hand | null): [Hand, Hand][] {
+  const out: [Hand, Hand][] = [];
+  for (const a of RESOURCES) {
+    for (const b of RESOURCES) {
+      if (a !== b && has[a] >= 1 && (wantsFrom === null || wantsFrom[b] >= 1))
+        out.push([one(a), one(b)]);
+    }
+  }
+  return out;
+}
+
+function devPlays(state: GameState, player: PlayerId, kinds: readonly DevCard[]): Action[] {
+  const me = pstate(state, player);
+  if (state.devPlayed) return [];
+  const out: Action[] = [];
+  for (const kind of kinds) {
+    if (!me.devCards.includes(kind)) continue;
+    if (kind === 'knight') out.push({ type: 'play_knight', player });
+    if (kind === 'road_building' && me.piecesLeft.road > 0 && anyRoadSpot(state, player))
+      out.push({ type: 'play_road_building', player });
+    if (kind === 'monopoly')
+      for (const resource of RESOURCES) out.push({ type: 'play_monopoly', player, resource });
+    if (kind === 'year_of_plenty') {
+      RESOURCES.forEach((x, i) =>
+        RESOURCES.slice(i).forEach((y) => {
+          const need = { ...emptyHand(), [x]: 1 };
+          need[y] += 1;
+          if (canPay(state.bank, need))
+            out.push({ type: 'play_year_of_plenty', player, resources: [x, y] });
+        }),
+      );
+    }
+  }
+  return out;
+}
+
+function responses(state: GameState, player: PlayerId): Action[] {
+  const t = state.trade;
+  if (t === null || t.responses[player] !== null) return [];
+  const out: Action[] = [];
+  if (canPay(pstate(state, player).hand, t.want)) out.push({ type: 'accept_trade', player });
+  out.push({ type: 'reject_trade', player });
+  if (!t.countered) {
+    const mine = pstate(state, player).hand;
+    for (const [give, want] of simpleOffers(pstate(state, t.from).hand, mine)) {
+      const same = RESOURCES.every((r) => give[r] === t.give[r] && want[r] === t.want[r]);
+      if (!same && validTerms(give, want)) out.push({ type: 'counter_trade', player, give, want });
+    }
+  }
+  return out;
+}
+
+function mainActions(state: GameState, player: PlayerId): Action[] {
+  const me = pstate(state, player);
+  const out: Action[] = [{ type: 'end_turn', player }];
+  if (canPay(me.hand, COST.road)) {
+    for (let edge = 0; edge < EDGE_COUNT; edge++) {
+      if (checkRoad(state, player, edge) === null) out.push({ type: 'build_road', player, edge });
+    }
+  }
+  if (canPay(me.hand, COST.settlement)) {
+    for (let vertex = 0; vertex < VERTEX_COUNT; vertex++) {
+      if (checkSettlement(state, player, vertex) === null)
+        out.push({ type: 'build_settlement', player, vertex });
+    }
+  }
+  if (canPay(me.hand, COST.city)) {
+    for (let vertex = 0; vertex < VERTEX_COUNT; vertex++) {
+      if (checkCity(state, player, vertex) === null)
+        out.push({ type: 'build_city', player, vertex });
+    }
+  }
+  if (canPay(me.hand, COST.dev) && state.devDeck.length > 0)
+    out.push({ type: 'buy_dev_card', player });
+  for (const give of RESOURCES) {
+    if (me.hand[give] < bankRatio(state, player, give)) continue;
+    for (const receive of RESOURCES) {
+      if (receive !== give && state.bank[receive] >= 1)
+        out.push({ type: 'bank_trade', player, give, receive });
+    }
+  }
+  out.push(...devPlays(state, player, ['knight', 'road_building', 'year_of_plenty', 'monopoly']));
+  const t = state.trade;
+  if (t === null) {
+    for (const [give, want] of simpleOffers(me.hand, null))
+      out.push({ type: 'propose_trade', player, give, want });
+  } else {
+    out.push({ type: 'cancel_trade', player });
+    for (let partner = 0; partner < PLAYER_COUNT; partner++) {
+      if (
+        t.responses[partner] === 'accept' &&
+        canPay(me.hand, t.give) &&
+        canPay(pstate(state, partner as PlayerId).hand, t.want)
+      )
+        out.push({ type: 'confirm_trade', player, partner: partner as PlayerId });
+    }
+  }
+  return out;
 }

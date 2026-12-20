@@ -7,3 +7,6 @@ export { createGame, victoryPoints, TERRAIN_RESOURCE, VICTORY_POINTS_TO_WIN } fr
 export { hashState, canonicalJson } from './hash';
 export { generateBoard, validateBoard } from './boardGen';
 export { TOPOLOGY, VERTEX_COUNT, EDGE_COUNT, HEX_COUNT } from './topology';
+export { checkInvariants } from './invariants';
+export { longestRoadLength } from './awards';
+export { nextInt } from './rng';

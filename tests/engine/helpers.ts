@@ -119,3 +119,66 @@ export function productionBoard(seed = 1): GameState {
 
 export const hexVerts = (h: number): readonly number[] =>
   TOPOLOGY.hexVertices[h] as readonly number[];
+
+// ---------- Phase 2 helpers ----------
+import type { DevCard } from '../../src/engine';
+
+/** Empty board in the main phase for `current`. */
+export function mainState(seed = 1, current: PlayerId = 0): GameState {
+  return { ...createGame({ seed }), phase: 'main', current };
+}
+
+export function road(s: GameState, p: PlayerId, e: number): GameState {
+  return {
+    ...s,
+    edges: s.edges.map((x, i) => (i === e ? p : x)),
+    players: s.players.map((pl, i) =>
+      i === p ? { ...pl, piecesLeft: { ...pl.piecesLeft, road: pl.piecesLeft.road - 1 } } : pl,
+    ),
+  };
+}
+
+export function roads(s: GameState, p: PlayerId, es: readonly number[]): GameState {
+  return es.reduce((acc, e) => road(acc, p, e), s);
+}
+
+export function withDev(
+  s: GameState,
+  p: PlayerId,
+  cards: DevCard[],
+  fresh: DevCard[] = [],
+): GameState {
+  return {
+    ...s,
+    players: s.players.map((pl, i) =>
+      i === p ? { ...pl, devCards: cards, newDevCards: fresh } : pl,
+    ),
+  };
+}
+
+export function edgeBetween(a: number, b: number): number {
+  return TOPOLOGY.edgeVertices.findIndex(([x, y]) => (x === a && y === b) || (x === b && y === a));
+}
+
+/** Self-avoiding vertex path of `n` edges starting at `start`, avoiding `banned` vertices. */
+export function chain(
+  start: number,
+  n: number,
+  banned: readonly number[] = [],
+): { vs: number[]; es: number[] } {
+  const vs = [start];
+  const es: number[] = [];
+  while (es.length < n) {
+    const cur = vs[vs.length - 1] as number;
+    const next = (TOPOLOGY.vertexNeighbors[cur] as readonly number[]).find(
+      (v) => !vs.includes(v) && !banned.includes(v),
+    );
+    if (next === undefined) throw new Error('chain stuck');
+    es.push(edgeBetween(cur, next));
+    vs.push(next);
+  }
+  return { vs, es };
+}
+
+export const give = (s: GameState, p: PlayerId, h: Partial<Hand>): GameState =>
+  setHand(s, p, hand(h));

@@ -1,0 +1,90 @@
+import { TOPOLOGY } from './topology';
+import { handTotal, setAt } from './state';
+import {
+  RESOURCES,
+  type ErrorCode,
+  type GameEvent,
+  type GameState,
+  type Hand,
+  type Phase,
+  type PlayerId,
+  type PlayerState,
+  type Resource,
+} from './types';
+
+export type Step = { readonly state: GameState; readonly events: readonly GameEvent[] };
+export type StepResult = Step | { readonly error: { code: ErrorCode; message: string } };
+
+export const fail = (code: ErrorCode, message: string): StepResult => ({
+  error: { code, message },
+});
+
+export const COST = {
+  road: { wood: 1, brick: 1, wool: 0, grain: 0, ore: 0 },
+  settlement: { wood: 1, brick: 1, wool: 1, grain: 1, ore: 0 },
+  city: { wood: 0, brick: 0, wool: 0, grain: 2, ore: 3 },
+  dev: { wood: 0, brick: 0, wool: 1, grain: 1, ore: 1 },
+} as const satisfies Record<string, Hand>;
+
+export function addHands(a: Hand, b: Hand, sign: 1 | -1): Hand {
+  return {
+    wood: a.wood + sign * b.wood,
+    brick: a.brick + sign * b.brick,
+    wool: a.wool + sign * b.wool,
+    grain: a.grain + sign * b.grain,
+    ore: a.ore + sign * b.ore,
+  };
+}
+
+export const canPay = (have: Hand, cost: Hand): boolean =>
+  RESOURCES.every((r) => have[r] >= cost[r]);
+
+export const player = (s: GameState, id: PlayerId): PlayerState => s.players[id] as PlayerState;
+
+export function withPlayer(state: GameState, id: PlayerId, p: PlayerState): GameState {
+  return { ...state, players: setAt(state.players, id, p) };
+}
+
+export function changePhase(state: GameState, to: Phase, events: GameEvent[]): GameState {
+  if (state.phase !== to) events.push({ type: 'phase_changed', from: state.phase, to });
+  return { ...state, phase: to };
+}
+
+/** Moves `cost` from the player's hand to the bank. */
+export function payBank(state: GameState, id: PlayerId, cost: Hand): GameState {
+  const p = player(state, id);
+  return withPlayer({ ...state, bank: addHands(state.bank, cost, 1) }, id, {
+    ...p,
+    hand: addHands(p.hand, cost, -1),
+  });
+}
+
+/** A settlement may be placed on an empty vertex with no building on a neighbouring vertex. */
+export function vertexFreeForSettlement(state: GameState, v: number): boolean {
+  if (state.vertices[v] !== null) return false;
+  return (TOPOLOGY.vertexNeighbors[v] as readonly number[]).every(
+    (n) => state.vertices[n] === null,
+  );
+}
+
+/** Opponents with a building on the hex and at least one card. */
+export function stealVictims(state: GameState, hex: number, thief: PlayerId): PlayerId[] {
+  const found: PlayerId[] = [];
+  for (const v of TOPOLOGY.hexVertices[hex] as readonly number[]) {
+    const b = state.vertices[v];
+    if (b === null || b === undefined || b.owner === thief || found.includes(b.owner)) continue;
+    if (handTotal(player(state, b.owner).hand) > 0) found.push(b.owner);
+  }
+  return found.sort((a, b) => a - b);
+}
+
+/** Best bank ratio for giving `give`: 4, 3 with a generic harbor, 2 with the matching harbor. */
+export function bankRatio(state: GameState, id: PlayerId, give: Resource): number {
+  let ratio = 4;
+  for (const h of state.board.harbors) {
+    if (!h.vertices.some((v) => state.vertices[v]?.owner === id)) continue;
+    if (h.type === 'generic') ratio = Math.min(ratio, 3);
+    else if (h.type === give) ratio = Math.min(ratio, 2);
+  }
+  return ratio;
+}

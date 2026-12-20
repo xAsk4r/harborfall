@@ -17,7 +17,7 @@ export function viewFor(state: GameState, viewer: PlayerId): PlayerView {
             {
               id: i as PlayerId,
               handCount: handTotal(p.hand),
-              devCardCount: p.devCards.length,
+              devCardCount: p.devCards.length + p.newDevCards.length,
               piecesLeft: p.piecesLeft,
               knightsPlayed: p.knightsPlayed,
             },
@@ -31,5 +31,6 @@ export function redactEvent(event: GameEvent, viewer: PlayerId): GameEvent {
   if (event.type === 'card_stolen' && viewer !== event.thief && viewer !== event.victim) {
     return { ...event, resource: null };
   }
+  if (event.type === 'dev_card_bought' && viewer !== event.player) return { ...event, card: null };
   return event;
 }

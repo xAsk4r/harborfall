@@ -16,6 +16,7 @@ export type Phase =
   | 'discard'
   | 'move_robber'
   | 'steal'
+  | 'road_building'
   | 'main'
   | 'game_over';
 
@@ -43,6 +44,8 @@ export interface Building {
 export interface PlayerState {
   readonly hand: Hand;
   readonly devCards: readonly DevCard[];
+  /** Bought this turn: not playable until the owner's next turn. */
+  readonly newDevCards: readonly DevCard[];
   readonly piecesLeft: {
     readonly settlement: number;
     readonly city: number;
@@ -71,6 +74,20 @@ export interface GameState {
   /** Cards each seat still has to discard (0 when none). */
   readonly discardsOwed: readonly number[];
   readonly winner: PlayerId | null;
+  readonly devPlayed: boolean;
+  readonly awards: { readonly longestRoad: PlayerId | null; readonly largestArmy: PlayerId | null };
+  readonly trade: TradeOffer | null;
+  readonly freeRoads: number;
+  readonly robberReturn: 'roll' | 'main';
+}
+
+export interface TradeOffer {
+  readonly from: PlayerId;
+  /** What the active player gives / wants. */
+  readonly give: Hand;
+  readonly want: Hand;
+  readonly responses: readonly ('accept' | 'reject' | null)[];
+  readonly countered: boolean;
 }
 
 // ---------- Actions ----------
@@ -81,7 +98,41 @@ export type Action =
   | { readonly type: 'discard'; readonly player: PlayerId; readonly cards: Hand }
   | { readonly type: 'move_robber'; readonly player: PlayerId; readonly hex: number }
   | { readonly type: 'steal'; readonly player: PlayerId; readonly victim: PlayerId }
-  | { readonly type: 'end_turn'; readonly player: PlayerId };
+  | { readonly type: 'end_turn'; readonly player: PlayerId }
+  | { readonly type: 'build_road'; readonly player: PlayerId; readonly edge: number }
+  | { readonly type: 'build_settlement'; readonly player: PlayerId; readonly vertex: number }
+  | { readonly type: 'build_city'; readonly player: PlayerId; readonly vertex: number }
+  | {
+      readonly type: 'bank_trade';
+      readonly player: PlayerId;
+      readonly give: Resource;
+      readonly receive: Resource;
+    }
+  | { readonly type: 'buy_dev_card'; readonly player: PlayerId }
+  | { readonly type: 'play_knight'; readonly player: PlayerId }
+  | { readonly type: 'play_road_building'; readonly player: PlayerId }
+  | {
+      readonly type: 'play_year_of_plenty';
+      readonly player: PlayerId;
+      readonly resources: readonly [Resource, Resource];
+    }
+  | { readonly type: 'play_monopoly'; readonly player: PlayerId; readonly resource: Resource }
+  | {
+      readonly type: 'propose_trade';
+      readonly player: PlayerId;
+      readonly give: Hand;
+      readonly want: Hand;
+    }
+  | { readonly type: 'accept_trade'; readonly player: PlayerId }
+  | { readonly type: 'reject_trade'; readonly player: PlayerId }
+  | {
+      readonly type: 'counter_trade';
+      readonly player: PlayerId;
+      readonly give: Hand;
+      readonly want: Hand;
+    }
+  | { readonly type: 'confirm_trade'; readonly player: PlayerId; readonly partner: PlayerId }
+  | { readonly type: 'cancel_trade'; readonly player: PlayerId };
 
 export type ActionType = Action['type'];
 
@@ -123,6 +174,39 @@ export type GameEvent =
       /** Present only for the two involved players in redacted views. */
       readonly resource: Resource | null;
     }
+  | {
+      readonly type: 'built';
+      readonly player: PlayerId;
+      readonly piece: 'road' | 'settlement' | 'city';
+      readonly at: number;
+    }
+  | {
+      readonly type: 'bank_traded';
+      readonly player: PlayerId;
+      readonly give: Resource;
+      readonly receive: Resource;
+      readonly ratio: number;
+    }
+  | { readonly type: 'dev_card_bought'; readonly player: PlayerId; readonly card: DevCard | null }
+  | { readonly type: 'dev_card_played'; readonly player: PlayerId; readonly card: DevCard }
+  | {
+      readonly type: 'resources_gained';
+      readonly player: PlayerId;
+      readonly resources: Hand;
+    }
+  | {
+      readonly type: 'monopoly_taken';
+      readonly player: PlayerId;
+      readonly resource: Resource;
+      readonly amount: number;
+    }
+  | { readonly type: 'trade_proposed'; readonly player: PlayerId }
+  | { readonly type: 'trade_answered'; readonly player: PlayerId; readonly accepted: boolean }
+  | { readonly type: 'trade_countered'; readonly player: PlayerId }
+  | { readonly type: 'trade_completed'; readonly player: PlayerId; readonly partner: PlayerId }
+  | { readonly type: 'trade_cancelled' }
+  | { readonly type: 'longest_road_changed'; readonly holder: PlayerId | null }
+  | { readonly type: 'largest_army_changed'; readonly holder: PlayerId | null }
   | { readonly type: 'game_won'; readonly player: PlayerId };
 
 // ---------- Errors / results ----------
@@ -137,7 +221,12 @@ export type ErrorCode =
   | 'NO_PIECES'
   | 'BAD_DISCARD'
   | 'BAD_ROBBER_MOVE'
-  | 'BAD_VICTIM';
+  | 'BAD_VICTIM'
+  | 'CANNOT_AFFORD'
+  | 'BAD_TRADE'
+  | 'NO_TRADE'
+  | 'DEV_CARD_RULE'
+  | 'BANK_EMPTY';
 
 export interface ActionError {
   readonly code: ErrorCode;
