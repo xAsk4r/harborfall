@@ -267,3 +267,18 @@ Victory-point cards are never played; they count for the owner immediately (so b
 | Validators return an error or null; the reducer and `getLegalActions` share them | Legal list and reducer cannot drift apart                                                                          |
 | Bots receive `viewFor` + legal actions through a `Bot` interface (`src/bots`)    | Matches the server-authoritative model; used for discards too                                                      |
 | Sim scheduler (not the engine) decides who answers an open offer                 | The engine does not force responders to answer; a UI/server may add timeouts later                                 |
+
+---
+
+## 8. Phase 3 design (bots)
+
+- **Interface** (`src/bots/types.ts`): `Bot { chooseAction(view, legal, rng), respondToTrade(view, offer, rng) → accept | reject | {counter}, chooseDiscard(view, count, rng), chooseVictim(view, victims, rng) }`. Bots only ever receive `viewFor(...)` and the legal list; `BotRng` is a seeded `int(n)`.
+- **Routing** (`src/bots/decide.ts`): `decideSync(bot, view, legal, rng)` picks the right method for the situation (discard, steal, answering an offer, everything else) and checks the answer against `legal`; an answer outside the list falls back to `legal[0]` and is flagged (`fallback`). `decide()` is the async form (ready for a Web Worker). `nextActor(state)` says who must act (discarders, unanswered responders, active player).
+- **HeuristicBot** (`src/bots/heuristic/`): all tuning lives in `weights.ts` (`DEFAULT_WEIGHTS`); a difficulty level is another `Weights` object passed to `createHeuristicBot({ weights, budgetMs })`.
+  - Settlement score = weighted pips (scaled by board scarcity) + diversity + new-resource bonus + harbor value. Setup roads head for the best free spot two steps away.
+  - Each turn: `pickGoal` chooses city / settlement / dev card / road toward a target vertex by value discounted per missing card, then plays useful dev cards, builds, trades 1:1 with players (≤ `maxOffersPerTurn` per turn), trades with the bank (harbor ratios), and spends cards when holding ≥ `dumpHand`.
+  - Robber: opponents' pips (weighted by their lead), heavy penalty for hexes the bot itself uses. Victim: the leader.
+  - Trade answers: accept only if the deal reduces the cards missing for the goal and the proposer has fewer than `tradeLeaderVp` public points; otherwise counter (same price, a card it needs) or reject.
+  - Time budget: wide scans stop at `budgetMs` and use the best found so far.
+- **Benchmarks**: `npm run bench -- --games 500 --seed 1` (1 HeuristicBot vs 3 RandomBots with the heuristic seat rotating, then 4 HeuristicBots).
+- Known limit: the bot sees only public information, so it cannot target a monopoly or a steal by card type; it guesses from card counts.

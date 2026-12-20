@@ -45,7 +45,13 @@ npm run format
 npm test            # vitest run
 npm run coverage    # vitest run --coverage
 npm run sim -- --games 1000 --seed 1   # RandomBot simulation + invariants
+npm run bench -- --games 500 --seed 1  # HeuristicBot benchmark
 ```
+
+## Bots
+
+- Bots live in `src/bots`, import the engine only through `src/engine/index.ts`, and only see `viewFor(...)` plus the legal list.
+- All tuning numbers go in `src/bots/heuristic/weights.ts`. Bots must be deterministic for a given seed (use the `BotRng` passed in, never Math.random).
 
 ## Style
 
