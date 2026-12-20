@@ -91,6 +91,10 @@ src/engine/
   state.ts              createGame(options) initial state
   actions.ts            parseAction (runtime validation)
   reducer.ts            applyAction state machine; setup, dice, production, robber flow, victory check
+  core.ts build.ts trade.ts devcards.ts awards.ts   Phase 2 rule modules (shared validators in core/build)
+  invariants.ts         checkInvariants(state): used by tests and the simulation
+src/bots/index.ts       Bot interface + RandomBot
+scripts/sim.ts          `npm run sim` harness
   legal.ts              getLegalActions
   view.ts               viewFor
   hash.ts               canonical JSON + hashState
@@ -216,3 +220,50 @@ Errors: `{code: 'WRONG_PHASE'|'NOT_YOUR_TURN'|'INVALID_ACTION'|'ILLEGAL_PLACEMEN
 1. **Roll of 7 in Phase 1.** Brief lists `discard / move_robber / steal` in the state machine but assigns the rules to Phase 2. Recommendation: implement the robber flow now (small, tightly coupled to the dice), leave dev cards/trade/building to Phase 2. Otherwise a 7 would dead-end the state machine.
 2. **First player.** Seat 0 always starts (recommended) vs. seed-chosen start seat.
 3. **Harbor placement.** Fixed 3-3-4 slot pattern with shuffled types (recommended) vs. fully random coast positions.
+
+---
+
+## 7. Phase 2 design (rules engine completion)
+
+### 7.1 State additions
+
+- `PlayerState.newDevCards`: cards bought this turn (not playable yet). Moved into `devCards` at that player's `end_turn`. Victory points count both piles.
+- `GameState.devPlayed` (one non-VP card per turn; reset on `end_turn`), `awards: {longestRoad, largestArmy}` (holder seat or null), `trade` (open player offer or null), `freeRoads` (road-building card), `robberReturn: 'roll' | 'main'` (phase to resume after the robber flow: `main` for a 7, the phase the knight was played in otherwise).
+- New phase `road_building` (2 free roads; ends automatically after 2 roads, or when pieces/legal spots run out).
+
+### 7.2 Actions added
+
+| Action                                                                                      | When                          | Rule                                                                                                                      |
+| ------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `build_road {edge}`                                                                         | main, or road_building (free) | connects to own building or own road end that no opponent building occupies; 1 brick + 1 wood; 15-piece limit             |
+| `build_settlement {vertex}`                                                                 | main                          | empty, distance rule, touches own road; full cost; 5-piece limit                                                          |
+| `build_city {vertex}`                                                                       | main                          | own settlement; 2 grain + 3 ore; settlement piece returns; 4-piece limit                                                  |
+| `bank_trade {give, receive}`                                                                | main                          | ratio = best of 4 / 3 (generic harbor owned) / 2 (matching harbor owned); give ≠ receive; bank must hold the resource     |
+| `propose_trade {give, want}`                                                                | main, active, no open offer   | `give` = what the active player gives; both non-empty; no resource on both sides; proposer holds `give`                   |
+| `accept_trade` / `reject_trade`                                                             | main, non-active, offer open  | responder must hold `want` to accept; one answer per responder                                                            |
+| `counter_trade {give, want}`                                                                | main, non-active              | once per offer; replaces the terms (written from the active player's view), clears answers, counterer is marked accepted  |
+| `confirm_trade {partner}`                                                                   | main, active                  | partner accepted; both still hold the cards; executes the swap                                                            |
+| `cancel_trade`                                                                              | main, active                  | closes the offer; `end_turn` also closes it                                                                               |
+| `buy_dev_card`                                                                              | main                          | ore + wool + grain; deck not empty                                                                                        |
+| `play_knight`                                                                               | roll or main                  | card must be in `devCards`; one per turn; then robber flow (`robberReturn` = current phase); counts for largest army      |
+| `play_road_building` / `play_year_of_plenty {resources:[r,r]}` / `play_monopoly {resource}` | main                          | one per turn; year of plenty needs the bank to hold both cards (no shortage rule: you cannot ask for what the bank lacks) |
+
+Victory-point cards are never played; they count for the owner immediately (so buying the 10th point wins).
+
+### 7.3 Awards
+
+- **Longest road**: longest trail (no edge reused, vertices may repeat so loops count) via DFS; a vertex holding an opponent building cannot be passed through (a road may still end or start there). Needs ≥ 5.
+  Holder keeps the award while their length ≥ 5 and ≥ everyone else's (ties keep). Otherwise the unique player with the longest length ≥ 5 takes it; if the top length is tied (and the old holder is not in the tie) or nobody has ≥ 5, nobody holds it. Recomputed after every road and every settlement placed.
+- **Largest army**: ≥ 3 played knights; a challenger needs strictly more than the holder.
+- VP = settlements + 2·cities + VP cards + 2 per award. Win check: active player only, after each of their actions.
+
+### 7.4 Decisions
+
+| Decision                                                                         | Reason                                                                                                             |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Open offer lives in state, responses are separate actions                        | The UI and network flow stay actions-only; legal-action lists stay enumerable                                      |
+| One counter per offer                                                            | Prevents infinite counter ping-pong (and stuck simulations)                                                        |
+| `getLegalActions` lists only 1-card-for-1-card player offers and counters        | An unbounded offer space cannot be enumerated; `applyAction` accepts any valid offer. Known limit, documented here |
+| Validators return an error or null; the reducer and `getLegalActions` share them | Legal list and reducer cannot drift apart                                                                          |
+| Bots receive `viewFor` + legal actions through a `Bot` interface (`src/bots`)    | Matches the server-authoritative model; used for discards too                                                      |
+| Sim scheduler (not the engine) decides who answers an open offer                 | The engine does not force responders to answer; a UI/server may add timeouts later                                 |
