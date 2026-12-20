@@ -1,11 +1,20 @@
-import { Container, FillGradient, Graphics, Text, type Renderer, type Texture } from 'pixi.js';
+import {
+  Container,
+  FillGradient,
+  Graphics,
+  Rectangle,
+  Text,
+  Texture,
+  type Renderer,
+} from 'pixi.js';
 import { RESOURCES, type Resource, type Terrain } from '../engine';
 import { artRng, createLayout } from './layout';
 import type { Theme } from './theme';
 
 /** A baked texture plus the anchor that puts its logical origin where it belongs. */
 export interface Baked {
-  readonly texture: Texture;
+  /** Filled in by `Packer.flush`: a sub-rectangle of a shared atlas. */
+  texture: Texture;
   readonly anchor: { x: number; y: number };
 }
 
@@ -19,6 +28,8 @@ export interface TextureSet {
   card: Record<Resource | 'dev', Baked>;
   dieFace: Baked[];
   wood: Texture;
+  /** The shared atlas textures every other entry is a frame of. */
+  atlases?: Texture[];
 }
 
 const TERRAINS: readonly Terrain[] = [
@@ -31,12 +42,72 @@ const TERRAINS: readonly Terrain[] = [
 ];
 export const pipsFor = (n: number): number => 6 - Math.abs(7 - n);
 
-/** Bakes any display object into a texture, remembering where its origin was. */
-export function bake(renderer: Renderer, obj: Container, resolution = 2): Baked {
-  const b = obj.getLocalBounds();
-  const texture = renderer.generateTexture({ target: obj, resolution, antialias: true });
-  obj.destroy({ children: true });
-  return { texture, anchor: { x: -b.minX / b.width, y: -b.minY / b.height } };
+/**
+ * Collects display objects, then renders them once per resolution into a shared
+ * atlas texture. Each `Baked` ends up pointing at its own frame of that atlas, so
+ * every sprite of one kind shares a GPU texture (fewer binds, one batch).
+ */
+export class Packer {
+  private readonly items: { obj: Container; res: number; baked: Baked }[] = [];
+
+  add(obj: Container, res = 2): Baked {
+    const b = obj.getLocalBounds();
+    const baked: Baked = {
+      texture: Texture.EMPTY,
+      anchor: { x: -b.minX / b.width, y: -b.minY / b.height },
+    };
+    this.items.push({ obj, res, baked });
+    return baked;
+  }
+
+  /** Returns the atlas textures it created (for tests and teardown). */
+  flush(renderer: Renderer): Texture[] {
+    const PAD = 4;
+    const atlases: Texture[] = [];
+    for (const res of [...new Set(this.items.map((i) => i.res))]) {
+      const group = this.items.filter((i) => i.res === res);
+      const maxW = Math.floor(4096 / res); // logical units that fit a 4096px texture
+      const root = new Container();
+      const spots: { px: number; py: number; w: number; h: number }[] = [];
+      let x = 0;
+      let y = 0;
+      let rowH = 0;
+      for (const { obj } of group) {
+        const b = obj.getLocalBounds();
+        const w = Math.ceil(b.width) + PAD * 2;
+        const h = Math.ceil(b.height) + PAD * 2;
+        if (x + w > maxW) {
+          x = 0;
+          y += rowH;
+          rowH = 0;
+        }
+        obj.position.set(x + PAD - b.minX, y + PAD - b.minY);
+        root.addChild(obj);
+        spots.push({ px: x + PAD, py: y + PAD, w: b.width, h: b.height });
+        x += w;
+        rowH = Math.max(rowH, h);
+      }
+      const W = Math.ceil(maxW > x && y === 0 ? x : maxW);
+      const H = Math.ceil(y + rowH);
+      const atlas = renderer.generateTexture({
+        target: root,
+        resolution: res,
+        antialias: true,
+        frame: new Rectangle(0, 0, W, H),
+      });
+      group.forEach((it, i) => {
+        const s = spots[i] as { px: number; py: number; w: number; h: number };
+        it.baked.texture = new Texture({
+          source: atlas.source,
+          frame: new Rectangle(s.px, s.py, s.w, s.h),
+        });
+      });
+      root.destroy({ children: true });
+      atlases.push(atlas);
+    }
+    this.items.length = 0;
+    return atlases;
+  }
 }
 
 /** Clips the infinite line through (px,py) with direction (dx,dy) to an axis-aligned rect. */
@@ -105,12 +176,7 @@ export function patternRect(
   }
 }
 
-function terrainTexture(
-  renderer: Renderer,
-  theme: Theme,
-  terrain: Terrain,
-  variant: number,
-): Baked {
+function terrainTexture(pk: Packer, theme: Theme, terrain: Terrain, variant: number): Baked {
   const R = theme.hexRadius;
   const L = createLayout(R);
   const c = theme.terrain[terrain];
@@ -159,7 +225,7 @@ function terrainTexture(
       .stroke({ width: 4, color, alpha: 0.16 * strength, cap: 'round' });
   }
   g.poly(pts).stroke({ width: 3, color: c.dark, alpha: 0.75 });
-  return bake(renderer, g);
+  return pk.add(g);
 }
 
 function drawMotif(
@@ -288,7 +354,7 @@ function drawMotif(
   }
 }
 
-function tokenTexture(renderer: Renderer, theme: Theme, n: number): Baked {
+function tokenTexture(pk: Packer, theme: Theme, n: number): Baked {
   const r = theme.token.radius * theme.hexRadius;
   const t = theme.token;
   const c = new Container();
@@ -324,15 +390,10 @@ function tokenTexture(renderer: Renderer, theme: Theme, n: number): Baked {
   for (let i = 0; i < k; i++) dots.circle((i - (k - 1) / 2) * 6.5, r * 0.55, 2.4);
   dots.fill(ink);
   c.addChild(dots);
-  return bake(renderer, c, 3);
+  return pk.add(c, 3);
 }
 
-function pieceTexture(
-  renderer: Renderer,
-  theme: Theme,
-  seat: number,
-  kind: 'settlement' | 'city',
-): Baked {
+function pieceTexture(pk: Packer, theme: Theme, seat: number, kind: 'settlement' | 'city'): Baked {
   const p = theme.players[seat] as Theme['players'][number];
   const g = new Graphics();
   const outline = { width: 1.4, color: 0x1a120c, alpha: 0.85 };
@@ -362,10 +423,10 @@ function pieceTexture(
     g.roundRect(-15, -12, 6, 12, 1).fill({ color: 0x2a1a10, alpha: 0.8 });
     g.moveTo(-19, -35).lineTo(-19, -2).stroke({ width: 1.5, color: 0xffffff, alpha: 0.45 });
   }
-  return bake(renderer, g, 3);
+  return pk.add(g, 3);
 }
 
-function robberTexture(renderer: Renderer, theme: Theme): Baked {
+function robberTexture(pk: Packer, theme: Theme): Baked {
   const g = new Graphics();
   const b = theme.robber;
   g.ellipse(0, 0, 15, 5.5).fill(b.body);
@@ -374,17 +435,17 @@ function robberTexture(renderer: Renderer, theme: Theme): Baked {
   g.circle(0, -36, 9).fill(b.body);
   g.circle(-3, -39, 3).fill({ color: b.light, alpha: 0.9 });
   g.moveTo(-9, -4).lineTo(-5, -22).stroke({ width: 3, color: b.light, alpha: 0.6, cap: 'round' });
-  return bake(renderer, g, 3);
+  return pk.add(g, 3);
 }
 
-function shadowTexture(renderer: Renderer, theme: Theme): Baked {
+function shadowTexture(pk: Packer, theme: Theme): Baked {
   const g = new Graphics();
   for (let i = 0; i < 6; i++)
     g.ellipse(0, 0, 18 - i * 2, 7 - i * 0.7).fill({ color: theme.shadow.color, alpha: 0.07 });
-  return bake(renderer, g);
+  return pk.add(g);
 }
 
-function cardTexture(renderer: Renderer, theme: Theme, res: Resource | 'dev'): Baked {
+function cardTexture(pk: Packer, theme: Theme, res: Resource | 'dev'): Baked {
   const g = new Graphics();
   const color = res === 'dev' ? 0x5b3a6e : theme.resource[res].color;
   g.roundRect(-14 + 2, -19 + 3, 28, 38, 4).fill({ color: 0x000000, alpha: 0.3 });
@@ -407,10 +468,10 @@ function cardTexture(renderer: Renderer, theme: Theme, res: Resource | 'dev'): B
   } else {
     g.star(0, 0, 5, 7, 3).fill({ color: 0xf2d27a });
   }
-  return bake(renderer, g, 3);
+  return pk.add(g, 3);
 }
 
-function dieFace(renderer: Renderer, theme: Theme, n: number): Baked {
+function dieFace(pk: Packer, theme: Theme, n: number): Baked {
   const g = new Graphics();
   const s = 28;
   g.roundRect(-s, -s, 2 * s, 2 * s, 10).fill(theme.dice.edge);
@@ -451,7 +512,7 @@ function dieFace(renderer: Renderer, theme: Theme, n: number): Baked {
   };
   for (const [x, y] of layout[n] ?? []) at(x, y);
   g.fill(n === 1 ? theme.token.hot : theme.dice.pip);
-  return bake(renderer, g, 3);
+  return pk.add(g, 3);
 }
 
 function woodTexture(renderer: Renderer, theme: Theme): Texture {
@@ -480,21 +541,25 @@ function woodTexture(renderer: Renderer, theme: Theme): Texture {
 }
 
 export function buildTextures(renderer: Renderer, theme: Theme): TextureSet {
+  const pk = new Packer();
   const terrain = {} as Record<Terrain, Baked[]>;
-  for (const t of TERRAINS) terrain[t] = [0, 1].map((v) => terrainTexture(renderer, theme, t, v));
+  for (const t of TERRAINS) terrain[t] = [0, 1].map((v) => terrainTexture(pk, theme, t, v));
   const token: Record<number, Baked> = {};
-  for (const n of [2, 3, 4, 5, 6, 8, 9, 10, 11, 12]) token[n] = tokenTexture(renderer, theme, n);
+  for (const n of [2, 3, 4, 5, 6, 8, 9, 10, 11, 12]) token[n] = tokenTexture(pk, theme, n);
   const card = {} as Record<Resource | 'dev', Baked>;
-  for (const r of [...RESOURCES, 'dev'] as const) card[r] = cardTexture(renderer, theme, r);
-  return {
+  for (const r of [...RESOURCES, 'dev'] as const) card[r] = cardTexture(pk, theme, r);
+  const set: TextureSet = {
     terrain,
     token,
-    settlement: theme.players.map((_, i) => pieceTexture(renderer, theme, i, 'settlement')),
-    city: theme.players.map((_, i) => pieceTexture(renderer, theme, i, 'city')),
-    robber: robberTexture(renderer, theme),
-    shadow: shadowTexture(renderer, theme),
+    settlement: theme.players.map((_, i) => pieceTexture(pk, theme, i, 'settlement')),
+    city: theme.players.map((_, i) => pieceTexture(pk, theme, i, 'city')),
+    robber: robberTexture(pk, theme),
+    shadow: shadowTexture(pk, theme),
     card,
-    dieFace: [1, 2, 3, 4, 5, 6].map((n) => dieFace(renderer, theme, n)),
+    dieFace: [1, 2, 3, 4, 5, 6].map((n) => dieFace(pk, theme, n)),
+    // the table tiles with a repeat, which an atlas frame cannot do
     wood: woodTexture(renderer, theme),
   };
+  set.atlases = pk.flush(renderer);
+  return set;
 }
