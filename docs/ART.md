@@ -1,0 +1,85 @@
+# ART.md — Harborfall visual direction
+
+Goal: the board should read as a premium physical board game sitting on a warm wooden table, seen from slightly above.
+Everything is drawn in code (Pixi `Graphics` baked into textures) from the data in `src/render/theme.ts`.
+No downloaded artwork, no external image URLs, no web fonts (system font stacks only).
+
+## 1. Light and depth
+
+- One light source, **top-left** (direction vector (-1, -1)). Every bevel is lighter on its top/left edges and darker on bottom/right.
+- Every raised object casts a **soft shadow down-right**: an offset, semi-transparent dark shape (no blur filters, for speed).
+- Depth order (back to front): table → sea frame → beach → tiles → tokens → harbors → roads → buildings → robber → highlights → effects (cards, dice).
+
+## 2. Table
+
+- Warm walnut planks running horizontally: base `#6b4428`, grain lines in darker and lighter browns, plank seams every ~180 px, a soft vignette toward the edges so the board pops.
+
+## 3. Sea frame
+
+- The island sits in a flat-topped hexagonal sea frame with rounded corners.
+- Sea: deep teal at the rim (`#1f5f73`) to lighter turquoise near the island (`#3f8fa0`).
+- **Painted-wave border**: a band of cream scalloped wave crests along the inside of the frame, plus a wooden rim with a light top-left edge.
+- A warm sand beach ring (`#e8d29a`) hugs the island under the tiles.
+
+## 4. Hex tiles
+
+- Pointy-top hexes, drawn at 96% size so a thin beach gap shows between tiles, like real cardboard tiles.
+- Hand-painted look: flat base color, then many small translucent brush dabs in lighter and darker tones (seeded, so the board looks the same every run), then a **soft inner bevel** (light top-left edges, dark bottom-right edges), then a thin darker outline.
+- One small illustrative motif per terrain, placed around the token so the token never covers it:
+  | Terrain         | Base                   | Motif                                             |
+  | --------------- | ---------------------- | ------------------------------------------------- |
+  | forest (wood)   | deep green `#3f7a3a`   | three stylized pine trees                         |
+  | pasture (wool)  | spring green `#8fc75a` | two sheep (cream body, dark head) and grass tufts |
+  | fields (grain)  | golden `#e3b745`       | wheat rows with ear strokes                       |
+  | hills (brick)   | terracotta `#c0643a`   | stacked brick pattern                             |
+  | mountains (ore) | slate `#8a8f99`        | snow-capped peaks                                 |
+  | desert          | pale sand `#dcc48e`    | dunes and a small cactus                          |
+- Two texture variants per terrain (different dab seeds) so neighbouring tiles do not look stamped.
+
+## 5. Number tokens
+
+- Cream disc (`#f4ead2`) with a thin darker rim and a top-left highlight, casting a small shadow.
+- Bold serif numeral; **6 and 8 in red** (`#b3261e`), others near-black (`#2b2118`).
+- Probability pips under the numeral (1–5 dots), same color as the numeral.
+
+## 6. Harbors
+
+- A short wooden pier from each of the harbor's two coastal vertices to a round badge out at sea.
+- Badge: cream disc, ratio text (`3:1` or `2:1`), and for 2:1 a colored dot of the resource.
+
+## 7. Player pieces (2.5D)
+
+- **Settlement**: a small house: front face in the player color, a darker right side face, a lighter roof ridge, a door.
+- **City**: a tall tower joined to a house, same shading rules.
+- **Road**: a wooden stick in the player color with a darker underside strip, rounded ends.
+- All pieces cast a shadow down-right.
+- Colorblind-safe palette (Okabe–Ito) **plus a pattern** on every piece face, so colors never carry meaning alone:
+  | Seat | Color                    | Pattern          |
+  | ---- | ------------------------ | ---------------- |
+  | 0    | blue `#0072b2`           | plain            |
+  | 1    | orange `#e69f00`         | diagonal stripes |
+  | 2    | bluish green `#009e73`   | dots             |
+  | 3    | reddish purple `#cc79a7` | cross-hatch      |
+
+## 8. Robber
+
+- A dark charcoal pawn (round head, flared base) with a top-left highlight and its own shadow.
+- When it moves it lifts (shadow grows, softens and drifts), travels on an arc, and settles.
+
+## 9. Highlights and interaction
+
+- Legal spots glow warm gold: rings on vertices, bars on edges, outlines on hexes, gently pulsing.
+- Hover: the highlight grows and brightens; the cursor becomes a pointer.
+- Nothing that is not in `getLegalActions` is ever highlighted.
+
+## 10. Motion
+
+- Dice: two ivory dice tumble in from the side for about 1 s (faces flicker, spin, squash on bounces) and land on the engine's result.
+- Resource cards fly from the producing hex to the player's panel on an arc, staggered.
+- Pieces drop in from above with a small bounce. The robber lifts, arcs, and settles.
+- `prefers-reduced-motion`: all motion becomes instant or a short fade; nothing tumbles or flies.
+
+## 11. Typography and HUD
+
+- System serif stack with **lining figures** (`'Palatino Linotype', 'Book Antiqua', Palatino, serif`) for numerals and titles; system sans for HUD text. (Georgia was rejected: its old-style figures make token numbers bob.)
+- HUD panels look like parchment cards with the player's color and pattern swatch.
