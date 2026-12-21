@@ -1,4 +1,11 @@
-import { RESOURCES, type DevCard, type Hand, type PlayerId, type Resource } from '../../engine';
+import {
+  RESOURCES,
+  type BoonId,
+  type DevCard,
+  type Hand,
+  type PlayerId,
+  type Resource,
+} from '../../engine';
 import { ar, type Key } from './ar';
 
 export type { Key } from './ar';
@@ -16,6 +23,8 @@ export const resName = (r: Resource): string => t(`res.${r}`);
 export const devName = (d: DevCard): string => t(`dev.${d}`);
 export const devDesc = (d: DevCard): string => t(`devDesc.${d}`);
 export const playerName = (p: PlayerId): string => t(`player.${p}`);
+export const boonName = (c: BoonId): string => t(`boon.${c}.name`);
+export const boonText = (c: BoonId): string => t(`boon.${c}.text`);
 
 /** "2 خشب، 1 طوب" for the non-zero entries of a hand. */
 export function fmtHand(h: Hand): string {
