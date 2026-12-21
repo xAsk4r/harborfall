@@ -8,7 +8,7 @@ import '../ui/base.css';
 import { victoryPoints } from '../engine';
 import { showMenu, t } from '../ui';
 import type { GameHandle } from './game';
-import { loadGame, loadSettings, tutorialSeen, type Restored } from './save';
+import { loadGame, loadSettings, tutorialSeen, type GameConfig, type Restored } from './save';
 
 document.title = t('app.title');
 
@@ -19,7 +19,12 @@ let game: GameHandle | null = null;
 
 const randomSeed = (): number => Math.floor(Math.random() * 1_000_000_000);
 
-async function begin(seed: number, restored: Restored | null, tutorial: boolean): Promise<void> {
+async function begin(
+  seed: number,
+  restored: Restored | null,
+  tutorial: boolean,
+  config?: GameConfig,
+): Promise<void> {
   root.replaceChildren(
     Object.assign(document.createElement('p'), {
       className: 'loading',
@@ -35,12 +40,13 @@ async function begin(seed: number, restored: Restored | null, tutorial: boolean)
       host: root,
       seed,
       restored,
+      ...(config ? { config } : {}),
       tutorial,
       settings: params.has('still') ? { ...settings, skip: true } : settings,
       human: params.has('demo') ? null : 0,
       dev,
       onMenu: showMainMenu,
-      onAgain: () => void begin(randomSeed(), null, false),
+      onAgain: () => void begin(randomSeed(), null, false, restored?.config ?? config),
     });
   } catch {
     showMainMenu();
@@ -58,7 +64,8 @@ function showMainMenu(): void {
       : null,
     corrupt: present && restored === null,
     showTutorial: !tutorialSeen(),
-    onNew: (seed, tutorial) => void begin(seed ?? randomSeed(), null, tutorial),
+    onNew: (seed, tutorial, levels) =>
+      void begin(seed ?? randomSeed(), null, tutorial, { levels: ['normal', ...levels] }),
     onContinue: () => restored && void begin(restored.seed, restored, false),
   });
 }

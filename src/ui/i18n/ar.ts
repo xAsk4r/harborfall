@@ -16,6 +16,10 @@ export const ar = {
   'menu.loading': 'جارٍ تحميل اللعبة…',
   'menu.failed': 'تعذّر تحميل اللعبة. أعد تحميل الصفحة',
   'menu.options': 'خيارات اللعبة',
+  'menu.bot': 'مستوى اللاعب {n}',
+  'level.easy': 'سهل',
+  'level.normal': 'عادي',
+  'level.hard': 'صعب',
 
   'settings.title': 'الإعدادات',
   'settings.speed': 'سرعة حركات الخصوم',

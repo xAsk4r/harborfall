@@ -264,7 +264,8 @@ export function academyPick(s: GameState, a: Of<'academy_pick'>): StepResult {
     { type: 'academy_resource', player: a.player, resource: a.resource },
   ];
   let next = moveCard(s, a.player, a.resource, 1);
-  const rest = c.queue.slice(1);
+  // a pick can empty the bank: the rest of the queue would have nothing to take
+  const rest = RESOURCES.some((r) => next.bank[r] > 0) ? c.queue.slice(1) : [];
   next = withExp(next, { choice: rest.length > 0 ? { kind: 'academy', queue: rest } : null });
   if (rest.length === 0) next = continueAfterChoice(next, events);
   return { state: next, events };

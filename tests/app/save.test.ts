@@ -28,7 +28,7 @@ function play(mode: 'base' | 'expansion', n: number) {
 describe('save file versions', () => {
   it('v2 round-trips an expansion game', () => {
     const { s, actions } = play('expansion', 12);
-    saveGame(4, actions, s);
+    saveGame(4, actions, s, { levels: ['normal', 'normal', 'normal', 'normal'] });
     const { restored } = loadGame();
     expect(restored?.state.mode).toBe('expansion');
     expect(hashState(restored?.state)).toBe(hashState(s));
@@ -43,5 +43,18 @@ describe('save file versions', () => {
     const { restored } = loadGame();
     expect(restored).not.toBeNull();
     expect('mode' in (restored?.state ?? {})).toBe(false);
+  });
+});
+
+describe('save v3 config', () => {
+  it('round-trips the per-seat levels and defaults old saves to normal', () => {
+    const { s, actions } = play('base', 8);
+    saveGame(4, actions, s, { levels: ['normal', 'easy', 'hard', 'normal'] });
+    expect(loadGame().restored?.config.levels).toEqual(['normal', 'easy', 'hard', 'normal']);
+    const f = JSON.parse(store.get('harborfall.save.v1') as string) as Record<string, unknown>;
+    store.set('harborfall.save.v1', JSON.stringify({ ...f, v: 2, config: undefined }));
+    expect(loadGame().restored?.config.levels).toEqual(['normal', 'normal', 'normal', 'normal']);
+    store.set('harborfall.save.v1', JSON.stringify({ ...f, config: { levels: ['x', 1, 2, 3] } }));
+    expect(loadGame().restored?.config.levels).toEqual(['normal', 'normal', 'normal', 'normal']);
   });
 });

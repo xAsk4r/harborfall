@@ -1,12 +1,16 @@
 import { button, h } from './dom';
 import { t } from './i18n';
 
+export type Level = 'easy' | 'normal' | 'hard';
+const LEVELS: readonly Level[] = ['easy', 'normal', 'hard'];
+
 export interface MenuModel {
   /** Short description of the saved game, or null when there is none. */
   readonly saved: { readonly turn: number; readonly vp: number } | null;
   readonly corrupt: boolean;
   readonly showTutorial: boolean;
-  onNew(seed: number | null, tutorial: boolean): void;
+  /** Levels for the three bot seats (1..3), in seat order. */
+  onNew(seed: number | null, tutorial: boolean, levels: readonly [Level, Level, Level]): void;
   onContinue(): void;
 }
 
@@ -32,9 +36,26 @@ export function showMenu(host: HTMLElement, m: MenuModel): () => void {
     attrs: { role: 'alert' },
     text: m.corrupt ? t('menu.corrupt') : '',
   });
+  const selects = [1, 2, 3].map((n) =>
+    h(
+      'select',
+      { cls: 'field', attrs: { id: `lvl${n}`, 'aria-label': t('menu.bot', { n }) } },
+      ...LEVELS.map((l) =>
+        h('option', {
+          text: t(`level.${l}`),
+          attrs: { value: l, ...(l === 'normal' ? { selected: '' } : {}) },
+        }),
+      ),
+    ),
+  );
   const start = () => {
     const raw = seedInput.value.trim();
-    m.onNew(/^\d+$/.test(raw) ? Number(raw) : null, tutorial.checked);
+    const levels = selects.map((s) => (s as HTMLSelectElement).value as Level);
+    m.onNew(
+      /^\d+$/.test(raw) ? Number(raw) : null,
+      tutorial.checked,
+      levels as [Level, Level, Level],
+    );
   };
   const form = h(
     'form',
@@ -51,6 +72,10 @@ export function showMenu(host: HTMLElement, m: MenuModel): () => void {
     h('label', { cls: 'lbl', attrs: { for: 'seed' }, text: t('menu.seed') }),
     seedInput,
     h('p', { cls: 'hint', attrs: { id: 'seed-hint' }, text: t('menu.seedHint') }),
+    ...selects.flatMap((s, i) => [
+      h('label', { cls: 'lbl', attrs: { for: `lvl${i + 1}` }, text: t('menu.bot', { n: i + 1 }) }),
+      s,
+    ]),
     h(
       'label',
       { cls: 'check', attrs: { for: 'tut' } },

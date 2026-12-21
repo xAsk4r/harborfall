@@ -12,10 +12,10 @@ import {
   ends,
   isFree,
   nbrs,
-  PIPS,
   publicVp,
   ratioFor,
   roadDistances,
+  robberScore,
   total,
   vertexScore,
   verts,
@@ -30,6 +30,7 @@ import {
   type Ctx,
   type Goal,
 } from './goal';
+import { expansionMain, expansionPrompt, expansionRoll } from './expansion';
 import { DEFAULT_WEIGHTS, type Weights } from './weights';
 
 export interface HeuristicOptions {
@@ -76,10 +77,11 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
   ): number | undefined {
     if (target === null) return edges[0]?.edge;
     const d = roadDistances(view, [target]);
-    return maxBy(
-      edges,
-      (a) => -Math.min(d[ends(a.edge)[0]] as number, d[ends(a.edge)[1]] as number),
-    )?.edge;
+    // an unreachable target scores -Infinity for every edge, so fall back to the first edge
+    return (
+      maxBy(edges, (a) => -Math.min(d[ends(a.edge)[0]] as number, d[ends(a.edge)[1]] as number))
+        ?.edge ?? edges[0]?.edge
+    );
   }
 
   function setupRoad(view: PlayerView, legal: readonly Action[], c: Ctx): Action {
@@ -94,25 +96,7 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
   }
 
   function robberHex(view: PlayerView, legal: readonly Action[]): Action {
-    const score = (hex: number): number => {
-      const tok = view.board.hexes[hex]?.token;
-      const pip = tok ? (PIPS[tok] ?? 0) : 0;
-      let s = 0;
-      for (const v of verts(hex)) {
-        const b = view.vertices[v];
-        if (b === null || b === undefined) continue;
-        const mult = b.kind === 'city' ? 2 : 1;
-        if (b.owner === view.viewer) s -= w.robberSelf * pip * mult;
-        else {
-          const cards = view.others.find((o) => o.id === b.owner)?.handCount ?? 0;
-          s +=
-            w.robberPips * pip * mult * (1 + w.robberLeader * publicVp(view, b.owner)) +
-            (cards > 0 ? 1 : 0);
-        }
-      }
-      return s;
-    };
-    return maxBy(of(legal, 'move_robber'), (a) => score(a.hex)) as Action;
+    return maxBy(of(legal, 'move_robber'), (a) => robberScore(view, a.hex, w)) as Action;
   }
 
   /** True if the robber currently sits on one of the viewer's producing hexes. */
@@ -123,7 +107,7 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
   function mainTurn(view: PlayerView, legal: readonly Action[], c: Ctx): Action {
     const me = view.viewer;
     const hand = view.me.hand;
-    const end = of(legal, 'end_turn')[0] as Action;
+    const end = (of(legal, 'end_turn')[0] ?? legal[0]) as Action;
 
     // an open offer: settle it before anything else
     if (view.trade !== null) {
@@ -137,6 +121,10 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
       return best ?? of(legal, 'cancel_trade')[0] ?? end;
     }
 
+    if (view.exp !== undefined) {
+      const x = expansionMain(view, legal, c);
+      if (x !== undefined) return x;
+    }
     const goal = pickGoal(c);
     const knight = of(legal, 'play_knight')[0];
     if (knight !== undefined) return knight;
@@ -251,6 +239,8 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
   return {
     chooseAction(view, legal) {
       const c = ctxFor(view);
+      if (view.exp !== undefined && (view.phase === 'exp_choice' || view.phase === 'discard'))
+        return expansionPrompt(view, legal, c) ?? (legal[0] as Action);
       switch (view.phase) {
         case 'setup_forward':
         case 'setup_backward': {
@@ -260,6 +250,8 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
           return setupRoad(view, legal, c);
         }
         case 'roll': {
+          const fate = view.exp !== undefined ? expansionRoll(view, legal, w) : undefined;
+          if (fate !== undefined) return fate;
           const knight = of(legal, 'play_knight')[0];
           if (knight !== undefined && robbedMe(view)) return knight;
           return of(legal, 'roll_dice')[0] as Action;

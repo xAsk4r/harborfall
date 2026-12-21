@@ -1,5 +1,6 @@
 import {
   createBotRng,
+  createBot,
   createHeuristicBot,
   decideSync,
   nextActor,
@@ -56,13 +57,22 @@ import {
   type Settings,
   type TradeModel,
 } from '../ui';
-import { clearSave, markTutorialSeen, saveGame, saveSettings, type Restored } from './save';
+import {
+  DEFAULT_CONFIG,
+  clearSave,
+  markTutorialSeen,
+  saveGame,
+  saveSettings,
+  type GameConfig,
+  type Restored,
+} from './save';
 import { buildStats } from './stats';
 
 export interface GameOptions {
   readonly host: HTMLElement;
   readonly seed: number;
   readonly restored: Restored | null;
+  readonly config?: GameConfig;
   readonly tutorial: boolean;
   readonly settings: Settings;
   /** Human seat; null plays four bots (demo and perf runs). */
@@ -96,7 +106,8 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   const log: string[] = history.flatMap((batch) =>
     batch.flatMap((e) => describeEvent(redactEvent(e, viewer)) ?? []),
   );
-  const bots: Bot[] = PLAYER_IDS.map(() => createHeuristicBot());
+  const config = o.restored?.config ?? o.config ?? DEFAULT_CONFIG;
+  const bots: Bot[] = PLAYER_IDS.map((p) => createBot(config.levels[p]));
   const rngs: BotRng[] = PLAYER_IDS.map((p) => createBotRng(seed * 31 + p + actions.length));
 
   let settings = o.settings;
@@ -192,7 +203,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       if (line) log.push(line);
     }
     if (over()) clearSave();
-    else saveGame(seed, actions, state);
+    else saveGame(seed, actions, state, config);
     const snapshot = state;
     const shown = r.events.map((e) => redactEvent(e, viewer));
     inflight += 1;

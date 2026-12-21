@@ -7,15 +7,27 @@ import {
   type GameMode,
   type GameState,
 } from '../engine';
+// type-only: the bot code itself loads with the game, not with the menu
+import type { Difficulty } from '../bots';
 import type { Settings } from '../ui';
 
 const SAVE_KEY = 'harborfall.save.v1';
 const SETTINGS_KEY = 'harborfall.settings.v1';
 const TUTORIAL_KEY = 'harborfall.tutorial.v1';
 
+/** Per-seat choices that are not part of the engine state. Seat 0 is the human (its entry is unused). */
+export interface GameConfig {
+  readonly levels: readonly [Difficulty, Difficulty, Difficulty, Difficulty];
+}
+
+export const DEFAULT_CONFIG: GameConfig = {
+  levels: ['normal', 'normal', 'normal', 'normal'],
+};
+
 export interface SaveFile {
-  /** v1 saves (no `mode`) are always base games; v2 stores the mode. */
-  readonly v: 1 | 2;
+  /** v1 saves (no `mode`) are always base games; v2 stores the mode; v3 adds `config`. */
+  readonly v: 1 | 2 | 3;
+  readonly config?: GameConfig;
   readonly seed: number;
   readonly mode?: GameMode;
   /** Every action applied since `createGame({seed})`. */
@@ -27,6 +39,7 @@ export interface SaveFile {
 
 export interface Restored {
   readonly seed: number;
+  readonly config: GameConfig;
   readonly state: GameState;
   readonly actions: Action[];
   readonly events: GameEvent[][];
@@ -49,9 +62,15 @@ function write(key: string, value: string): boolean {
   }
 }
 
-export function saveGame(seed: number, actions: readonly Action[], state: GameState): void {
+export function saveGame(
+  seed: number,
+  actions: readonly Action[],
+  state: GameState,
+  config: GameConfig,
+): void {
   const file: SaveFile = {
-    v: 2,
+    v: 3,
+    config,
     seed,
     mode: state.mode ?? 'base',
     actions,
@@ -69,6 +88,14 @@ export function clearSave(): void {
   }
 }
 
+/** Accepts only a well-formed config; anything else (old saves, edits) falls back to Normal. */
+function parseConfig(raw: unknown): GameConfig {
+  const l = (raw as Partial<GameConfig> | undefined)?.levels;
+  const ok = (x: unknown): boolean => x === 'easy' || x === 'normal' || x === 'hard';
+  if (!Array.isArray(l) || l.length !== 4 || !l.every(ok)) return DEFAULT_CONFIG;
+  return { levels: l as unknown as GameConfig['levels'] };
+}
+
 /**
  * Rebuilds a game by replaying the action log from the seed, and accepts it only when
  * the result hashes identically to the saved state.
@@ -77,6 +104,7 @@ export function replay(
   seed: number,
   actions: readonly Action[],
   mode: GameMode = 'base',
+  config: GameConfig = DEFAULT_CONFIG,
 ): Restored | null {
   let state = createGame({ seed, mode });
   const events: GameEvent[][] = [];
@@ -86,7 +114,7 @@ export function replay(
     state = r.state;
     events.push([...r.events]);
   }
-  return { seed, state, actions: [...actions], events };
+  return { seed, config, state, actions: [...actions], events };
 }
 
 export function loadGame(): { restored: Restored | null; present: boolean } {
@@ -95,7 +123,7 @@ export function loadGame(): { restored: Restored | null; present: boolean } {
   try {
     const f = JSON.parse(raw) as Partial<SaveFile>;
     if (
-      (f.v !== 1 && f.v !== 2) ||
+      (f.v !== 1 && f.v !== 2 && f.v !== 3) ||
       typeof f.seed !== 'number' ||
       !Array.isArray(f.actions) ||
       !f.state
@@ -105,7 +133,8 @@ export function loadGame(): { restored: Restored | null; present: boolean } {
     const r = replay(
       f.seed,
       f.actions as Action[],
-      f.v === 2 && f.mode === 'expansion' ? 'expansion' : 'base',
+      f.v !== 1 && f.mode === 'expansion' ? 'expansion' : 'base',
+      f.v === 3 ? parseConfig(f.config) : DEFAULT_CONFIG,
     );
     if (r === null || hashState(r.state) !== f.hash || hashState(f.state) !== f.hash) {
       return { restored: null, present: true };

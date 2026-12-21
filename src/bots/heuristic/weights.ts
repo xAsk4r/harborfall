@@ -1,4 +1,32 @@
-import type { Resource } from '../../engine';
+import type { BoonId, Resource } from '../../engine';
+
+/** Expansion-mode numbers (knights, tracks, progress cards). */
+export interface ExpansionWeights {
+  /** Setup: bonus per pip of forest, pasture and mountains (a city turns them into commodities). */
+  commodityPips: number;
+  /** Raider ship position from which knights are activated (0..6). */
+  activateAt: number;
+  /** Own total knight strength wanted: max(2, ceil(cities on the board / knightDiv)). */
+  knightDiv: number;
+  /** Bonus for racing a track toward a capital (level 3 -> 4, or 4 -> 5 against a holder). */
+  trackRace: number;
+  /** Penalty for improving a track whose capital is out of reach. */
+  trackDead: number;
+  /** Weight of a track's commodity pips when choosing which track to raise. */
+  trackPips: number;
+  /** A progress-card play must be worth at least this much (otherwise the card is held). */
+  playMin: number;
+  /** Fate Weaver: play only when the best dice beat an average roll by this much. */
+  fateMin: number;
+  /** Build a rampart while holding at least this many cards. */
+  rampartHand: number;
+  /** Commodities kept for improvements before the surplus is exchanged. */
+  exchangeKeep: number;
+  /** How much each progress card is worth when choosing which to take or discard. */
+  boon: Record<BoonId, number>;
+  /** Deck order when drawing a card of choice. */
+  deckOrder: readonly ('commerce' | 'council' | 'academy')[];
+}
 
 /** Every tunable number of HeuristicBot. A difficulty level is just another Weights object. */
 export interface Weights {
@@ -36,6 +64,7 @@ export interface Weights {
   monopolyMinOthers: number;
   /** Spend cards on anything useful when holding at least this many (robber risk). */
   dumpHand: number;
+  exp: ExpansionWeights;
 }
 
 export const DEFAULT_WEIGHTS: Weights = {
@@ -61,4 +90,44 @@ export const DEFAULT_WEIGHTS: Weights = {
   maxOffersPerTurn: 3,
   monopolyMinOthers: 8,
   dumpHand: 8,
+  exp: {
+    commodityPips: 0.35,
+    activateAt: 4,
+    knightDiv: 3,
+    trackRace: 6,
+    trackDead: 8,
+    trackPips: 0.5,
+    playMin: 2,
+    fateMin: 0.8,
+    rampartHand: 6,
+    exchangeKeep: 5,
+    deckOrder: ['academy', 'council', 'commerce'],
+    boon: {
+      fate_weaver: 3,
+      scaffold: 2,
+      mason_guild: 2,
+      star_chart: 3,
+      canal_works: 4,
+      healers_hall: 6,
+      deep_shaft: 4,
+      great_codex: 0,
+      paved_way: 3,
+      forge_master: 4,
+      dock_levy: 2,
+      grand_broker: 5,
+      caravan: 5,
+      trade_winds: 2,
+      harvest_claim: 4,
+      guild_claim: 3,
+      tax_collector: 4,
+      royal_charter: 0,
+      turncoat: 3,
+      envoy: 2,
+      palace_plot: 2,
+      agitator: 3,
+      informant: 3,
+      rally: 3,
+      royal_feast: 5,
+    },
+  },
 };

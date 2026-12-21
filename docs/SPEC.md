@@ -432,3 +432,12 @@ A card is refused (and left out of the legal list) when a fact its player can se
 ### 12.5 Invariants added
 
 Per deck: deck + hands + revealed VP cards = 18. Hands hold no VP cards; `boonVp` holds only VP cards. Off-turn hands ≤ 4 unless a discard is pending (or the game is over). Capitals sit on a city whose owner has level ≥ 4 on that track, one city each. The caravan is never on the desert. The VP recount adds medals, revealed VP cards, caravan and capitals straight from raw state.
+
+## 13. Phase 8: bot levels and expansion play
+
+- Levels live in `src/bots/levels.ts` as data (`LEVELS`): `easy` = Normal weights, no own trade offers, plus `BLUNDER_RATE` chance of a random legal action that is not the worst by the evaluator; `normal` = `HeuristicBot` (`DEFAULT_WEIGHTS`, including the expansion block `weights.exp`); `hard` = Normal's choice plus a 1-ply lookahead (`src/bots/lookahead/`) over the `TOP_K` best candidates, each averaged over `SAMPLES` determinized states, with a `prior` bonus for Normal's own choice.
+- `determinize(view, rng)` deals the unseen cards (19 per resource and 12 per commodity minus bank and own hand; progress cards likewise) to the opponents by their public counts. It reads only `PlayerView` and the bot's own `BotRng`; deck order and `GameState.rng` are never used.
+- `evaluate` (`lookahead/evaluate.ts`, weights in `DEFAULT_EVAL`) scores VP, production, hand, goal readiness, roads, spots, dev cards, improvements, knights and progress cards, minus a share of the opponents'.
+- Expansion policy for Normal: `src/bots/heuristic/expansion.ts` (tracks and capital race, knight activation from `exp.activateAt`, promotion and building toward `knightTarget`, chase the robber, ramparts, exchange, per-card play rules `boonValue`, Fate Weaver dice, and every prompt answer).
+- Per-seat difficulty is stored in `GameConfig` (`src/app/save.ts`), saved with the game in save v3 (v1/v2 load as all-Normal). The menu has one select per bot seat.
+- `npm run bench -- --mode base|expansion --matchup a,b,c,d --games N --seed S`; `scripts/tune.ts` hill-climbs weights by self-play.

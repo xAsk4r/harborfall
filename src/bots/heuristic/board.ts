@@ -70,7 +70,33 @@ export function publicVp(view: PlayerView, p: PlayerId): number {
   for (const b of view.vertices) if (b !== null && b.owner === p) vp += b.kind === 'city' ? 2 : 1;
   if (view.awards.longestRoad === p) vp += 2;
   if (view.awards.largestArmy === p) vp += 2;
+  const x = view.exp;
+  if (x !== undefined) {
+    vp += (x.medals[p] ?? 0) + (x.boonVp[p]?.length ?? 0) + (x.caravan?.owner === p ? 1 : 0);
+    for (const v of Object.values(x.metropolis))
+      if (v !== null && view.vertices[v]?.owner === p) vp += 2;
+  }
   return vp;
+}
+
+/** How good moving the robber onto `hex` is for the viewer (higher is better). */
+export function robberScore(view: PlayerView, hex: number, w: Weights): number {
+  const tok = view.board.hexes[hex]?.token;
+  const pip = tok ? (PIPS[tok] ?? 0) : 0;
+  let s = 0;
+  for (const v of verts(hex)) {
+    const b = view.vertices[v];
+    if (b === null || b === undefined) continue;
+    const mult = b.kind === 'city' ? 2 : 1;
+    if (b.owner === view.viewer) s -= w.robberSelf * pip * mult;
+    else {
+      const cards = view.others.find((o) => o.id === b.owner)?.handCount ?? 0;
+      s +=
+        w.robberPips * pip * mult * (1 + w.robberLeader * publicVp(view, b.owner)) +
+        (cards > 0 ? 1 : 0);
+    }
+  }
+  return s;
 }
 
 export const myVp = (view: PlayerView): number =>
@@ -111,6 +137,8 @@ export function vertexScore(
     if (mine[r] === 0) score += w.newResource;
   }
   score += kinds * w.diversity;
+  // expansion: a city turns forest, pasture and mountains into commodities as well
+  if (view.exp !== undefined) score += w.exp.commodityPips * (here.wood + here.wool + here.ore);
   for (const h of view.board.harbors) {
     if (!h.vertices.includes(v)) continue;
     if (h.type === 'generic') score += w.harborGeneric;
