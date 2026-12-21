@@ -797,6 +797,17 @@
   .hud-meter {
     gap: 6px;
     padding: 2px 8px;
+    /* clear the tools row, which sits under the opponent panels on phones */
+    margin-block-start: 46px;
+  }
+  .track .ability {
+    display: none;
+  }
+  .track {
+    padding-block: 3px;
+  }
+  .hud-chart h2 {
+    display: none;
   }
   .m-title {
     display: none;
