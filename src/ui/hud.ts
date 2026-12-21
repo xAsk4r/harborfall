@@ -1,7 +1,23 @@
-import { BUILD_COSTS, RESOURCES, type DevCard, type PlayerId } from '../engine';
+import {
+  ACTIVATE_COST,
+  BUILD_COSTS,
+  KNIGHT_COST,
+  RAMPART_COST,
+  RESOURCES,
+  type DevCard,
+  type PlayerId,
+} from '../engine';
 import { DEFAULT_THEME, css, type Theme } from '../render/theme';
 import { button, clear, h } from './dom';
 import { devDesc, devName, fmtHand, playerName, resName, t } from './i18n';
+import {
+  renderBoons,
+  renderChart,
+  renderChoice,
+  renderCommodities,
+  renderMeter,
+  type ExpHandlers,
+} from './expansion';
 import type { HudHandlers, HudModel, PlayerPanel } from './model';
 
 import './hud.css';
@@ -44,10 +60,29 @@ export class Hud {
   private readonly me = h('div', { cls: 'hud-me paper' });
   private readonly hand = h('div', { cls: 'fan hand', attrs: { role: 'group' } });
   private readonly devFan = h('div', {
-    cls: 'fan devs',
+    cls: 'fan devs base-only',
     attrs: { role: 'group', 'aria-label': t('hud.devHand') },
   });
   private readonly diceBox = h('div', { cls: 'dice' });
+  // ---- expansion parts (hidden in base games) ----
+  private readonly meter = h('div', {
+    cls: 'hud-meter paper',
+    attrs: { role: 'img', id: 'hud-meter' },
+  });
+  private readonly chart = h(
+    'aside',
+    { cls: 'hud-chart paper', attrs: { 'aria-label': t('x.chart'), id: 'hud-chart' } },
+    h('h2', { text: t('x.chart') }),
+  );
+  private readonly comFan = h('div', { cls: 'fan coms', attrs: { role: 'group' } });
+  private readonly boonFan = h('div', { cls: 'fan boons', attrs: { role: 'group' } });
+  private readonly boonWarn = h('p', { cls: 'boon-warn', attrs: { role: 'status' } });
+  private readonly choiceBox = h('section', {
+    cls: 'hud-choice paper',
+    attrs: { role: 'group', id: 'hud-choice' },
+  });
+  private chartToggle: HTMLButtonElement | null = null;
+  private xOn: ExpHandlers | null = null;
   private readonly turnBox = h('div', { cls: 'hud-turn' });
   private readonly logList = h('ol', { cls: 'log-list' });
   private readonly logBox = h(
@@ -63,11 +98,18 @@ export class Hud {
     ...(['road', 'settlement', 'city', 'dev'] as const).map((k) =>
       h(
         'div',
-        { cls: 'cost-row' },
+        { cls: `cost-row${k === 'dev' ? ' base-only' : ''}` },
         h('span', { text: t(`hud.costs${k[0]?.toUpperCase()}${k.slice(1)}` as 'hud.costsRoad') }),
         costPips(BUILD_COSTS[k]),
       ),
     ),
+    ...(
+      [
+        ['x.costKnight', KNIGHT_COST],
+        ['x.costActivate', ACTIVATE_COST],
+        ['x.costRampart', RAMPART_COST],
+      ] as const
+    ).map(([k, c]) => h('div', { cls: 'cost-row x-only' }, h('span', { text: t(k) }), costPips(c))),
   );
   private readonly live = h('div', {
     cls: 'sr-only',
@@ -95,7 +137,7 @@ export class Hud {
       add('road', t('hud.road'), () => on.mode('road'), 'btn build'),
       add('settlement', t('hud.settlement'), () => on.mode('settlement'), 'btn build'),
       add('city', t('hud.city'), () => on.mode('city'), 'btn build'),
-      add('buyDev', t('hud.buyDev'), on.buyDev),
+      add('buyDev', t('hud.buyDev'), on.buyDev, 'btn base-only'),
       add('trade', t('hud.trade'), on.trade),
       add('endTurn', t('hud.endTurn'), on.endTurn, 'btn primary'),
     );
@@ -121,10 +163,27 @@ export class Hud {
       attrs: { type: 'button', title: t('hud.settings') },
       on: { click: () => on.settings() },
     });
+    this.chartToggle = toggle(this.chart, t('x.chartToggle'));
+    // the chart folds away below 1200px, earlier than the log and costs
+    this.chartToggle.className = 'btn small chart-toggle';
+    const xb = (id: string, label: string, fn: () => void) => {
+      const b = button(label, fn, 'btn x-only', { attrs: { 'data-act': id } });
+      this.btn[id] = b;
+      return b;
+    };
+    act.append(
+      xb('x-knights', t('x.knights'), () => this.xOn?.knights()),
+      xb('x-rampart', t('x.rampart'), () => this.xOn?.rampart()),
+      xb('x-exchange', t('x.exchange'), () => this.xOn?.exchange()),
+      xb('x-discardBoon', t('x.discardBoon'), () => this.xOn?.discardBoon()),
+    );
+    this.boonWarn.hidden = true;
+    this.choiceBox.hidden = true;
     const tools = h(
       'div',
       { cls: 'hud-tools' },
       this.turnBox,
+      this.chartToggle,
       toggle(this.costsBox, t('hud.costs')),
       toggle(this.logBox, t('hud.log')),
       gear,
@@ -132,15 +191,27 @@ export class Hud {
     const bottom = h(
       'footer',
       { cls: 'hud-bottom' },
+      this.choiceBox,
+      this.boonWarn,
       this.status,
-      h('div', { cls: 'hud-row' }, this.me, this.hand, this.devFan, this.diceBox),
+      h(
+        'div',
+        { cls: 'hud-row' },
+        this.me,
+        this.hand,
+        this.comFan,
+        this.devFan,
+        this.boonFan,
+        this.diceBox,
+      ),
       act,
     );
     this.root.append(
-      this.opp,
+      h('div', { cls: 'hud-top' }, this.opp, this.meter),
       tools,
       this.costsBox,
       this.logBox,
+      this.chart,
       this.bank,
       bottom,
       this.live,
@@ -192,7 +263,15 @@ export class Hud {
           cards: t('hud.cards', { n: p.cards }),
           dev: t('hud.devCount', { n: p.devCards }),
           knights: t('hud.knights', { n: p.knights }),
-        }),
+        }).concat(
+          p.x
+            ? `. ${t('x.oppStrength', { n: p.x.strength })}. ${t('x.oppLevels', {
+                c: p.x.levels[0],
+                p: p.x.levels[1],
+                a: p.x.levels[2],
+              })}. ${t('x.oppBoons', { n: p.x.boons })}`
+            : '',
+        ),
         attrs: { 'data-seat': String(p.id), role: 'group', tabindex: '0' },
       },
       avatar(p.id),
@@ -209,6 +288,15 @@ export class Hud {
           h('span', { text: `♞ ${p.knights}` }),
           ...awards,
         ),
+        p.x
+          ? h(
+              'span',
+              { cls: 'sub xsub' },
+              h('span', { cls: 'kn', text: `⚔ ${p.x.strength}` }),
+              h('span', { cls: 'lv', text: p.x.levels.join('·') }),
+              h('span', { cls: 'bn', text: `❖ ${p.x.boons}` }),
+            )
+          : null,
       ),
     );
   }
@@ -312,6 +400,7 @@ export class Hud {
     }
 
     for (const [id, b] of Object.entries(this.btn)) {
+      if (id.startsWith('x-')) continue;
       const ok = m.can[id as keyof HudModel['can']];
       b.disabled = !ok;
       if (['road', 'settlement', 'city'].includes(id))
@@ -328,6 +417,52 @@ export class Hud {
     }
     this.devBox.hidden = m.dev === null;
     this.devBox.textContent = m.dev ?? '';
+    this.updateX(m);
+  }
+
+  private updateX(m: HudModel): void {
+    const x = m.x;
+    this.root.classList.toggle('x-mode', x !== undefined);
+    for (const e of [this.meter, this.chart, this.comFan, this.boonFan]) e.hidden = x === undefined;
+    if (this.chartToggle) this.chartToggle.hidden = x === undefined;
+    if (!x || !this.xOn) {
+      this.boonWarn.hidden = true;
+      renderChoice(this.choiceBox, null, this.noop);
+      return;
+    }
+    renderMeter(this.meter, x);
+    renderChart(this.chart, x, this.xOn);
+    renderCommodities(this.comFan, x);
+    renderBoons(this.boonFan, this.boonWarn, x, this.xOn);
+    const can = {
+      'x-knights': x.can.knights,
+      'x-rampart': x.can.rampart,
+      'x-exchange': x.can.exchange,
+      'x-discardBoon': x.can.discardBoon,
+    };
+    for (const [id, ok] of Object.entries(can)) {
+      const b = this.btn[id];
+      if (b) b.disabled = !ok;
+    }
+    const d = this.btn['x-discardBoon'];
+    if (d) d.hidden = !x.can.discardBoon;
+    renderChoice(this.choiceBox, m.choice ?? null, this.xOn);
+  }
+
+  private readonly noop: ExpHandlers = {
+    improve: () => undefined,
+    knights: () => undefined,
+    rampart: () => undefined,
+    exchange: () => undefined,
+    discardBoon: () => undefined,
+    boon: () => undefined,
+    choose: () => undefined,
+    done: () => undefined,
+    cancel: () => undefined,
+  };
+
+  setExpHandlers(on: ExpHandlers): void {
+    this.xOn = on;
   }
 
   private onPlayDev: ((k: DevCard) => void) | null = null;
@@ -343,8 +478,12 @@ export class Hud {
   };
 
   insets = (): { top: number; right: number; bottom: number; left: number } => {
-    const top = this.opp.getBoundingClientRect().bottom + 4;
-    const bottom = window.innerHeight - this.status.getBoundingClientRect().top + 4;
+    const top = (this.opp.parentElement ?? this.opp).getBoundingClientRect().bottom + 4;
+    // the choice panel and the hand warning sit above the status line when shown
+    const tops = [this.status, this.boonWarn, this.choiceBox]
+      .filter((e) => !e.hidden)
+      .map((e) => e.getBoundingClientRect().top);
+    const bottom = window.innerHeight - Math.min(...tops) + 4;
     return { top, right: 0, bottom, left: 0 };
   };
 }

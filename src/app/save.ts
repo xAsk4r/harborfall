@@ -9,11 +9,13 @@ import {
 } from '../engine';
 // type-only: the bot code itself loads with the game, not with the menu
 import type { Difficulty } from '../bots';
-import type { Settings } from '../ui';
+import type { MenuPrefs, Settings } from '../ui';
 
 const SAVE_KEY = 'harborfall.save.v1';
 const SETTINGS_KEY = 'harborfall.settings.v1';
 const TUTORIAL_KEY = 'harborfall.tutorial.v1';
+const MENU_KEY = 'harborfall.menu.v1';
+const X_TUTORIAL_KEY = 'harborfall.tutorial.expansion.v1';
 
 /** Per-seat choices that are not part of the engine state. Seat 0 is the human (its entry is unused). */
 export interface GameConfig {
@@ -162,3 +164,26 @@ export function loadSettings(): Settings {
 export const saveSettings = (s: Settings): void => void write(SETTINGS_KEY, JSON.stringify(s));
 export const tutorialSeen = (): boolean => read(TUTORIAL_KEY) === '1';
 export const markTutorialSeen = (): void => void write(TUTORIAL_KEY, '1');
+
+export const expansionTutorialSeen = (): boolean => read(X_TUTORIAL_KEY) === '1';
+export const markExpansionTutorialSeen = (): void => void write(X_TUTORIAL_KEY, '1');
+
+const DEFAULT_PREFS: MenuPrefs = { mode: 'base', levels: ['normal', 'normal', 'normal'] };
+
+/** The menu's last choices; anything unreadable falls back to the defaults. */
+export function loadMenuPrefs(): MenuPrefs {
+  try {
+    const p = JSON.parse(read(MENU_KEY) ?? 'null') as Partial<MenuPrefs> | null;
+    const ok = (x: unknown): x is 'easy' | 'normal' | 'hard' =>
+      x === 'easy' || x === 'normal' || x === 'hard';
+    const levels = Array.isArray(p?.levels) && p.levels.length === 3 && p.levels.every(ok);
+    return {
+      mode: p?.mode === 'expansion' ? 'expansion' : 'base',
+      levels: levels ? (p.levels as MenuPrefs['levels']) : DEFAULT_PREFS.levels,
+    };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+export const saveMenuPrefs = (p: MenuPrefs): void => void write(MENU_KEY, JSON.stringify(p));

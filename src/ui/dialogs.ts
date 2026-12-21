@@ -1,4 +1,11 @@
-import { RESOURCES, type Hand, type PlayerId, type Resource } from '../engine';
+import {
+  COMMODITIES,
+  RESOURCES,
+  type CommodityHand,
+  type Hand,
+  type PlayerId,
+  type Resource,
+} from '../engine';
 import { button, clear, h } from './dom';
 import { fmtHand, playerName, resName, t } from './i18n';
 import type { Settings } from './model';
@@ -8,18 +15,26 @@ import { Modal, resChip, stepper, sumHand, zeroHand } from './modal';
 export interface DiscardModel {
   readonly owed: number;
   readonly hand: Hand;
+  /** Other card choices (give or take cards) reuse this dialog with their own words. */
+  readonly title?: string;
+  readonly help?: string;
+  readonly confirm?: string;
+  /** Expansion: commodity cards count toward the discard too. */
+  readonly commodities?: CommodityHand;
   /** True when the engine lists exactly this discard as legal. */
-  readonly isLegal: (cards: Hand) => boolean;
-  readonly onConfirm: (cards: Hand) => void;
+  readonly isLegal: (cards: Hand, commodities: CommodityHand) => boolean;
+  readonly onConfirm: (cards: Hand, commodities: CommodityHand) => void;
 }
 
 export function discardDialog(m: DiscardModel): Modal {
-  const modal = new Modal(t('discard.title', { n: m.owed }));
+  const modal = new Modal(m.title ?? t('discard.title', { n: m.owed }));
   let pick = zeroHand();
+  let com: CommodityHand = { fabric: 0, ingot: 0, scroll: 0 };
+  const total = () => sumHand(pick) + COMMODITIES.reduce((n, c) => n + com[c], 0);
   const render = () => {
     clear(modal.body);
     clear(modal.footer);
-    modal.body.append(h('p', { text: t('discard.help') }));
+    modal.body.append(h('p', { text: m.help ?? t('discard.help') }));
     for (const r of RESOURCES) {
       if (m.hand[r] === 0) continue;
       modal.body.append(
@@ -30,17 +45,33 @@ export function discardDialog(m: DiscardModel): Modal {
         }),
       );
     }
+    for (const c of COMMODITIES) {
+      const held = m.commodities?.[c] ?? 0;
+      if (held === 0) continue;
+      modal.body.append(
+        stepper(c, com[c], held, (n) => {
+          com = { ...com, [c]: n };
+          render();
+          modal.body.querySelector<HTMLElement>(`[data-res="${c}"] button:last-of-type`)?.focus();
+        }),
+      );
+    }
     modal.body.append(
       h('p', {
         cls: 'count',
-        text: t('discard.count', { a: sumHand(pick), b: m.owed }),
+        text: t('discard.count', { a: total(), b: m.owed }),
         attrs: { role: 'status' },
       }),
     );
-    const ok = button(t('discard.confirm'), () => m.onConfirm(pick), 'btn primary', {
-      attrs: { 'data-act': 'discard-confirm' },
-    });
-    ok.disabled = !m.isLegal(pick);
+    const ok = button(
+      m.confirm ?? t('discard.confirm'),
+      () => m.onConfirm(pick, com),
+      'btn primary',
+      {
+        attrs: { 'data-act': 'discard-confirm' },
+      },
+    );
+    ok.disabled = !m.isLegal(pick, com);
     modal.footer.append(ok);
   };
   render();

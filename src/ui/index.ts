@@ -1,6 +1,6 @@
 export { Hud } from './hud';
 export { showMenu } from './menu';
-export type { MenuModel } from './menu';
+export type { Level, MenuModel, MenuPrefs, Mode } from './menu';
 export { Modal } from './modal';
 export {
   TradeDialog,
@@ -15,6 +15,26 @@ export {
 } from './dialogs';
 export type { TradeModel, VictoryModel } from './dialogs';
 export { describeEvent } from './log';
-export { t, errorText, playerName, fmtHand } from './i18n';
+export {
+  t,
+  errorText,
+  playerName,
+  fmtHand,
+  boonName,
+  boonText,
+  cardName,
+  comName,
+  resName,
+  trackName,
+} from './i18n';
 export type { Key } from './i18n';
 export type { BuildMode, DevCardView, HudHandlers, HudModel, PlayerPanel, Settings } from './model';
+export type {
+  BoonView,
+  ChoiceModel,
+  ChoiceOption,
+  ExpHandlers,
+  ExpHudModel,
+  TrackRow,
+} from './expansion';
+export { expansionTutorial, raidOverlay, type RaidView } from './expansion';

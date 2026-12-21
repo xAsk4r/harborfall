@@ -83,3 +83,27 @@ No downloaded artwork, no external image URLs, no web fonts (system font stacks 
 
 - System serif stack with **lining figures** (`'Palatino Linotype', 'Book Antiqua', Palatino, serif`) for numerals and titles; system sans for HUD text. (Georgia was rejected: its old-style figures make token numbers bob.)
 - HUD panels look like parchment cards with the player's color and pattern swatch.
+
+## 12. Expansion pieces (Phase 9)
+
+All drawn in code (`src/render/expansionArt.ts`), lit from the top left with the same soft
+down-right shadow and dark outline as the base pieces.
+
+- **Knights**: helmeted pawn in the seat color and pattern, a shield with one gold mark per
+  level (1–3); higher levels are slightly taller. Active: upright on a gold glow. Inactive:
+  lying down, greyed and dimmed, so the active strength reads at a glance.
+- **City wall**: a low stone ring drawn under the city (lower z than the city).
+- **Capital tower**: tall tower with a pennant in the track color: commerce yellow `#d9a521`,
+  council blue `#2f6fb5`, academy green `#3f9a4a`. These colors are also used for the HUD
+  improvement chart, progress-card backs and the event-die gate faces.
+- **Merchant (caravan)**: robed trader with a pack and staff, neutral browns, standing on a
+  disc tinted in the holder's seat color.
+- **Raider ship**: dark longship with a red-and-cream striped sail and shields; it sails right to
+  left along an 8-spot track on the top edge of the wooden rim (last spot red).
+- **Event die**: same die body as the number dice; faces are a black ship (three faces) or a
+  city gate in a track color. During the roll the red number die is tinted red.
+- **Commodity cards** (HUD): dark parchment with a double border and a wax seal ringed in the
+  commodity color, never the resource-card look.
+- **Raider attack**: a DOM overlay (cheap to composite at 60 fps): the ship sails in, the two
+  strengths pop in, then the result; a skip button and Esc end it, and it ends by itself.
+  Reduced motion or the skip setting shows the result at once.

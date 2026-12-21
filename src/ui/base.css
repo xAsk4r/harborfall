@@ -153,9 +153,12 @@ canvas:focus-visible {
 .menu {
   display: grid;
   justify-items: center;
-  align-content: center;
+  /* safe: a tall menu (bot levels open, short screens) scrolls instead of clipping its top */
+  align-content: safe center;
   gap: 12px;
   block-size: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
   padding: 24px;
   color: #fff6e0;
   text-align: center;
@@ -192,6 +195,59 @@ canvas:focus-visible {
 }
 .menu .lbl {
   font-weight: 700;
+}
+.choice-set {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choice-set legend {
+  padding: 0 0 4px;
+}
+.choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 1px solid #b9a57c;
+  border-radius: 8px;
+  background: #fffaf0;
+  cursor: pointer;
+}
+.choice:has(input:checked) {
+  border-color: #7a4f12;
+  background: #f6e2b5;
+  box-shadow: inset 0 0 0 1px #7a4f12;
+}
+.choice:has(input:focus-visible) {
+  outline: 3px solid #1a4f8a;
+  outline-offset: 2px;
+}
+.choice input {
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 0;
+}
+.choice small {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  line-height: 1.3;
+  color: #5a4a35;
+}
+.bots {
+  display: grid;
+  gap: 8px;
+}
+.bots summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+.bots[open] {
+  gap: 10px;
 }
 .field {
   font: inherit;

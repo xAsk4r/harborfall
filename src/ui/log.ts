@@ -1,5 +1,15 @@
 import { type GameEvent } from '../engine';
-import { devName, fmtHand, playerName, resName, t } from './i18n';
+import {
+  boonName,
+  cardName,
+  comName,
+  devName,
+  fmtHand,
+  playerName,
+  resName,
+  t,
+  trackName,
+} from './i18n';
 
 /** One Arabic line for an engine event, or null for events that need no log entry. */
 export function describeEvent(ev: GameEvent): string | null {
@@ -86,7 +96,88 @@ export function describeEvent(ev: GameEvent): string | null {
         : t('log.largest', { name: playerName(ev.holder) });
     case 'game_won':
       return t('log.won', { name: playerName(ev.player) });
+    // ---- expansion ----
+    case 'omen_rolled':
+      return ev.face === 'sail'
+        ? t('log.omen.sail')
+        : t('log.omen.gate', { track: trackName(ev.face) });
+    case 'raiders_advanced':
+      return t('log.raiders', { n: ev.position });
+    case 'raiders_attack':
+      return t(ev.defended ? 'log.raidWon' : 'log.raidLost', { s: ev.strength, d: ev.defense });
+    case 'guardian_awarded':
+      return t('log.guardian', { name: playerName(ev.player) });
+    case 'city_pillaged':
+      return t('log.pillaged', { name: playerName(ev.player) });
+    case 'boon_drawn':
+      return ev.card === null
+        ? t('log.boonDrawn', { name: playerName(ev.player), deck: trackName(ev.track) })
+        : t('log.boonDrawnKnown', { name: playerName(ev.player), card: boonName(ev.card) });
+    case 'boon_revealed':
+      return t('log.boonRevealed', { name: playerName(ev.player), card: boonName(ev.card) });
+    case 'boon_played':
+      return t('log.boonPlayed', { name: playerName(ev.player), card: boonName(ev.card) });
+    case 'boon_discarded':
+      return t('log.boonDiscarded', { name: playerName(ev.player) });
+    case 'boon_taken':
+      return t('log.boonTaken', { thief: playerName(ev.thief), victim: playerName(ev.victim) });
+    case 'cards_given':
+      return t('log.cardsGiven', { name: playerName(ev.player), n: ev.count });
+    case 'cards_claimed':
+      return t('log.claimed', {
+        name: playerName(ev.player),
+        n: ev.amount,
+        card: cardName(ev.card),
+      });
+    case 'caravan_placed':
+      return t('log.caravan', { name: playerName(ev.player) });
+    case 'capital_claimed':
+      return t('log.capital', { name: playerName(ev.player), track: trackName(ev.track) });
+    case 'tokens_swapped':
+      return t('log.swapped', { name: playerName(ev.player) });
+    case 'road_removed':
+      return t('log.roadRemoved', { name: playerName(ev.player) });
+    case 'commodities_produced':
+      return t('log.commodities', {
+        name: playerName(ev.player),
+        n: ev.amount,
+        com: comName(ev.commodity),
+      });
+    case 'commodity_stolen':
+      return t('log.stolen', { thief: playerName(ev.thief), victim: playerName(ev.victim) });
+    case 'improved':
+      return t('log.improved', {
+        name: playerName(ev.player),
+        track: trackName(ev.track),
+        n: ev.level,
+      });
+    case 'knight_built':
+      return t('log.knightBuilt', { name: playerName(ev.player) });
+    case 'knight_activated':
+      return t('log.knightActive', { name: playerName(ev.player) });
+    case 'knight_promoted':
+      return t('log.knightPromoted', { name: playerName(ev.player), n: ev.level });
+    case 'knight_moved':
+      return t('log.knightMoved', { name: playerName(ev.player) });
+    case 'knight_displaced':
+      return t('log.knightDisplaced', {
+        name: playerName(ev.player),
+        victim: playerName(ev.victim),
+      });
+    case 'knights_deactivated':
+      return t('log.deactivated');
+    case 'rampart_built':
+      return t('log.rampart', { name: playerName(ev.player) });
+    case 'exchanged':
+      return t('log.bank', {
+        name: playerName(ev.player),
+        n: ev.ratio,
+        give: cardName(ev.give),
+        receive: cardName(ev.receive),
+      });
+    case 'academy_resource':
+      return t('log.academy', { name: playerName(ev.player), res: resName(ev.resource) });
     default:
-      return null; // phase_changed and expansion events have no log line yet
+      return null; // phase_changed, commodity_blocked and relocation need no line
   }
 }

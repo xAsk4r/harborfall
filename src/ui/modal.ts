@@ -1,7 +1,7 @@
-import { RESOURCES, type Hand, type Resource } from '../engine';
+import { RESOURCES, type Card, type Hand } from '../engine';
 import { DEFAULT_THEME, css } from '../render/theme';
 import { button, clear, h } from './dom';
-import { resName, t } from './i18n';
+import { cardName, t } from './i18n';
 
 let counter = 0;
 
@@ -102,21 +102,25 @@ export class Modal {
 }
 
 /** Resource colour chip used in steppers and pickers. */
-export function resChip(r: Resource): HTMLElement {
+export function resChip(r: Card): HTMLElement {
+  const color =
+    r === 'fabric' || r === 'ingot' || r === 'scroll'
+      ? DEFAULT_THEME.commodity[r]
+      : DEFAULT_THEME.resource[r].color;
   return h('i', {
     cls: `pip res-${r}`,
-    attrs: { 'aria-hidden': 'true', style: `background:${css(DEFAULT_THEME.resource[r].color)}` },
+    attrs: { 'aria-hidden': 'true', style: `background:${css(color)}` },
   });
 }
 
 /** `[−] n [+]` control for one resource. */
 export function stepper(
-  res: Resource,
+  res: Card,
   value: number,
   max: number,
   onChange: (next: number) => void,
 ): HTMLElement {
-  const name = resName(res);
+  const name = cardName(res);
   return h(
     'div',
     { cls: 'stepper', attrs: { 'data-res': res } },

@@ -1,10 +1,13 @@
 import {
   RESOURCES,
   type BoonId,
+  type Card,
+  type Commodity,
   type DevCard,
   type Hand,
   type PlayerId,
   type Resource,
+  type Track,
 } from '../../engine';
 import { ar, type Key } from './ar';
 
@@ -25,6 +28,11 @@ export const devDesc = (d: DevCard): string => t(`devDesc.${d}`);
 export const playerName = (p: PlayerId): string => t(`player.${p}`);
 export const boonName = (c: BoonId): string => t(`boon.${c}.name`);
 export const boonText = (c: BoonId): string => t(`boon.${c}.text`);
+export const comName = (c: Commodity): string => t(`com.${c}`);
+export const trackName = (k: Track): string => t(`track.${k}`);
+/** Resource or commodity name. */
+export const cardName = (c: Card): string =>
+  c === 'fabric' || c === 'ingot' || c === 'scroll' ? comName(c) : resName(c);
 
 /** "2 خشب، 1 طوب" for the non-zero entries of a hand. */
 export function fmtHand(h: Hand): string {

@@ -1,4 +1,5 @@
 import type { DevCard, Hand, PlayerId } from '../engine';
+import type { ChoiceModel, ExpHudModel } from './expansion';
 
 export type BuildMode = 'road' | 'settlement' | 'city' | null;
 
@@ -22,6 +23,12 @@ export interface PlayerPanel {
   readonly largestArmy: boolean;
   readonly active: boolean;
   readonly you: boolean;
+  /** Expansion only: active knight strength, improvement levels, progress cards held. */
+  readonly x?: {
+    readonly strength: number;
+    readonly levels: readonly [number, number, number];
+    readonly boons: number;
+  };
 }
 
 export interface DevCardView {
@@ -51,6 +58,10 @@ export interface HudModel {
   readonly log: readonly string[];
   /** Debug text for the legal-spot overlay; null hides it. */
   readonly dev: string | null;
+  /** Expansion games only. */
+  readonly x?: ExpHudModel;
+  /** The current step of a multi-step choice, if one is open. */
+  readonly choice?: ChoiceModel | null;
 }
 
 export interface HudHandlers {

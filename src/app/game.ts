@@ -11,11 +11,17 @@ import {
 import {
   applyAction,
   bankRatio,
+  BOON_HAND_LIMIT,
   canonicalJson,
+  contributions,
+  deckOf,
+  improveCost,
+  TRACKS,
   createGame,
   getLegalActions,
   hashState,
   PLAYER_IDS,
+  raiderStrength,
   RESOURCES,
   redactEvent,
   viewFor,
@@ -27,6 +33,7 @@ import {
   type Hand,
   type PlayerId,
   type Resource,
+  type Track,
 } from '../engine';
 import {
   BoardRenderer,
@@ -52,6 +59,17 @@ import {
   t,
   tutorialDialog,
   victoryDialog,
+  boonName,
+  boonText,
+  cardName,
+  comName,
+  expansionTutorial,
+  raidOverlay,
+  resName,
+  trackName,
+  type ChoiceModel,
+  type ChoiceOption,
+  type ExpHudModel,
   type HudModel,
   type Modal,
   type Settings,
@@ -60,6 +78,8 @@ import {
 import {
   DEFAULT_CONFIG,
   clearSave,
+  expansionTutorialSeen,
+  markExpansionTutorialSeen,
   markTutorialSeen,
   saveGame,
   saveSettings,
@@ -67,12 +87,73 @@ import {
   type Restored,
 } from './save';
 import { buildStats } from './stats';
+import { handKey, intentOf, narrow, stepKey, stepsOf, type IntentId, type Step } from './intent';
+
+const zeroCom = () => ({ fabric: 0, ingot: 0, scroll: 0 });
+
+/** The open multi-step choice: an intent (or the knights sub-menu) and the steps picked so far. */
+type OpenIntent = { readonly id: IntentId | 'knights'; readonly chosen: readonly Step[] };
+const KNIGHT_INTENTS: readonly IntentId[] = [
+  'knight_build',
+  'knight_activate',
+  'knight_promote',
+  'knight_move',
+  'knight_chase',
+];
+const PROMPT_TEXT = {
+  pillage_city: 'prompt.pillage',
+  academy_pick: 'prompt.academy',
+  relocate_knight: 'prompt.relocate',
+  draw_boon: 'prompt.drawBoon',
+  discard_boon: 'prompt.discardBoon',
+  give_cards: 'prompt.give',
+  take_cards: 'prompt.take',
+  take_boon: 'prompt.spy',
+  surrender_knight: 'prompt.surrender',
+  place_capital: 'prompt.capital',
+} as const;
+
+/** Arabic label for an option step key such as `track:council` or `hand:wood1,fabric2`. */
+function optionLabel(key: string): string {
+  const [kind, val = ''] = key.split(':') as [string, string | undefined];
+  switch (kind) {
+    case 'track':
+      return trackName(val as Track);
+    case 'give':
+      return t('choice.give', { card: cardName(val as Resource) });
+    case 'get':
+      return t('choice.get', { card: cardName(val as Resource) });
+    case 'res':
+      return resName(val as Resource);
+    case 'com':
+      return comName(val as 'fabric');
+    case 'card':
+      return boonName(val as never);
+    case 'player':
+      return playerName(Number(val) as PlayerId);
+    case 'die':
+      return t('choice.die', { n: val });
+    case 'hand': {
+      if (val === '') return t('choice.empty');
+      return val
+        .split(',')
+        .map((p) => {
+          const m = /^([a-z]+)(\d+)$/.exec(p);
+          return m ? `${m[2]} ${cardName(m[1] as Resource)}` : p;
+        })
+        .join(t('log.sep'));
+    }
+    default:
+      return key;
+  }
+}
 
 export interface GameOptions {
   readonly host: HTMLElement;
   readonly seed: number;
   readonly restored: Restored | null;
   readonly config?: GameConfig;
+  readonly mode?: 'base' | 'expansion';
   readonly tutorial: boolean;
   readonly settings: Settings;
   /** Human seat; null plays four bots (demo and perf runs). */
@@ -100,7 +181,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   const theme = DEFAULT_THEME;
 
   const seed = o.seed;
-  let state: GameState = o.restored?.state ?? createGame({ seed });
+  let state: GameState = o.restored?.state ?? createGame({ seed, mode: o.mode ?? 'base' });
   const actions: Action[] = o.restored ? [...o.restored.actions] : [];
   const history: GameEvent[][] = o.restored ? o.restored.events.map((e) => [...e]) : [];
   const log: string[] = history.flatMap((batch) =>
@@ -123,6 +204,9 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   let tradeDlg: TradeDialog | null = null;
   let devDlg: Modal | null = null;
   let utility: Modal | null = null;
+  let intent: OpenIntent | null = null;
+  let lastInsets = { top: 0, bottom: 0 };
+  const isX = state.exp !== undefined;
 
   const hud = new Hud(host, {
     roll: () => humanDo('roll_dice'),
@@ -145,6 +229,11 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     insets: hud.insets,
     reducedMotion: motion.matches || settings.skip,
     label: t('board.label'),
+    onRaid: (raid) =>
+      raidOverlay(
+        raid,
+        settings.skip ? 900 : motion.matches || settings.speed === 'fast' ? 2500 : 5000,
+      ),
     onFocus: (f) =>
       hud.announce(
         f ? t('spot.focus', { kind: t(`spot.${f.kind}`), i: f.index, n: f.total }) : t('spot.none'),
@@ -262,8 +351,130 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     }
   }
 
+  // ---------- expansion choices ----------
+  const candidatesOf = (id: IntentId, legal: readonly Action[]) =>
+    legal.filter((a) => intentOf(a, state.phase) === id);
+
+  /** Next steps for the open intent; null when it has nothing left to offer. */
+  function intentSteps(legal: readonly Action[]): {
+    next: readonly Step[];
+    finish: Action | null;
+    done: Action | null;
+  } | null {
+    if (!intent || intent.id === 'knights') return null;
+    const cands = candidatesOf(intent.id, legal);
+    if (cands.length === 0) return null;
+    const n = narrow(cands, intent.chosen);
+    // one action left before anything was picked: still show its first target to confirm
+    if (n.done && intent.chosen.length === 0) {
+      const s = stepsOf(n.done);
+      return s.length === 0 ? n : { next: [s[0] as Step], finish: null, done: null };
+    }
+    return n;
+  }
+
+  function advance(): void {
+    const n = intentSteps(legalNow());
+    if (n?.done) {
+      intent = null;
+      afterHuman(commit(n.done));
+      return;
+    }
+    if (!n && intent?.id !== 'knights') intent = null;
+    refresh();
+  }
+
+  function startIntent(id: IntentId | 'knights', chosen: readonly Step[] = []): void {
+    if (human === null || busy()) return;
+    mode = null;
+    intent = { id, chosen };
+    advance();
+  }
+
+  function choose(step: Step): void {
+    if (!intent) return;
+    if (intent.id === 'knights') {
+      if (step.kind === 'opt' && step.key.startsWith('intent:'))
+        startIntent(step.key.slice(7) as IntentId);
+      return;
+    }
+    intent = { id: intent.id, chosen: [...intent.chosen, step] };
+    advance();
+  }
+
+  function choiceModel(legal: readonly Action[]): ChoiceModel | null {
+    if (!intent || busy()) return null;
+    if (intent.id === 'knights') {
+      const options: ChoiceOption[] = KNIGHT_INTENTS.filter(
+        (k) => candidatesOf(k, legal).length > 0,
+      ).map((k) => ({ key: `intent:${k}`, label: t(`intent.${k}` as 'intent.improve') }));
+      return {
+        title: t('intent.knights'),
+        help: t('intent.knightsHelp'),
+        options,
+        board: false,
+        finish: false,
+        cancel: true,
+      };
+    }
+    const n = intentSteps(legal);
+    if (!n) return null;
+    const id = intent.id;
+    const first = candidatesOf(id, legal)[0];
+    const boon = id.startsWith('boon:') ? (id.slice(5) as Parameters<typeof boonName>[0]) : null;
+    const title = boon
+      ? boonName(boon)
+      : id === 'prompt'
+        ? t('intent.prompt')
+        : t(`intent.${id}` as 'intent.improve');
+    const help = boon
+      ? boonText(boon)
+      : id === 'prompt' && first && first.type in PROMPT_TEXT
+        ? t(PROMPT_TEXT[first.type as keyof typeof PROMPT_TEXT])
+        : '';
+    const opts = n.next.flatMap((s) =>
+      s.kind === 'opt' ? [{ key: s.key, label: optionLabel(s.key) }] : [],
+    );
+    return {
+      title,
+      help,
+      options: opts.map((o) =>
+        o.key.startsWith('die:') ? { ...o, aria: t('choice.dieAria', { n: o.key.slice(4) }) } : o,
+      ),
+      board: n.next.some((s) => s.kind !== 'opt'),
+      finish: n.finish !== null,
+      cancel: id !== 'prompt',
+    };
+  }
+
+  function finishIntent(): void {
+    const n = intentSteps(legalNow());
+    if (!n?.finish) return;
+    intent = null;
+    afterHuman(commit(n.finish));
+  }
+
+  hud.setExpHandlers({
+    improve: (track) => startIntent('improve', [{ kind: 'opt', key: `track:${track}` }]),
+    knights: () => startIntent('knights'),
+    rampart: () => startIntent('rampart'),
+    exchange: () => startIntent('exchange'),
+    discardBoon: () => startIntent('discard_boon'),
+    boon: (id) => startIntent(`boon:${id}`),
+    choose: (key) => choose({ kind: 'opt', key }),
+    done: () => finishIntent(),
+    cancel: () => {
+      intent = null;
+      refresh();
+    },
+  });
+
   // ---------- board interaction ----------
   function onPick(p: Pick): void {
+    if (intent) {
+      if (!busy()) choose({ kind: p.kind, id: p.id });
+      return;
+    }
     const a = pickable.get(pickKey(p));
     if (!a || busy()) return;
     const road =
@@ -282,6 +493,13 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     closeAuto();
     auto = { key, modal: make().show() };
   };
+
+  const discardOf = (cards: Hand, commodities: ExpHudModel['commodities']): Action =>
+    human === null
+      ? { type: 'end_turn', player: 0 }
+      : isX
+        ? { type: 'discard', player: human, cards, commodities }
+        : { type: 'discard', player: human, cards };
 
   function syncDialogs(legal: readonly Action[]): void {
     if (over()) {
@@ -311,13 +529,45 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         discardDialog({
           owed,
           hand: (state.players[human] as GameState['players'][number]).hand,
-          isLegal: (cards) =>
-            legal.some(
-              (a) => a.type === 'discard' && same(a, { type: 'discard', player: human, cards }),
-            ),
-          onConfirm: (cards) => {
+          ...(isX ? { commodities: viewFor(state, human).myCommodities } : {}),
+          isLegal: (cards, commodities) =>
+            legal.some((a) => a.type === 'discard' && same(a, discardOf(cards, commodities))),
+          onConfirm: (cards, commodities) => {
             closeAuto();
-            afterHuman(commit({ type: 'discard', player: human, cards }));
+            afterHuman(commit(discardOf(cards, commodities)));
+          },
+        }),
+      );
+    } else if (legal.some((a) => a.type === 'give_cards' || a.type === 'take_cards')) {
+      const picks = legal.flatMap((a) =>
+        a.type === 'give_cards' || a.type === 'take_cards' ? [a] : [],
+      );
+      const first = picks[0] as (typeof picks)[number];
+      const view = viewFor(state, human);
+      // taking (Grand Broker) chooses from the target's cards, which the view lets this player see
+      const from =
+        first.type === 'take_cards' && view.peek && 'hand' in view.peek
+          ? { hand: view.peek.hand, commodities: view.peek.commodities }
+          : { hand: view.me.hand, commodities: view.myCommodities ?? zeroCom() };
+      const n =
+        RESOURCES.reduce((s, r) => s + first.cards[r], 0) +
+        Object.values(first.commodities).reduce((s, c) => s + c, 0);
+      const key = (h: Hand, c: ExpHudModel['commodities']) => handKey(h, c);
+      const ok = new Set(picks.map((a) => key(a.cards, a.commodities)));
+      openAuto(`cards-${first.type}-${hashState(from)}`, () =>
+        discardDialog({
+          owed: n,
+          hand: from.hand,
+          commodities: from.commodities,
+          title: t(first.type === 'give_cards' ? 'prompt.giveTitle' : 'prompt.takeTitle', { n }),
+          help: t(first.type === 'give_cards' ? 'prompt.give' : 'prompt.take'),
+          confirm: t('prompt.confirm'),
+          isLegal: (cards, com) => ok.has(key(cards, com)),
+          onConfirm: (cards, com) => {
+            const a = picks.find((x) => key(x.cards, x.commodities) === key(cards, com));
+            if (!a) return;
+            closeAuto();
+            afterHuman(commit(a));
           },
         }),
       );
@@ -501,6 +751,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     if (!humanToAct() || busy() || legal.length === 0) {
       return t('status.playing', { name: playerName(busy() ? state.current : nextActor(state)) });
     }
+    if (intent) return t('status.choice');
     switch (state.phase) {
       case 'setup_forward':
       case 'setup_backward':
@@ -531,7 +782,28 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     if (mode === 'road' && !has('build_road')) mode = null;
     if (mode === 'settlement' && !has('build_settlement')) mode = null;
     if (mode === 'city' && !has('build_city')) mode = null;
-    pickable = pickableActions(legal, mode);
+    // a prompt the engine is waiting on opens by itself; choosing cards has its own dialog
+    const cardPick = legal.some((a) => a.type === 'give_cards' || a.type === 'take_cards');
+    if (cardPick && intent?.id === 'prompt') intent = null;
+    if (
+      isX &&
+      !cardPick &&
+      legal.length > 0 &&
+      candidatesOf('prompt', legal).length > 0 &&
+      intent?.id !== 'prompt'
+    )
+      intent = { id: 'prompt', chosen: [] };
+    if (intent && intent.id !== 'knights' && legal.length > 0 && !intentSteps(legal)) intent = null;
+    if (intent && !humanToAct()) intent = null;
+    const steps = intentSteps(legal);
+    if (intent) {
+      mode = null;
+      pickable = new Map(
+        (steps?.next ?? []).flatMap((s) =>
+          s.kind === 'opt' ? [] : [[stepKey(s), { type: 'end_turn', player: viewer } as Action]],
+        ),
+      );
+    } else pickable = pickableActions(legal, mode);
     renderer.setHighlights(toTargets(pickable), onPick);
 
     let dev: string | null = null;
@@ -597,6 +869,23 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
           largestArmy: view.awards.largestArmy === p,
           active: state.current === p,
           you: mine,
+          ...(view.exp
+            ? {
+                x: {
+                  strength: contributions(state)[p] ?? 0,
+                  levels: TRACKS.map((k) => view.exp?.improvements[p]?.[k] ?? 0) as [
+                    number,
+                    number,
+                    number,
+                  ],
+                  boons: view.exp.boonCounts[p] ?? 0,
+                },
+                cards: mine
+                  ? RESOURCES.reduce((n, r) => n + me.hand[r], 0) +
+                    Object.values(view.myCommodities ?? {}).reduce((n, c) => n + c, 0)
+                  : (other?.handCount ?? 0),
+              }
+            : {}),
         };
       }),
       status: statusText(legal),
@@ -624,10 +913,51 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       mode,
       log,
       dev,
+      ...(view.exp ? { x: expModel(view, legal), choice: choiceModel(legal) } : {}),
     };
     hud.update(model);
+    // the choice panel and hand warning change the HUD's height: keep every spot clear of them
+    const ins = hud.insets();
+    if (ins.top !== lastInsets.top || ins.bottom !== lastInsets.bottom) {
+      lastInsets = ins;
+      renderer.fit();
+    }
     tradeDlg?.update(tradeModel(legal));
     syncDialogs(legal);
+  }
+
+  function expModel(view: ReturnType<typeof viewFor>, legal: readonly Action[]): ExpHudModel {
+    const x = view.exp as NonNullable<typeof view.exp>;
+    const has = (id: IntentId) => candidatesOf(id, legal).length > 0;
+    return {
+      raiders: x.raiders,
+      strength: raiderStrength(state),
+      defense: contributions(state).reduce((n, c) => n + c, 0),
+      boonLimit: BOON_HAND_LIMIT,
+      tracks: TRACKS.map((track) => {
+        const v = x.metropolis[track];
+        return {
+          track,
+          level: x.improvements[viewer]?.[track] ?? 0,
+          owner: v === null ? null : (view.vertices[v]?.owner ?? null),
+          cost: improveCost(state, viewer, track),
+          can: legal.some((a) => a.type === 'improve' && a.track === track),
+        };
+      }),
+      commodities: view.myCommodities ?? { fabric: 0, ingot: 0, scroll: 0 },
+      boons: (view.myBoons ?? []).map((id) => ({
+        id,
+        deck: deckOf(id),
+        playable: legal.some((a) => a.type === 'play_boon' && a.card === id),
+      })),
+      vpCards: x.boonVp[viewer]?.length ?? 0,
+      can: {
+        knights: KNIGHT_INTENTS.some(has),
+        rampart: has('rampart'),
+        exchange: has('exchange'),
+        discardBoon: has('discard_boon'),
+      },
+    };
   }
 
   const onKey = (e: KeyboardEvent) => {
@@ -638,13 +968,16 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   };
   window.addEventListener('keydown', onKey);
 
-  if (o.tutorial) showTutorial();
+  if (o.tutorial && isX && human !== null && !expansionTutorialSeen())
+    expansionTutorial(() => markExpansionTutorialSeen());
+  else if (o.tutorial && !isX) showTutorial();
   refresh();
   void run();
 
   // Test hooks: only with ?dev=1, never part of normal play.
   if (o.dev) {
-    const heuristic = createHeuristicBot();
+    // the expansion needs a bot that plays its actions; Normal is the heuristic plus expansion play
+    const heuristic = isX ? createBot('normal') : createHeuristicBot();
     const hfRng = createBotRng(seed + 99);
     (window as unknown as { __hf: unknown }).__hf = {
       renderer,
@@ -664,6 +997,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       },
       spot: (p: Pick) => renderer.spotOnScreen(p),
       targets: () => toTargets(pickable),
+      intent: () => (intent ? { id: intent.id, chosen: intent.chosen.length } : null),
       actions: () => actions.length,
       /** Test staging: replace the game with `next` (must be a valid GameState). */
       load: (next: GameState) => {

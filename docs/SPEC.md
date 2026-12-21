@@ -445,3 +445,24 @@ Per deck: deck + hands + revealed VP cards = 18. Hands hold no VP cards; `boonVp
 ### 13.1 Rules audit against the card reference (Phase 8)
 
 Checked card by card: Alchemist, Crane, Mining/Irrigation, Inventor, Engineer, Medicine, Road Building, Bishop, Diplomat, Marshal, Wedding, Spy, Defector, Merchant, Master Merchant, both Monopolies and the VP cards match. Fixed: Merchant Fleet (`trade_winds`) now covers every resource and commodity at once (it was one card kind per play), and Commercial Port (`dock_levy`) picks a resource per opponent (P10). Not verified against a primary source: Blacksmith (`forge_master`, promote two or all knights) and Saboteur (`agitator`), whose texts differ between editions; the implementation follows the common edition (two promotions; players with as many or more points discard half).
+
+## 14. Phase 9: expansion presentation (UI only, no rule changes)
+
+- **Menu**: mode radios (base / expansion) and one difficulty radio group per bot seat with a
+  short Arabic description; the last choices are kept in `localStorage` (`harborfall.menu.v1`,
+  read and written inside try/catch, validated on load).
+- **Choices without rules in the UI**: `src/app/intent.ts` groups legal actions by the button or
+  prompt they come from and narrows them step by step (`narrow`). Every board spot highlighted
+  and every option button shown is a step of some action in `getLegalActions`; a single
+  remaining action is committed, and a "done" button appears when a shorter action is complete
+  (Forge Master with one knight). Prompts the engine waits on (`exp_choice`) open by themselves;
+  giving or taking cards uses the stepper dialog, as discards do (with commodities).
+- **Numbers shown come from the engine**: raider strength `raiderStrength`, defense
+  `contributions`, next improvement cost `improveCost`, progress-card deck `deckOf`, hand limit
+  `BOON_HAND_LIMIT`, trade rates `bankRatio`.
+- **Renderer**: `RenderState.exp` (knights, walls, capitals, caravan, raiders) is drawn from
+  state; events animate the event die with the number dice, the ship's advance, progress cards
+  and commodities flying to the players who get them, and hand the raider attack to the app's
+  full-screen overlay (`onRaid`), which the board waits for.
+- **Expansion tutorial**: a one-screen Arabic overlay before the first expansion game when
+  "show the quick guide" is ticked (`harborfall.tutorial.expansion.v1`).
