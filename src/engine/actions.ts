@@ -245,6 +245,7 @@ function parseBoonPlay(raw: Record<string, unknown>): BoonPlay | string {
       return { card, dice: [d[0], d[1]] };
     }
     case 'scaffold':
+    case 'trade_winds':
     case 'canal_works':
     case 'deep_shaft':
     case 'paved_way':
@@ -280,7 +281,12 @@ function parseBoonPlay(raw: Record<string, unknown>): BoonPlay | string {
         return 'vertices must be one or two vertex indices';
       return { card, vertices: v as number[] };
     }
-    case 'dock_levy':
+    case 'dock_levy': {
+      const offers = raw['offers'];
+      return Array.isArray(offers) && offers.length === 3 && offers.every(isResource)
+        ? { card, offers: offers as Resource[] }
+        : 'one resource per opponent expected';
+    }
     case 'harvest_claim': {
       const resource = raw['resource'];
       return isResource(resource) ? { card, resource } : 'resource expected';
@@ -290,10 +296,6 @@ function parseBoonPlay(raw: Record<string, unknown>): BoonPlay | string {
       return isCard(commodity) && !isResource(commodity)
         ? { card, commodity }
         : 'commodity expected';
-    }
-    case 'trade_winds': {
-      const give = raw['give'];
-      return isCard(give) ? { card, give } : 'card expected';
     }
     case 'grand_broker':
     case 'informant':

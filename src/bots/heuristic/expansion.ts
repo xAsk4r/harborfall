@@ -1,4 +1,5 @@
 import {
+  COMMODITIES,
   RESOURCES,
   TERRAIN_RESOURCE,
   TOPOLOGY,
@@ -176,8 +177,17 @@ function boonValue(view: PlayerView, c: Ctx, a: Play, lack: Hand): number {
     case 'forge_master':
       return 3 * a.vertices.length + (danger(view, w) ? 2 : 0);
     case 'dock_levy': {
-      const surplus = hand[a.resource] - (lack[a.resource] > 0 ? 99 : 0);
-      return surplus >= 1 && lack[a.resource] === 0 ? 3 : 0;
+      // offer only what the current goal does not lack, and not more than we hold of each
+      const spare = (r: Resource) => lack[r] === 0 && hand[r] > 0;
+      const used: Hand = zero();
+      let ok = 0;
+      for (const r of a.offers) {
+        if (spare(r) && used[r] < hand[r]) {
+          used[r]++;
+          ok++;
+        }
+      }
+      return ok === a.offers.length ? 3 : 0;
     }
     case 'grand_broker': {
       const o = view.others.find((x) => x.id === a.target);
@@ -193,10 +203,9 @@ function boonValue(view: PlayerView, c: Ctx, a: Play, lack: Hand): number {
       return (owner === undefined ? 5 : 6) + 0.2 * pips;
     }
     case 'trade_winds': {
-      if (typeof a.give !== 'string') return 0;
-      const n = isCom(a.give) ? commodity(view, a.give) : hand[a.give];
-      const lacking = RESOURCES.some((r) => lack[r] > 0);
-      return n >= 3 && lacking ? 3 : 0;
+      const spare =
+        RESOURCES.some((r) => hand[r] >= 3) || COMMODITIES.some((k) => commodity(view, k) >= 3);
+      return spare && RESOURCES.some((r) => lack[r] > 0) ? 3 : 0;
     }
     case 'harvest_claim': {
       const opp = sumOthers(view, (o) => o.handCount);

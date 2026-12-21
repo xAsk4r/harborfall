@@ -169,16 +169,21 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
       return next;
     }
     case 'dock_levy': {
-      const takers = others(s, p).filter(
-        (o) => commodityTotal(X(s).commodities[o] as CommodityHand) > 0,
-      );
       // refusals may use public facts only, or the legal list would reveal hidden hands
-      if (me.hand[a.resource] === 0) return no('you have none of that resource', 'CANNOT_AFFORD');
-      const served = takers.slice(0, me.hand[a.resource]);
-      if (served.length === 0) return s; // nobody holds a commodity: the card is spent
+      if (!a.offers.some((r) => me.hand[r] > 0))
+        return no('you have none of the offered resources', 'CANNOT_AFFORD');
       let next = s;
-      for (const o of served) next = transfer(next, p, o, a.resource, 1);
-      const queue = served.map((player) => ({ player, count: 1, commodityOnly: true }));
+      const queue: { player: PlayerId; count: number; commodityOnly: boolean }[] = [];
+      // each opponent is offered the resource chosen for them; one with no commodity keeps it unspent
+      others(s, p).forEach((o, i) => {
+        const r = a.offers[i] as Resource;
+        const mine = next.players[p] as GameState['players'][number];
+        if (mine.hand[r] === 0 || commodityTotal(X(s).commodities[o] as CommodityHand) === 0)
+          return;
+        next = transfer(next, p, o, r, 1);
+        queue.push({ player: o, count: 1, commodityOnly: true });
+      });
+      if (queue.length === 0) return s; // nobody holds a commodity: the card is spent
       return prompt(next, { kind: 'give', to: p, queue }, events);
     }
     case 'harvest_claim':
@@ -197,8 +202,9 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
       return next;
     }
     case 'trade_winds':
-      if (x.turnFx.winds.includes(a.give)) return no('that card already trades 2:1 this turn');
-      return withExp(s, { turnFx: { ...x.turnFx, winds: [...x.turnFx.winds, a.give] } });
+      // every resource and commodity trades 2:1 with the bank for the rest of the turn
+      if (x.turnFx.winds.length > 0) return no('a Merchant Fleet is already in use this turn');
+      return withExp(s, { turnFx: { ...x.turnFx, winds: [...allCards] } });
     case 'caravan': {
       const hex = s.board.hexes[a.hex];
       if (hex === undefined || hex.terrain === 'desert' || !touchesMine(s, p, a.hex))
@@ -308,6 +314,7 @@ function candidates(s: GameState, p: PlayerId, card: Play['card']): BoonPlay[] {
         [1, 2, 3, 4, 5, 6].map((d2) => ({ card, dice: [d1, d2] as const })),
       );
     case 'scaffold':
+    case 'trade_winds':
     case 'canal_works':
     case 'deep_shaft':
     case 'paved_way':
@@ -338,13 +345,16 @@ function candidates(s: GameState, p: PlayerId, card: Play['card']): BoonPlay[] {
         ...vs.flatMap((v) => vs.filter((w) => w !== v).map((w) => ({ card, vertices: [v, w] }))),
       ];
     }
-    case 'dock_levy':
+    case 'dock_levy': {
+      const n = others(s, p).length;
+      let all: Resource[][] = [[]];
+      for (let i = 0; i < n; i++) all = all.flatMap((o) => RESOURCES.map((r) => [...o, r]));
+      return all.map((offers) => ({ card, offers }));
+    }
     case 'harvest_claim':
       return RESOURCES.map((resource) => ({ card, resource }));
     case 'guild_claim':
       return COMMODITIES.map((commodity) => ({ card, commodity }));
-    case 'trade_winds':
-      return allCards.map((give) => ({ card, give }));
     case 'grand_broker':
     case 'informant':
     case 'turncoat':

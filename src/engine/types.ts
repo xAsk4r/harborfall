@@ -210,6 +210,7 @@ export type BoonPlay =
   | {
       readonly card:
         | 'scaffold'
+        | 'trade_winds'
         | 'canal_works'
         | 'deep_shaft'
         | 'paved_way'
@@ -220,9 +221,10 @@ export type BoonPlay =
   | { readonly card: 'mason_guild' | 'healers_hall' | 'palace_plot'; readonly vertex: number }
   | { readonly card: 'star_chart'; readonly hexes: readonly [number, number] }
   | { readonly card: 'forge_master'; readonly vertices: readonly number[] }
-  | { readonly card: 'dock_levy' | 'harvest_claim'; readonly resource: Resource }
+  | { readonly card: 'harvest_claim'; readonly resource: Resource }
+  /** One resource per opponent, in turn order from the player's left. */
+  | { readonly card: 'dock_levy'; readonly offers: readonly Resource[] }
   | { readonly card: 'guild_claim'; readonly commodity: Commodity }
-  | { readonly card: 'trade_winds'; readonly give: Card }
   | { readonly card: 'grand_broker' | 'informant' | 'turncoat'; readonly target: PlayerId }
   | { readonly card: 'caravan' | 'tax_collector'; readonly hex: number }
   | { readonly card: 'envoy'; readonly edge: number };
