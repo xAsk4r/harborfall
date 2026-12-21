@@ -1,6 +1,6 @@
 import { Graphics } from 'pixi.js';
 import type { Packer, Baked } from './textures';
-import { patternRect } from './textures';
+import { patternRect, yieldTask } from './textures';
 import type { Theme } from './theme';
 
 export type TrackKey = 'commerce' | 'council' | 'academy';
@@ -219,12 +219,17 @@ function commodityCard(pk: Packer, theme: Theme, k: CommodityKey): Baked {
   return pk.add(g, 3);
 }
 
-export function buildExpansionTextures(pk: Packer, theme: Theme): ExpansionTextures {
+export async function buildExpansionTextures(pk: Packer, theme: Theme): Promise<ExpansionTextures> {
   const tracks: TrackKey[] = ['commerce', 'council', 'academy'];
   const rec = <K extends string>(keys: readonly K[], f: (k: K) => Baked): Record<K, Baked> =>
     Object.fromEntries(keys.map((k) => [k, f(k)])) as Record<K, Baked>;
+  const knights: Baked[][] = [];
+  for (const [seat] of theme.players.entries()) {
+    knights.push([1, 2, 3].map((l) => knight(pk, theme, seat, l)));
+    await yieldTask();
+  }
   return {
-    knight: theme.players.map((_, seat) => [1, 2, 3].map((l) => knight(pk, theme, seat, l))),
+    knight: knights,
     glow: glow(pk, theme),
     rampart: rampart(pk, theme),
     capital: rec(tracks, (t) => capital(pk, theme, t)),

@@ -3,6 +3,7 @@ import {
   FillGradient,
   Graphics,
   Rectangle,
+  RenderTexture,
   Text,
   Texture,
   type Renderer,
@@ -63,8 +64,11 @@ export class Packer {
     return baked;
   }
 
-  /** Returns the atlas textures it created (for tests and teardown). */
-  flush(renderer: Renderer): Texture[] {
+  /**
+   * Returns the atlas textures it created (for tests and teardown). Renders a few pieces per
+   * task and yields in between, so start-up has no long main-thread task.
+   */
+  async flush(renderer: Renderer, perTask = 3): Promise<Texture[]> {
     const PAD = 4;
     const atlases: Texture[] = [];
     for (const res of [...new Set(this.items.map((i) => i.res))]) {
@@ -92,12 +96,15 @@ export class Packer {
       }
       const W = Math.ceil(maxW > x && y === 0 ? x : maxW);
       const H = Math.ceil(y + rowH);
-      const atlas = renderer.generateTexture({
-        target: root,
-        resolution: res,
-        antialias: true,
-        frame: new Rectangle(0, 0, W, H),
-      });
+      const atlas = RenderTexture.create({ width: W, height: H, resolution: res, antialias: true });
+      const objs = [...root.children];
+      for (let i = 0; i < objs.length; i += perTask) {
+        const part = new Container();
+        for (const o of objs.slice(i, i + perTask)) part.addChild(o);
+        renderer.render({ container: part, target: atlas, clear: false });
+        part.destroy({ children: true });
+        await new Promise<void>((r) => setTimeout(r, 0));
+      }
       group.forEach((it, i) => {
         const s = spots[i] as { px: number; py: number; w: number; h: number };
         it.baked.texture = new Texture({
@@ -543,27 +550,45 @@ function woodTexture(renderer: Renderer, theme: Theme): Texture {
   return renderer.generateTexture({ target: g, resolution: 1 });
 }
 
-export function buildTextures(renderer: Renderer, theme: Theme): TextureSet {
+/** Lets the browser run between baking steps, so start-up never blocks for long. */
+export const yieldTask = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
+export async function buildTextures(renderer: Renderer, theme: Theme): Promise<TextureSet> {
   const pk = new Packer();
   const terrain = {} as Record<Terrain, Baked[]>;
-  for (const t of TERRAINS) terrain[t] = [0, 1].map((v) => terrainTexture(pk, theme, t, v));
+  for (const t of TERRAINS) {
+    terrain[t] = [];
+    for (const v of [0, 1]) {
+      terrain[t].push(terrainTexture(pk, theme, t, v));
+      await yieldTask();
+    }
+  }
   const token: Record<number, Baked> = {};
   for (const n of [2, 3, 4, 5, 6, 8, 9, 10, 11, 12]) token[n] = tokenTexture(pk, theme, n);
+  await yieldTask();
   const card = {} as Record<Resource | 'dev', Baked>;
   for (const r of [...RESOURCES, 'dev'] as const) card[r] = cardTexture(pk, theme, r);
+  const settlement = theme.players.map((_, i) => pieceTexture(pk, theme, i, 'settlement'));
+  const city = theme.players.map((_, i) => pieceTexture(pk, theme, i, 'city'));
+  await yieldTask();
+  const robber = robberTexture(pk, theme);
+  const shadow = shadowTexture(pk, theme);
+  const dieFaces = [1, 2, 3, 4, 5, 6].map((n) => dieFace(pk, theme, n));
+  await yieldTask();
+  const x = await buildExpansionTextures(pk, theme);
   const set: TextureSet = {
     terrain,
     token,
-    settlement: theme.players.map((_, i) => pieceTexture(pk, theme, i, 'settlement')),
-    city: theme.players.map((_, i) => pieceTexture(pk, theme, i, 'city')),
-    robber: robberTexture(pk, theme),
-    shadow: shadowTexture(pk, theme),
+    settlement,
+    city,
+    robber,
+    shadow,
     card,
-    dieFace: [1, 2, 3, 4, 5, 6].map((n) => dieFace(pk, theme, n)),
-    x: buildExpansionTextures(pk, theme),
+    dieFace: dieFaces,
+    x,
     // the table tiles with a repeat, which an atlas frame cannot do
     wood: woodTexture(renderer, theme),
   };
-  set.atlases = pk.flush(renderer);
+  set.atlases = await pk.flush(renderer);
   return set;
 }

@@ -134,13 +134,18 @@ export class BoardRenderer {
   private dragged = false;
   private userView = false;
 
-  private constructor(app: Application, state: RenderState, opts: RendererOptions) {
+  private constructor(
+    app: Application,
+    state: RenderState,
+    opts: RendererOptions,
+    tex: TextureSet,
+  ) {
     this.app = app;
     this.opts = opts;
     this.theme = opts.theme ?? DEFAULT_THEME;
     this.L = createLayout(this.theme.hexRadius);
     this.board = state.board;
-    this.tex = buildTextures(app.renderer, this.theme);
+    this.tex = tex;
     this.tween = new Tweener(app.ticker, opts.reducedMotion ?? false);
     this.buildStage(state);
   }
@@ -162,7 +167,8 @@ export class BoardRenderer {
     app.canvas.tabIndex = 0;
     app.canvas.setAttribute('role', 'application');
     if (opts.label) app.canvas.setAttribute('aria-label', opts.label);
-    const r = new BoardRenderer(app, state, opts);
+    const tex = await buildTextures(app.renderer, opts.theme ?? DEFAULT_THEME);
+    const r = new BoardRenderer(app, state, opts, tex);
     r.onResize = () => r.fit();
     window.addEventListener('resize', r.onResize);
     return r;
