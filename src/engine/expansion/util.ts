@@ -1,7 +1,9 @@
 import { TOPOLOGY } from '../topology';
+import { nextInt } from '../rng';
 import { handTotal } from '../state';
 import {
   RESOURCES,
+  type GameEvent,
   type GameMode,
   type GameState,
   type Hand,
@@ -122,3 +124,27 @@ export function moveCard(s: GameState, p: PlayerId, card: Card, n: number): Game
 
 export const bankCount = (s: GameState, c: Card): number =>
   isCommodity(c) ? X(s).commodityBank[c] : s.bank[c];
+
+/** Takes one random card (resource or commodity) from `victim` and gives it to `thief`. */
+export function stealOne(
+  s: GameState,
+  thief: PlayerId,
+  victim: PlayerId,
+  events: GameEvent[],
+): GameState {
+  const [pick, rng] = nextInt(s.rng, cardCount(s, victim));
+  const hand = handOf(s, victim);
+  const comm = X(s).commodities[victim] as CommodityHand;
+  const pool: Card[] = [];
+  for (const r of RESOURCES) pool.push(...Array<Card>(hand[r]).fill(r));
+  for (const c of COMMODITIES) pool.push(...Array<Card>(comm[c]).fill(c));
+  const taken = pool[pick] as Card;
+  // the card goes from the victim to the thief, not through the bank
+  const next = moveCard(moveCard({ ...s, rng }, victim, taken, -1), thief, taken, 1);
+  events.push(
+    isCommodity(taken)
+      ? { type: 'commodity_stolen', thief, victim, commodity: taken }
+      : { type: 'card_stolen', thief, victim, resource: taken },
+  );
+  return next;
+}

@@ -1,6 +1,14 @@
-import { bankRatio, canPay, fail, payBank, type StepResult } from '../core';
+import { bankRatio, canPay, changePhase, fail, payBank, type StepResult } from '../core';
 import type { Action, GameEvent, GameState, PlayerId } from '../types';
-import { MAX_IMPROVEMENT, MAX_RAMPARTS, RAMPART_COST, TRACK_COMMODITY, type Card } from './types';
+import {
+  CAPITAL_LEVEL,
+  MAX_IMPROVEMENT,
+  MAX_RAMPARTS,
+  RAMPART_COST,
+  TRACK_COMMODITY,
+  type Card,
+  type Track,
+} from './types';
 import { X, bankCount, countCard, isCommodity, moveCard, rampartsOf, withExp } from './util';
 
 type Of<T extends Action['type']> = Extract<Action, { type: T }>;
@@ -14,29 +22,89 @@ function guard(s: GameState, p: PlayerId): StepResult | null {
 export const cityCount = (s: GameState, p: PlayerId): number =>
   s.vertices.filter((b) => b !== null && b.owner === p && b.kind === 'city').length;
 
-/** Cards needed for the player's next level on a track (level n costs n). */
-export const improveCost = (s: GameState, p: PlayerId, track: Of<'improve'>['track']): number =>
-  (X(s).improvements[p]?.[track] ?? 0) + 1;
+/** Cards needed for the player's next level on a track (level n costs n, less a Scaffolding). */
+export const improveCost = (s: GameState, p: PlayerId, track: Track): number =>
+  Math.max(0, (X(s).improvements[p]?.[track] ?? 0) + 1 - (X(s).turnFx.discount ? 1 : 0));
+
+/** The player's cities that are not yet a capital. */
+export function freeCities(s: GameState, p: PlayerId): number[] {
+  const capitals = Object.values(X(s).metropolis);
+  return s.vertices.flatMap((b, v) =>
+    b !== null && b.owner === p && b.kind === 'city' && !capitals.includes(v) ? [v] : [],
+  );
+}
+
+const capitalOwner = (s: GameState, track: Track): PlayerId | null => {
+  const v = X(s).metropolis[track];
+  return v === null ? null : (s.vertices[v]?.owner ?? null);
+};
+
+/** Why the player may not buy the next level now, or null when they may. */
+export function improveBlock(s: GameState, p: PlayerId, track: Track): StepResult | null {
+  if (cityCount(s, p) < 1) return fail('EXPANSION_RULE', 'you need a city to improve');
+  const level = X(s).improvements[p]?.[track] ?? 0;
+  if (level >= MAX_IMPROVEMENT) return fail('EXPANSION_RULE', 'already at the highest level');
+  // levels 4 and 5 need a city that could hold this track's capital
+  if (level + 1 >= CAPITAL_LEVEL && capitalOwner(s, track) !== p && freeCities(s, p).length === 0)
+    return fail('EXPANSION_RULE', 'you need a city that could become a capital');
+  const cost = improveCost(s, p, track);
+  if (countCard(s, p, TRACK_COMMODITY[track]) < cost)
+    return fail('CANNOT_AFFORD', `need ${cost} ${TRACK_COMMODITY[track]}`);
+  return null;
+}
+
+/** Puts `track`'s capital on one of `p`'s cities, or asks which one when there is a choice. */
+function claimCapital(s: GameState, p: PlayerId, track: Track, events: GameEvent[]): GameState {
+  const options = freeCities(s, p);
+  if (options.length > 1) {
+    const next = withExp(s, {
+      choice: { kind: 'capital', owner: p, track, options },
+      resume: 'main',
+    });
+    return changePhase(next, 'exp_choice', events);
+  }
+  const vertex = options[0] as number;
+  events.push({ type: 'capital_claimed', player: p, track, vertex });
+  return withExp(s, { metropolis: { ...X(s).metropolis, [track]: vertex } });
+}
+
+export function placeCapital(s: GameState, a: Of<'place_capital'>): StepResult {
+  const c = X(s).choice;
+  if (s.phase !== 'exp_choice' || c === null || c.kind !== 'capital')
+    return fail('WRONG_PHASE', 'no capital to place');
+  if (c.owner !== a.player) return fail('NOT_YOUR_TURN', 'not your choice');
+  if (!c.options.includes(a.vertex)) return fail('BAD_CHOICE', 'choose one of your cities');
+  const events: GameEvent[] = [
+    { type: 'capital_claimed', player: a.player, track: c.track, vertex: a.vertex },
+  ];
+  const next = withExp(s, {
+    metropolis: { ...X(s).metropolis, [c.track]: a.vertex },
+    choice: null,
+  });
+  return { state: changePhase(next, 'main', events), events };
+}
 
 export function improve(s: GameState, a: Of<'improve'>): StepResult {
-  const bad = guard(s, a.player);
+  const bad = guard(s, a.player) ?? improveBlock(s, a.player, a.track);
   if (bad) return bad;
-  if (cityCount(s, a.player) < 1) return fail('EXPANSION_RULE', 'you need a city to improve');
-  const level = X(s).improvements[a.player]?.[a.track] ?? 0;
-  if (level >= MAX_IMPROVEMENT) return fail('EXPANSION_RULE', 'highest level for now');
-  const cost = level + 1;
-  const commodity = TRACK_COMMODITY[a.track];
-  if (countCard(s, a.player, commodity) < cost)
-    return fail('CANNOT_AFFORD', `need ${cost} ${commodity}`);
-  let next = moveCard(s, a.player, commodity, -cost);
+  const level = (X(s).improvements[a.player]?.[a.track] ?? 0) + 1;
+  let next = moveCard(s, a.player, TRACK_COMMODITY[a.track], -improveCost(s, a.player, a.track));
   next = withExp(next, {
     improvements: X(next).improvements.map((r, i) =>
-      i === a.player ? { ...r, [a.track]: level + 1 } : r,
+      i === a.player ? { ...r, [a.track]: level } : r,
     ),
+    turnFx: { ...X(next).turnFx, discount: false },
   });
-  const events: GameEvent[] = [
-    { type: 'improved', player: a.player, track: a.track, level: level + 1 },
-  ];
+  const events: GameEvent[] = [{ type: 'improved', player: a.player, track: a.track, level }];
+  // first to level 4 claims the capital; first to level 5 takes it from a level-4 holder
+  const holder = capitalOwner(next, a.track);
+  if (level >= CAPITAL_LEVEL && holder !== a.player) {
+    const holderLevel = holder === null ? 0 : (X(next).improvements[holder]?.[a.track] ?? 0);
+    if (holder === null || (level === MAX_IMPROVEMENT && holderLevel < MAX_IMPROVEMENT)) {
+      next = withExp(next, { metropolis: { ...X(next).metropolis, [a.track]: null } });
+      next = claimCapital(next, a.player, a.track, events);
+    }
+  }
   return { state: next, events };
 }
 
@@ -62,6 +130,7 @@ export function buildRampart(s: GameState, a: Of<'build_rampart'>): StepResult {
 /** Bank ratio for giving one kind of card: harbors for resources, commerce level 3 for commodities. */
 export function exchangeRatio(s: GameState, p: PlayerId, give: Card): number {
   if (!isCommodity(give)) return bankRatio(s, p, give);
+  if (X(s).turnFx.winds.includes(give)) return 2;
   return (X(s).improvements[p]?.commerce ?? 0) >= 3 ? 2 : 4;
 }
 

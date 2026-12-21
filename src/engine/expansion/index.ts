@@ -1,18 +1,28 @@
 import { fail, type StepResult } from '../core';
 import type { Action, GameState } from '../types';
+import { playBoon } from './cards';
 import {
   academyPick,
+  discardBoon,
   discardExpansion,
+  drawBoonChoice,
+  giveCards,
   pillageChoice,
   relocateKnight,
   stealExpansion,
+  surrenderKnight,
+  takeBoon,
+  takeCards,
 } from './choices';
+import { boonsOf } from './deck';
 import { rollExpansion } from './dice';
-import { buildRampart, exchange, improve } from './improvements';
+import { buildRampart, exchange, improve, placeCapital } from './improvements';
+import { BOON_HAND_LIMIT } from './progressCards';
 import { activateKnight, buildKnight, chaseRobber, moveKnight, promoteKnight } from './knights';
 import { X, withExp } from './util';
 
 export * from './types';
+export { BOONS, BOON_HAND_LIMIT, type BoonId, type BoonDef } from './progressCards';
 export { createExpansion } from './setup';
 export { expansionLegal } from './legal';
 export { expansionInvariants, recountVpExpansion } from './invariants';
@@ -60,15 +70,39 @@ export function dispatchExpansion(s: GameState, a: Action): StepResult | undefin
       return academyPick(s, a);
     case 'relocate_knight':
       return relocateKnight(s, a);
+    case 'play_boon':
+      return playBoon(s, a);
+    case 'draw_boon':
+      return drawBoonChoice(s, a);
+    case 'discard_boon':
+      return discardBoon(s, a);
+    case 'give_cards':
+      return giveCards(s, a);
+    case 'take_cards':
+      return takeCards(s, a);
+    case 'take_boon':
+      return takeBoon(s, a);
+    case 'surrender_knight':
+      return surrenderKnight(s, a);
+    case 'place_capital':
+      return placeCapital(s, a);
+    case 'end_turn':
+      // the base reducer ends the turn once the progress hand is within the limit
+      return s.phase === 'main' &&
+        a.player === s.current &&
+        boonsOf(s, a.player).length > BOON_HAND_LIMIT
+        ? fail('EXPANSION_RULE', `play or discard down to ${BOON_HAND_LIMIT} progress cards first`)
+        : undefined;
     default:
       return undefined;
   }
 }
 
-/** Knight flags last one turn. */
+/** Knight flags and card effects last one turn. */
 export function afterEndTurn(s: GameState): GameState {
   return withExp(s, {
     knights: X(s).knights.map((k) => ({ ...k, locked: false, promoted: false })),
+    turnFx: { discount: false, winds: [] },
   });
 }
 
@@ -86,6 +120,14 @@ export function rejectInBase(a: Action): StepResult | undefined {
     case 'pillage_city':
     case 'academy_pick':
     case 'relocate_knight':
+    case 'play_boon':
+    case 'draw_boon':
+    case 'discard_boon':
+    case 'give_cards':
+    case 'take_cards':
+    case 'take_boon':
+    case 'surrender_knight':
+    case 'place_capital':
       return fail('WRONG_PHASE', 'that action exists only in expansion mode');
     default:
       return undefined;

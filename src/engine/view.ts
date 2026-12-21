@@ -1,18 +1,15 @@
 import { cardCount } from './expansion/util';
 import { handTotal } from './state';
-import type { CommodityHand, PublicExpansion } from './expansion/types';
+import type { CommodityHand, ExpansionState, PublicExpansion } from './expansion/types';
 import type { GameEvent, GameState, PlayerId, PlayerState, PlayerView } from './types';
 
 /** Redacted state for one player: others' hands are counts, deck order and RNG are hidden. */
 export function viewFor(state: GameState, viewer: PlayerId): PlayerView {
   const { rng: _rng, devDeck, players, exp, ...rest } = state;
   void _rng;
-  const { commodities, ...pub } = exp ?? { commodities: [] };
   return {
     ...rest,
-    ...(exp !== undefined
-      ? { exp: pub as PublicExpansion, myCommodities: commodities[viewer] as CommodityHand }
-      : {}),
+    ...(exp !== undefined ? expansionView(state, exp, viewer) : {}),
     viewer,
     devDeckCount: devDeck.length,
     me: players[viewer] as PlayerState,
@@ -32,6 +29,36 @@ export function viewFor(state: GameState, viewer: PlayerId): PlayerView {
   };
 }
 
+/** Public expansion info, the viewer's own hidden cards, and what a prompt lets them look at. */
+function expansionView(state: GameState, exp: ExpansionState, viewer: PlayerId) {
+  const { commodities, decks, boons, ...pub } = exp;
+  const publicExp: PublicExpansion = {
+    ...pub,
+    deckCounts: {
+      commerce: decks.commerce.length,
+      council: decks.council.length,
+      academy: decks.academy.length,
+    },
+    boonCounts: boons.map((h) => h.length),
+  };
+  const c = exp.choice;
+  const target = (c?.kind === 'take' || c?.kind === 'spy') && c.by === viewer ? c.from : null;
+  return {
+    exp: publicExp,
+    myCommodities: commodities[viewer] as CommodityHand,
+    myBoons: boons[viewer] ?? [],
+    ...(target !== null
+      ? {
+          peek: {
+            hand: (state.players[target] as PlayerState).hand,
+            commodities: commodities[target] as CommodityHand,
+            boons: boons[target] ?? [],
+          },
+        }
+      : {}),
+  };
+}
+
 /** Hides what `viewer` must not learn (the stolen card, unless they were involved). */
 export function redactEvent(event: GameEvent, viewer: PlayerId): GameEvent {
   if (event.type === 'card_stolen' && viewer !== event.thief && viewer !== event.victim) {
@@ -41,5 +68,9 @@ export function redactEvent(event: GameEvent, viewer: PlayerId): GameEvent {
     return { ...event, commodity: null };
   }
   if (event.type === 'dev_card_bought' && viewer !== event.player) return { ...event, card: null };
+  if ((event.type === 'boon_drawn' || event.type === 'boon_discarded') && viewer !== event.player)
+    return { ...event, card: null };
+  if (event.type === 'boon_taken' && viewer !== event.thief && viewer !== event.victim)
+    return { ...event, card: null };
   return event;
 }

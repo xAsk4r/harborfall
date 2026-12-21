@@ -7,10 +7,12 @@ import {
   type Track,
 } from './expansion/types';
 import { EDGE_COUNT, HEX_COUNT, VERTEX_COUNT } from './topology';
+import { isBoonId } from './expansion/deck';
 import {
   RESOURCES,
   type Action,
   type ActionError,
+  type BoonPlay,
   type Hand,
   type PlayerId,
   type Resource,
@@ -190,7 +192,123 @@ export function parseAction(raw: unknown): ParseResult {
       if (!isResource(resource)) return bad('resource expected');
       return { ok: true, action: { type: 'academy_pick', player, resource } };
     }
+    case 'play_boon': {
+      const play = parseBoonPlay(raw);
+      if (typeof play === 'string') return bad(play);
+      return { ok: true, action: { type: 'play_boon', player, ...play } };
+    }
+    case 'draw_boon': {
+      const track = raw['track'];
+      if (!isTrack(track)) return bad('unknown deck');
+      return { ok: true, action: { type: 'draw_boon', player, track } };
+    }
+    case 'discard_boon':
+    case 'take_boon': {
+      const card = raw['card'];
+      if (!isBoonId(card)) return bad('unknown progress card');
+      return raw['type'] === 'take_boon'
+        ? { ok: true, action: { type: 'take_boon', player, card } }
+        : { ok: true, action: { type: 'discard_boon', player, card } };
+    }
+    case 'give_cards':
+    case 'take_cards': {
+      const cards = parseHand(raw['cards']);
+      const commodities = parseCommodities(raw['commodities']);
+      if (cards === null || commodities === null) return bad('cards/commodities must be hands');
+      return { ok: true, action: { type: raw['type'], player, cards, commodities } };
+    }
+    case 'surrender_knight':
+    case 'place_capital': {
+      const vertex = raw['vertex'];
+      if (!isIntIn(vertex, VERTEX_COUNT)) return bad('vertex out of range');
+      return { ok: true, action: { type: raw['type'], player, vertex } };
+    }
     default:
       return bad('unknown action type');
+  }
+}
+
+const isDie = (x: unknown): x is number => isIntIn(x, 7) && x >= 1;
+
+/** The card-specific part of a play_boon action, or an error message. */
+function parseBoonPlay(raw: Record<string, unknown>): BoonPlay | string {
+  const card = raw['card'];
+  if (!isBoonId(card)) return 'unknown progress card';
+  switch (card) {
+    case 'great_codex':
+    case 'royal_charter':
+      return 'victory-point cards are not played';
+    case 'fate_weaver': {
+      const d = raw['dice'];
+      if (!Array.isArray(d) || d.length !== 2 || !isDie(d[0]) || !isDie(d[1]))
+        return 'dice must be two numbers 1-6';
+      return { card, dice: [d[0], d[1]] };
+    }
+    case 'scaffold':
+    case 'canal_works':
+    case 'deep_shaft':
+    case 'paved_way':
+    case 'rally':
+    case 'royal_feast':
+    case 'agitator':
+      return { card };
+    case 'mason_guild':
+    case 'healers_hall':
+    case 'palace_plot': {
+      const vertex = raw['vertex'];
+      return isIntIn(vertex, VERTEX_COUNT) ? { card, vertex } : 'vertex out of range';
+    }
+    case 'star_chart': {
+      const h = raw['hexes'];
+      if (
+        !Array.isArray(h) ||
+        h.length !== 2 ||
+        !isIntIn(h[0], HEX_COUNT) ||
+        !isIntIn(h[1], HEX_COUNT)
+      )
+        return 'hexes must be two hex indices';
+      return { card, hexes: [h[0], h[1]] };
+    }
+    case 'forge_master': {
+      const v = raw['vertices'];
+      if (
+        !Array.isArray(v) ||
+        v.length < 1 ||
+        v.length > 2 ||
+        !v.every((x) => isIntIn(x, VERTEX_COUNT))
+      )
+        return 'vertices must be one or two vertex indices';
+      return { card, vertices: v as number[] };
+    }
+    case 'dock_levy':
+    case 'harvest_claim': {
+      const resource = raw['resource'];
+      return isResource(resource) ? { card, resource } : 'resource expected';
+    }
+    case 'guild_claim': {
+      const commodity = raw['commodity'];
+      return isCard(commodity) && !isResource(commodity)
+        ? { card, commodity }
+        : 'commodity expected';
+    }
+    case 'trade_winds': {
+      const give = raw['give'];
+      return isCard(give) ? { card, give } : 'card expected';
+    }
+    case 'grand_broker':
+    case 'informant':
+    case 'turncoat': {
+      const target = raw['target'];
+      return isPlayer(target) ? { card, target } : 'target must be an integer 0-3';
+    }
+    case 'caravan':
+    case 'tax_collector': {
+      const hex = raw['hex'];
+      return isIntIn(hex, HEX_COUNT) ? { card, hex } : 'hex out of range';
+    }
+    case 'envoy': {
+      const edge = raw['edge'];
+      return isIntIn(edge, EDGE_COUNT) ? { card, edge } : 'edge out of range';
+    }
   }
 }

@@ -110,6 +110,45 @@ export function relocationOptions(s: GameState, owner: PlayerId, from: number): 
   return [...reachable(s, owner, from)].filter((v) => vertexEmpty(s, v)).sort((x, y) => x - y);
 }
 
+/**
+ * `foe` (already off the board) goes to a spot its roads reach from `at`: removed when there is
+ * none, moved when there is one, and otherwise its owner chooses.
+ */
+export function displace(
+  s: GameState,
+  by: PlayerId,
+  foe: Knight,
+  at: number,
+  events: GameEvent[],
+): GameState {
+  events.push({ type: 'knight_displaced', player: by, victim: foe.owner, at });
+  const options = relocationOptions(s, foe.owner, at);
+  if (options.length === 0) {
+    events.push({ type: 'knight_relocated', player: foe.owner, from: at, to: null });
+    return s;
+  }
+  if (options.length === 1) {
+    const to = options[0] as number;
+    events.push({ type: 'knight_relocated', player: foe.owner, from: at, to });
+    return withExp(s, { knights: [...X(s).knights, { ...foe, vertex: to }] });
+  }
+  const next = withExp(s, {
+    choice: { kind: 'relocate', owner: foe.owner, from: at, knight: foe, options },
+    resume: 'main',
+  });
+  return changePhase(next, 'exp_choice', events);
+}
+
+/** Promotes the knight at `v` by one level with the normal limits, free of cost; null if not allowed. */
+export function promoteFree(s: GameState, p: PlayerId, v: number): GameState | null {
+  const k = knightAt(s, v);
+  if (k === null || k.owner !== p || k.level >= 3 || k.promoted) return null;
+  const level = (k.level + 1) as KnightLevel;
+  if (level === 3 && (X(s).improvements[p]?.council ?? 0) < 3) return null;
+  if (countAt(s, p, level) >= KNIGHTS_PER_LEVEL) return null;
+  return replace(s, v, { ...k, level, promoted: true });
+}
+
 export function moveKnight(s: GameState, a: Of<'move_knight'>): StepResult {
   const bad = guard(s, a.player);
   if (bad) return bad;
@@ -130,29 +169,7 @@ export function moveKnight(s: GameState, a: Of<'move_knight'>): StepResult {
       { ...k, vertex: a.to, active: false },
     ],
   });
-  if (foe !== null) {
-    events.push({ type: 'knight_displaced', player: a.player, victim: foe.owner, at: a.to });
-    const options = relocationOptions(next, foe.owner, a.to);
-    if (options.length === 0) {
-      events.push({ type: 'knight_relocated', player: foe.owner, from: a.to, to: null });
-    } else if (options.length === 1) {
-      next = withExp(next, {
-        knights: [...X(next).knights, { ...foe, vertex: options[0] as number }],
-      });
-      events.push({
-        type: 'knight_relocated',
-        player: foe.owner,
-        from: a.to,
-        to: options[0] as number,
-      });
-    } else {
-      next = withExp(next, {
-        choice: { kind: 'relocate', owner: foe.owner, from: a.to, knight: foe, options },
-        resume: 'main',
-      });
-      next = changePhase(next, 'exp_choice', events);
-    }
-  }
+  if (foe !== null) next = displace(next, a.player, foe, a.to, events);
   return { state: updateLongestRoad(next, events), events };
 }
 

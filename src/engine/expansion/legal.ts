@@ -2,20 +2,23 @@ import { canPay } from '../core';
 import { TOPOLOGY, VERTEX_COUNT } from '../topology';
 import { RESOURCES, type Action, type GameState, type Hand, type PlayerId } from '../types';
 import { choiceActor } from './choices';
-import { cityCount, exchangeRatio } from './improvements';
+import { exchangeRatio, improveBlock } from './improvements';
+import { boonPlays } from './cards';
+import { boonsOf } from './deck';
+import { BOON_HAND_LIMIT } from './progressCards';
 import { pillageable } from './raiders';
 import {
   ACTIVATE_COST,
   COMMODITIES,
   KNIGHTS_PER_LEVEL,
   KNIGHT_COST,
-  MAX_IMPROVEMENT,
   MAX_RAMPARTS,
   RAMPART_COST,
   TRACKS,
-  TRACK_COMMODITY,
+  type BoonTask,
   type Card,
   type CommodityHand,
+  type GiveTask,
 } from './types';
 import {
   X,
@@ -64,13 +67,8 @@ function mainExtras(s: GameState, p: PlayerId): Action[] {
   const me = s.players[p] as GameState['players'][number];
   const x = X(s);
 
-  if (cityCount(s, p) > 0) {
-    for (const track of TRACKS) {
-      const level = x.improvements[p]?.[track] ?? 0;
-      if (level < MAX_IMPROVEMENT && countCard(s, p, TRACK_COMMODITY[track]) >= level + 1)
-        out.push({ type: 'improve', player: p, track });
-    }
-  }
+  for (const track of TRACKS)
+    if (improveBlock(s, p, track) === null) out.push({ type: 'improve', player: p, track });
 
   const mine = knightsOf(s, p);
   if (
@@ -131,6 +129,77 @@ function mainExtras(s: GameState, p: PlayerId): Action[] {
   return out;
 }
 
+const selections = (
+  hand: Hand,
+  comm: CommodityHand,
+  count: number,
+): { cards: Hand; commodities: CommodityHand }[] => discardChoices(hand, comm, count);
+
+const NO_HAND: Hand = { wood: 0, brick: 0, wool: 0, grain: 0, ore: 0 };
+
+function choiceActions(s: GameState, p: PlayerId): Action[] {
+  const c = X(s).choice;
+  if (c === null || choiceActor(s) !== p) return [];
+  const handOf = (q: PlayerId): Hand => (s.players[q] as GameState['players'][number]).hand;
+  const commOf = (q: PlayerId): CommodityHand => X(s).commodities[q] as CommodityHand;
+  switch (c.kind) {
+    case 'pillage':
+      return pillageable(s, p).map((vertex) => ({
+        type: 'pillage_city' as const,
+        player: p,
+        vertex,
+      }));
+    case 'academy':
+      return RESOURCES.filter((r) => s.bank[r] > 0).map((resource) => ({
+        type: 'academy_pick' as const,
+        player: p,
+        resource,
+      }));
+    case 'relocate':
+      return c.options.map((vertex) => ({ type: 'relocate_knight' as const, player: p, vertex }));
+    case 'capital':
+      return c.options.map((vertex) => ({ type: 'place_capital' as const, player: p, vertex }));
+    case 'surrender':
+      return knightsOf(s, p).map((k) => ({
+        type: 'surrender_knight' as const,
+        player: p,
+        vertex: k.vertex,
+      }));
+    case 'spy':
+      return [...new Set(boonsOf(s, c.from))].map((card) => ({
+        type: 'take_boon' as const,
+        player: p,
+        card,
+      }));
+    case 'take':
+      return selections(handOf(c.from), commOf(c.from), c.count).map((sel) => ({
+        type: 'take_cards' as const,
+        player: p,
+        ...sel,
+      }));
+    case 'give': {
+      const t = c.queue[0] as GiveTask;
+      return selections(t.commodityOnly ? NO_HAND : handOf(p), commOf(p), t.count).map((sel) => ({
+        type: 'give_cards' as const,
+        player: p,
+        ...sel,
+      }));
+    }
+    case 'boon': {
+      const t = c.queue[0] as BoonTask;
+      if (t.task === 'discard') return discardBoons(s, p);
+      return TRACKS.filter((track) => X(s).decks[track].length > 0).map((track) => ({
+        type: 'draw_boon' as const,
+        player: p,
+        track,
+      }));
+    }
+  }
+}
+
+const discardBoons = (s: GameState, p: PlayerId): Action[] =>
+  [...new Set(boonsOf(s, p))].map((card) => ({ type: 'discard_boon' as const, player: p, card }));
+
 /** Expansion adjustments on top of the base legal list (never called for base games). */
 export function expansionLegal(s: GameState, p: PlayerId, base: Action[]): Action[] {
   if (s.phase === 'game_over') return base;
@@ -146,23 +215,13 @@ export function expansionLegal(s: GameState, p: PlayerId, base: Action[]): Actio
       commodities,
     }));
   }
-  if (s.phase === 'exp_choice') {
-    const c = X(s).choice;
-    if (c === null || choiceActor(s) !== p) return [];
-    if (c.kind === 'pillage')
-      return pillageable(s, p).map((vertex) => ({
-        type: 'pillage_city' as const,
-        player: p,
-        vertex,
-      }));
-    if (c.kind === 'academy')
-      return RESOURCES.filter((r) => s.bank[r] > 0).map((resource) => ({
-        type: 'academy_pick' as const,
-        player: p,
-        resource,
-      }));
-    return c.options.map((vertex) => ({ type: 'relocate_knight' as const, player: p, vertex }));
+  if (s.phase === 'exp_choice') return choiceActions(s, p);
+  if (s.phase === 'roll' && p === s.current) return [...base, ...boonPlays(s, p)];
+  if (s.phase === 'main' && p === s.current) {
+    const all = [...base, ...mainExtras(s, p), ...boonPlays(s, p)];
+    // over the progress-card limit: play or discard before the turn may end
+    if (boonsOf(s, p).length <= BOON_HAND_LIMIT) return all;
+    return [...all.filter((a) => a.type !== 'end_turn'), ...discardBoons(s, p)];
   }
-  if (s.phase === 'main' && p === s.current) return [...base, ...mainExtras(s, p)];
   return base;
 }

@@ -1,5 +1,5 @@
 import { TOPOLOGY } from './topology';
-import { handTotal, setAt } from './state';
+import { TERRAIN_RESOURCE, handTotal, setAt } from './state';
 import {
   RESOURCES,
   type ErrorCode,
@@ -87,6 +87,12 @@ export function bankRatio(state: GameState, id: PlayerId, give: Resource): numbe
     if (!h.vertices.some((v) => state.vertices[v]?.owner === id)) continue;
     if (h.type === 'generic') ratio = Math.min(ratio, 3);
     else if (h.type === give) ratio = Math.min(ratio, 2);
+  }
+  const x = state.exp; // expansion: Trade Winds this turn, and the caravan's hex resource
+  if (x !== undefined) {
+    if (id === state.current && x.turnFx.winds.includes(give)) ratio = 2;
+    const hex = x.caravan?.owner === id ? state.board.hexes[x.caravan.hex] : undefined;
+    if (hex !== undefined && TERRAIN_RESOURCE[hex.terrain] === give) ratio = 2;
   }
   return ratio;
 }

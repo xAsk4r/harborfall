@@ -1,5 +1,6 @@
 import { desertIndex, generateBoard } from './boardGen';
 import { createExpansion } from './expansion/setup';
+import { CAPITAL_BONUS, CARAVAN_VP } from './expansion/types';
 import { seedToState, shuffle } from './rng';
 import { EDGE_COUNT, VERTEX_COUNT } from './topology';
 import {
@@ -71,11 +72,14 @@ export const victoryTarget = (state: GameState): number =>
 export function createGame(options: CreateGameOptions): GameState {
   const [board, rng1] = generateBoard(seedToState(options.seed));
   const expansion = options.mode === 'expansion';
-  const bag: DevCard[] = expansion
-    ? []
-    : DEV_DECK_COMPOSITION.flatMap(([card, n]) => Array<DevCard>(n).fill(card));
-  // expansion games have no deck, so no shuffle: the RNG is used by the board only
-  const [devDeck, rng] = expansion ? [bag, rng1] : shuffle(rng1, bag);
+  // expansion games have no development deck; they shuffle the progress decks instead
+  const [devDeck, rng] = expansion
+    ? [[] as DevCard[], rng1]
+    : shuffle(
+        rng1,
+        DEV_DECK_COMPOSITION.flatMap(([card, n]) => Array<DevCard>(n).fill(card)),
+      );
+  const [exp, rngOut] = expansion ? createExpansion(PLAYER_COUNT, rng) : [null, rng];
 
   const bankHand = (): Hand => ({
     wood: BANK_PER_RESOURCE,
@@ -94,7 +98,7 @@ export function createGame(options: CreateGameOptions): GameState {
 
   return {
     v: 1,
-    rng,
+    rng: rngOut,
     phase: 'setup_forward',
     current: 0,
     turnNumber: 0,
@@ -114,7 +118,7 @@ export function createGame(options: CreateGameOptions): GameState {
     trade: null,
     freeRoads: 0,
     robberReturn: 'main',
-    ...(expansion ? { mode: 'expansion' as const, exp: createExpansion(PLAYER_COUNT) } : {}),
+    ...(exp !== null ? { mode: 'expansion' as const, exp } : {}),
   };
 }
 
@@ -125,8 +129,19 @@ export function victoryPoints(state: GameState, player: PlayerId): number {
     if (b !== null && b.owner === player) vp += b.kind === 'city' ? 2 : 1;
   }
   if (state.exp !== undefined) {
-    // no VP cards and no largest army in expansion mode; guardian medals count
-    return vp + (state.awards.longestRoad === player ? 2 : 0) + (state.exp.medals[player] ?? 0);
+    // no development cards and no largest army; medals, VP progress cards, caravan, capitals count
+    const x = state.exp;
+    const capitals = Object.values(x.metropolis).filter(
+      (v) => v !== null && state.vertices[v]?.owner === player,
+    ).length;
+    return (
+      vp +
+      (state.awards.longestRoad === player ? 2 : 0) +
+      (x.medals[player] ?? 0) +
+      (x.boonVp[player]?.length ?? 0) +
+      (x.caravan?.owner === player ? CARAVAN_VP : 0) +
+      CAPITAL_BONUS * capitals
+    );
   }
   const p = state.players[player] as PlayerState;
   vp += [...p.devCards, ...p.newDevCards].filter((c) => c === 'victory_point').length;

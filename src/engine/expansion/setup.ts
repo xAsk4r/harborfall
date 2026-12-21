@@ -1,9 +1,19 @@
-import { COMMODITY_SUPPLY, type ExpansionState } from './types';
+import { shuffle } from '../rng';
+import { BOONS, type BoonId } from './progressCards';
+import { COMMODITY_SUPPLY, TRACKS, type ExpansionState, type Track } from './types';
 
-/** Fresh expansion state for a new game. */
-export function createExpansion(playerCount: number): ExpansionState {
+/** Fresh expansion state for a new game; shuffles the three progress decks with `rng`. */
+export function createExpansion(playerCount: number, rng: number): [ExpansionState, number] {
   const zero = () => ({ fabric: 0, ingot: 0, scroll: 0 });
-  return {
+  let r = rng;
+  const decks = {} as Record<Track, BoonId[]>;
+  for (const track of TRACKS) {
+    const bag = BOONS.filter((b) => b.deck === track).flatMap((b) =>
+      Array<BoonId>(b.count).fill(b.id),
+    );
+    [decks[track], r] = shuffle(r, bag);
+  }
+  const exp: ExpansionState = {
     commodities: Array.from({ length: playerCount }, zero),
     commodityBank: {
       fabric: COMMODITY_SUPPLY,
@@ -25,5 +35,11 @@ export function createExpansion(playerCount: number): ExpansionState {
     resume: 'main',
     rollTotal: 0,
     lastOmen: null,
+    decks,
+    boons: Array.from({ length: playerCount }, () => []),
+    boonVp: Array.from({ length: playerCount }, () => []),
+    caravan: null,
+    turnFx: { discount: false, winds: [] },
   };
+  return [exp, r];
 }

@@ -7,6 +7,7 @@ import type {
   PublicExpansion,
   Track,
 } from './expansion/types';
+import type { BoonId } from './expansion/progressCards';
 
 export const RESOURCES = ['wood', 'brick', 'wool', 'grain', 'ore'] as const;
 export type Resource = (typeof RESOURCES)[number];
@@ -183,7 +184,48 @@ export type Action =
     }
   | { readonly type: 'pillage_city'; readonly player: PlayerId; readonly vertex: number }
   | { readonly type: 'academy_pick'; readonly player: PlayerId; readonly resource: Resource }
-  | { readonly type: 'relocate_knight'; readonly player: PlayerId; readonly vertex: number };
+  | { readonly type: 'relocate_knight'; readonly player: PlayerId; readonly vertex: number }
+  | ({ readonly type: 'play_boon'; readonly player: PlayerId } & BoonPlay)
+  | { readonly type: 'draw_boon'; readonly player: PlayerId; readonly track: Track }
+  | { readonly type: 'discard_boon'; readonly player: PlayerId; readonly card: BoonId }
+  | {
+      readonly type: 'give_cards';
+      readonly player: PlayerId;
+      readonly cards: Hand;
+      readonly commodities: CommodityHand;
+    }
+  | {
+      readonly type: 'take_cards';
+      readonly player: PlayerId;
+      readonly cards: Hand;
+      readonly commodities: CommodityHand;
+    }
+  | { readonly type: 'take_boon'; readonly player: PlayerId; readonly card: BoonId }
+  | { readonly type: 'surrender_knight'; readonly player: PlayerId; readonly vertex: number }
+  | { readonly type: 'place_capital'; readonly player: PlayerId; readonly vertex: number };
+
+/** The card played and the choices its player makes up front (other players answer prompts). */
+export type BoonPlay =
+  | { readonly card: 'fate_weaver'; readonly dice: readonly [number, number] }
+  | {
+      readonly card:
+        | 'scaffold'
+        | 'canal_works'
+        | 'deep_shaft'
+        | 'paved_way'
+        | 'rally'
+        | 'royal_feast'
+        | 'agitator';
+    }
+  | { readonly card: 'mason_guild' | 'healers_hall' | 'palace_plot'; readonly vertex: number }
+  | { readonly card: 'star_chart'; readonly hexes: readonly [number, number] }
+  | { readonly card: 'forge_master'; readonly vertices: readonly number[] }
+  | { readonly card: 'dock_levy' | 'harvest_claim'; readonly resource: Resource }
+  | { readonly card: 'guild_claim'; readonly commodity: Commodity }
+  | { readonly card: 'trade_winds'; readonly give: Card }
+  | { readonly card: 'grand_broker' | 'informant' | 'turncoat'; readonly target: PlayerId }
+  | { readonly card: 'caravan' | 'tax_collector'; readonly hex: number }
+  | { readonly card: 'envoy'; readonly edge: number };
 
 export type ActionType = Action['type'];
 
@@ -270,10 +312,50 @@ export type GameEvent =
     }
   | { readonly type: 'guardian_awarded'; readonly player: PlayerId }
   | {
-      readonly type: 'boon_stub';
+      readonly type: 'boon_drawn';
       readonly player: PlayerId;
-      readonly source: 'gate' | 'tie';
-      readonly track: Track | null;
+      readonly track: Track;
+      /** Null for everyone but the drawer in redacted views. */
+      readonly card: BoonId | null;
+    }
+  | { readonly type: 'boon_revealed'; readonly player: PlayerId; readonly card: BoonId }
+  | { readonly type: 'boon_played'; readonly player: PlayerId; readonly card: BoonId }
+  | { readonly type: 'boon_discarded'; readonly player: PlayerId; readonly card: BoonId | null }
+  | {
+      readonly type: 'boon_taken';
+      readonly thief: PlayerId;
+      readonly victim: PlayerId;
+      readonly card: BoonId | null;
+    }
+  | {
+      readonly type: 'cards_given';
+      readonly player: PlayerId;
+      readonly to: PlayerId | null;
+      readonly count: number;
+    }
+  | {
+      readonly type: 'cards_claimed';
+      readonly player: PlayerId;
+      readonly card: Card;
+      readonly amount: number;
+    }
+  | { readonly type: 'caravan_placed'; readonly player: PlayerId; readonly hex: number }
+  | {
+      readonly type: 'capital_claimed';
+      readonly player: PlayerId;
+      readonly track: Track;
+      readonly vertex: number;
+    }
+  | {
+      readonly type: 'tokens_swapped';
+      readonly player: PlayerId;
+      readonly hexes: readonly [number, number];
+    }
+  | {
+      readonly type: 'road_removed';
+      readonly player: PlayerId;
+      readonly owner: PlayerId;
+      readonly edge: number;
     }
   | { readonly type: 'city_pillaged'; readonly player: PlayerId; readonly vertex: number }
   | {
@@ -375,6 +457,13 @@ export interface PlayerView extends Omit<GameState, 'rng' | 'devDeck' | 'players
   /** Expansion public info: knights, levels, raiders, ramparts. Commodity hands are hidden. */
   readonly exp?: PublicExpansion;
   readonly myCommodities?: CommodityHand;
+  readonly myBoons?: readonly BoonId[];
+  /** What a Grand Broker / Informant prompt lets its chooser see of the target. */
+  readonly peek?: {
+    readonly hand: Hand;
+    readonly commodities: CommodityHand;
+    readonly boons: readonly BoonId[];
+  };
   readonly viewer: PlayerId;
   readonly devDeckCount: number;
   readonly me: PlayerState;

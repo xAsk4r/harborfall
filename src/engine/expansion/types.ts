@@ -1,4 +1,5 @@
 import type { Hand, PlayerId, Resource } from '../types';
+import type { BoonId } from './progressCards';
 
 /** Commodities are produced by cities and spent on improvements (SPEC 11). */
 export const COMMODITIES = ['fabric', 'ingot', 'scroll'] as const;
@@ -42,7 +43,48 @@ export type Choice =
       readonly from: number;
       readonly knight: Knight;
       readonly options: readonly number[];
+    }
+  /** Progress-card draws (tie on defence) and off-turn discards down to the hand limit. */
+  | { readonly kind: 'boon'; readonly queue: readonly BoonTask[] }
+  /** Players hand over cards of their choice: to a player, or to the bank when `to` is null. */
+  | { readonly kind: 'give'; readonly to: PlayerId | null; readonly queue: readonly GiveTask[] }
+  /** `by` looks at `from`'s hand and takes `count` cards (Grand Broker). */
+  | {
+      readonly kind: 'take';
+      readonly by: PlayerId;
+      readonly from: PlayerId;
+      readonly count: number;
+    }
+  /** `by` looks at `from`'s progress cards and takes one (Informant). */
+  | { readonly kind: 'spy'; readonly by: PlayerId; readonly from: PlayerId }
+  /** `owner` removes one of their knights; `by` may then place one like it (Turncoat). */
+  | { readonly kind: 'surrender'; readonly owner: PlayerId; readonly by: PlayerId }
+  /** `owner` picks which city becomes the capital of `track`. */
+  | {
+      readonly kind: 'capital';
+      readonly owner: PlayerId;
+      readonly track: Track;
+      readonly options: readonly number[];
     };
+
+export interface BoonTask {
+  readonly player: PlayerId;
+  readonly task: 'draw' | 'discard';
+}
+
+export interface GiveTask {
+  readonly player: PlayerId;
+  readonly count: number;
+  readonly commodityOnly: boolean;
+}
+
+/** Effects that last until the end of the current turn. */
+export interface TurnEffects {
+  /** Scaffolding: the next improvement costs one commodity less. */
+  readonly discount: boolean;
+  /** Trade Winds: cards the current player may trade 2:1 this turn. */
+  readonly winds: readonly Card[];
+}
 
 export interface ExpansionState {
   /** Hidden: each player's commodity cards. */
@@ -66,15 +108,30 @@ export interface ExpansionState {
   /** Red + yellow of the roll in progress (used when `resume` is 'production'). */
   readonly rollTotal: number;
   readonly lastOmen: OmenFace | null;
+  /** Hidden: progress-card decks, top card LAST. */
+  readonly decks: Readonly<Record<Track, readonly BoonId[]>>;
+  /** Hidden: each player's playable progress cards. */
+  readonly boons: readonly (readonly BoonId[])[];
+  /** Public: victory-point progress cards each player has revealed. */
+  readonly boonVp: readonly (readonly BoonId[])[];
+  /** The caravan piece: its holder trades that hex's resource 2:1 and scores 1 VP. */
+  readonly caravan: { readonly owner: PlayerId; readonly hex: number } | null;
+  readonly turnFx: TurnEffects;
 }
 
-/** What other players may see: everything except commodity hands. */
-export type PublicExpansion = Omit<ExpansionState, 'commodities'>;
+/** What other players may see: no commodity hands, progress hands or deck order. */
+export type PublicExpansion = Omit<ExpansionState, 'commodities' | 'decks' | 'boons'> & {
+  readonly deckCounts: Readonly<Record<Track, number>>;
+  readonly boonCounts: readonly number[];
+};
 
 export const RAIDER_TRACK = 7;
 export const COMMODITY_SUPPLY = 12;
-/** Phase 6 stops at level 3 (levels 4-5 come with metropolises in Phase 7). */
-export const MAX_IMPROVEMENT = 3;
+export const MAX_IMPROVEMENT = 5;
+/** Reaching this level first claims the track's capital (metropolis). */
+export const CAPITAL_LEVEL = 4;
+export const CAPITAL_BONUS = 2;
+export const CARAVAN_VP = 1;
 export const KNIGHTS_PER_LEVEL = 2;
 export const MAX_RAMPARTS = 3;
 export const EXPANSION_WIN_VP = 13;

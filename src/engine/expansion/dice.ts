@@ -17,10 +17,12 @@ import {
   COMMODITIES,
   RAIDER_TRACK,
   TRACKS,
+  type BoonTask,
   type Card,
   type Commodity,
   type OmenFace,
 } from './types';
+import { drawBoon, mustShed } from './deck';
 import { X, bankCount, cardCount, handLimit, isCommodity, moveCard, withExp } from './util';
 
 /** What a city yields on each terrain: resources plus at most one commodity (SPEC 11.1 rule 4). */
@@ -140,14 +142,16 @@ export function continueAfterChoice(s: GameState, events: GameEvent[]): GameStat
   return X(s).resume === 'production' ? finishRoll(s, events) : changePhase(s, 'main', events);
 }
 
+/** Rolls (or, after Fate Weaver, uses `fixed` number dice), then resolves the omen die first. */
 export function rollExpansion(
   state: GameState,
   a: Extract<Action, { type: 'roll_dice' }>,
+  fixed: readonly [number, number] | null = null,
 ): StepResult {
   if (state.phase !== 'roll') return fail('WRONG_PHASE', 'cannot roll now');
   if (a.player !== state.current) return fail('NOT_YOUR_TURN', 'not your turn');
-  const [d1, r1] = rollDie(state.rng);
-  const [d2, r2] = rollDie(r1);
+  const [d1, r1] = fixed ? [fixed[0], state.rng] : rollDie(state.rng);
+  const [d2, r2] = fixed ? [fixed[1], r1] : rollDie(r1);
   const [face, r3] = nextInt(r2, 6);
   const omen: OmenFace = face < 3 ? 'sail' : (TRACKS[face - 3] as OmenFace);
   const events: GameEvent[] = [
@@ -169,13 +173,16 @@ export function rollExpansion(
     events.push({ type: 'raiders_advanced', position });
     if (position >= RAIDER_TRACK) next = resolveAttack(next, events);
   } else {
+    const shed: BoonTask[] = [];
     for (let i = 0; i < PLAYER_IDS.length; i++) {
       const p = ((state.current + i) % PLAYER_IDS.length) as PlayerId;
       const level = X(next).improvements[p]?.[omen] ?? 0;
-      // level L covers red die 1..L+1; progress cards are a stub until Phase 7
-      if (level >= 1 && d1 <= level + 1)
-        events.push({ type: 'boon_stub', player: p, source: 'gate', track: omen });
+      // level L covers red die 1..L+1, drawn in turn order from the current player
+      if (level < 1 || d1 > level + 1) continue;
+      next = drawBoon(next, p, omen, events);
+      if (mustShed(next, p)) shed.push({ player: p, task: 'discard' });
     }
+    if (shed.length > 0) next = withExp(next, { choice: { kind: 'boon', queue: shed } });
   }
   if (X(next).choice !== null) return { state: changePhase(next, 'exp_choice', events), events };
   return { state: finishRoll(next, events), events };

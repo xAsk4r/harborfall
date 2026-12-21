@@ -13,6 +13,7 @@ import {
   getLegalActions,
   hashState,
   viewFor,
+  BOONS,
   type Action,
 } from '../src/engine';
 
@@ -80,7 +81,12 @@ function playGame(seed: number): Result {
         );
       s = r.state;
       for (const e of r.events) {
-        const key = e.type === 'built' ? `built_${e.piece}` : e.type;
+        const key =
+          e.type === 'built'
+            ? `built_${e.piece}`
+            : e.type === 'boon_played'
+              ? `play:${e.card}`
+              : e.type;
         tally[key] = (tally[key] ?? 0) + 1;
       }
       actions++;
@@ -114,7 +120,17 @@ const EXPANSION_RULES = [
   'academy_resource',
   'robber_moved',
   'built_city',
-  'boon_stub',
+  'boon_drawn',
+  'boon_revealed',
+  'boon_discarded',
+  'boon_taken',
+  'cards_given',
+  'cards_claimed',
+  'caravan_placed',
+  'capital_claimed',
+  'tokens_swapped',
+  'road_removed',
+  ...BOONS.filter((b) => b.vp === 0).map((b) => `play:${b.id}`),
 ];
 
 const t0 = Date.now();

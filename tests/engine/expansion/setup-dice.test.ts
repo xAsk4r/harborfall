@@ -3,6 +3,7 @@ import {
   applyAction,
   checkInvariants,
   createGame,
+  type GameEvent,
   getLegalActions,
   hashState,
   viewFor,
@@ -87,17 +88,20 @@ describe('omen die', () => {
     expect(X(r.state).attacked).toBe(true);
   });
 
-  it('a track face gives a boon (stub) only to players whose level covers the red die', () => {
+  const drew = (ev: readonly GameEvent[]): number[] =>
+    ev.flatMap((e) => (e.type === 'boon_drawn' || e.type === 'boon_revealed' ? [e.player] : []));
+
+  it('a track face draws a progress card only for players whose level covers the red die', () => {
     const s = level(xmain(), 1, 'council', 3);
     const r = rollWhere(
       s,
       (e, a) => omen(e) === 'council' && a.lastRoll?.[0] === 4 && dice(e) !== 7,
     );
-    const boons = r.events.filter((e) => e.type === 'boon_stub');
-    expect(boons.map((b) => (b.type === 'boon_stub' ? b.player : -1))).toEqual([1]);
+    expect(drew(r.events)).toEqual([1]);
+    expect(X(r.state).decks.council.length).toBe(17);
     // level 0 players never get one
     const none = rollWhere(xmain(), (e) => omen(e) === 'commerce' && dice(e) !== 7);
-    expect(none.events.some((e) => e.type === 'boon_stub')).toBe(false);
+    expect(drew(none.events)).toEqual([]);
   });
 
   it('gives a boon when red die <= level + 1 and none above it', () => {
@@ -106,12 +110,12 @@ describe('omen die', () => {
       s,
       (e, a) => omen(e) === 'commerce' && a.lastRoll?.[0] === 2 && dice(e) !== 7,
     );
-    expect(yes.events.some((e) => e.type === 'boon_stub')).toBe(true);
+    expect(drew(yes.events)).toEqual([0]);
     const no = rollWhere(
       s,
       (e, a) => omen(e) === 'commerce' && a.lastRoll?.[0] === 3 && dice(e) !== 7,
     );
-    expect(no.events.some((e) => e.type === 'boon_stub')).toBe(false);
+    expect(drew(no.events)).toEqual([]);
   });
 });
 

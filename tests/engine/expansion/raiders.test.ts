@@ -46,16 +46,18 @@ describe('barbarian attack (SPEC 11.1 rule 7)', () => {
     expect(kinds(s, 0)).toEqual([{ v: 4, kind: 'city' }]);
   });
 
-  it('3. tied top contributors get no medal (a boon each, stubbed)', () => {
+  it('3. tied top contributors get no medal; each draws a progress card of their choice', () => {
     const base = build(build(build(xmain(), 4, 0, 'city'), 40, 1, 'city'), 30, 2, 'city');
     const { s, ev } = attack(knight(knight(base, 10, 0, 2, true), 11, 1, 2, true));
     expect(ev.some((e) => e.type === 'guardian_awarded')).toBe(false);
     expect(medals(s)).toEqual([0, 0, 0, 0]);
-    expect(
-      ev
-        .filter((e) => e.type === 'boon_stub' && e.source === 'tie')
-        .map((e) => (e.type === 'boon_stub' ? e.player : -1)),
-    ).toEqual([0, 1]);
+    expect(X(s).choice).toEqual({
+      kind: 'boon',
+      queue: [
+        { player: 0, task: 'draw' },
+        { player: 1, task: 'draw' },
+      ],
+    });
   });
 
   it('4. barbarians win: the lowest contributor loses a city (single city: no choice needed)', () => {
@@ -165,7 +167,7 @@ describe('guardian medals and victory', () => {
 });
 
 describe('improvements and exchange', () => {
-  it('level n costs n of the track commodity, needs a city, caps at 3', () => {
+  it('level n costs n of the track commodity, needs a city, caps at 5', () => {
     let s = comm(build(xmain(), 4, 0, 'city'), 0, { fabric: 6 });
     s = act(s, { type: 'improve', player: 0, track: 'commerce' });
     expect(X(s).improvements[0]?.commerce).toBe(1);
@@ -178,9 +180,13 @@ describe('improvements and exchange', () => {
     expect(X(s).improvements[0]?.commerce).toBe(3);
     expect(X(s).commodities[0]?.fabric).toBe(0);
     expect(X(s).commodityBank.fabric).toBe(12);
-    expect(code(comm(s, 0, { fabric: 9 }), { type: 'improve', player: 0, track: 'commerce' })).toBe(
-      'EXPANSION_RULE',
-    );
+    expect(
+      code(level(comm(s, 0, { fabric: 9 }), 0, 'commerce', 5), {
+        type: 'improve',
+        player: 0,
+        track: 'commerce',
+      }),
+    ).toBe('EXPANSION_RULE');
     expect(
       code(comm(build(xmain(), 4, 0, 'settlement'), 0, { fabric: 3 }), {
         type: 'improve',

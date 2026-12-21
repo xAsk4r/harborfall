@@ -8,7 +8,13 @@ import {
   type PlayerId,
   type Terrain,
 } from '../../../src/engine';
-import type { CommodityHand, ExpansionState, Knight } from '../../../src/engine/expansion/types';
+import type {
+  CommodityHand,
+  ExpansionState,
+  Knight,
+  Track,
+} from '../../../src/engine/expansion/types';
+import { BOONS, type BoonId } from '../../../src/engine/expansion/progressCards';
 import { build, edgeBetween, road } from '../helpers';
 
 export { build, road, edgeBetween };
@@ -141,3 +147,25 @@ export const code = (s: GameState, a: unknown): string => {
   if (r.ok) throw new Error('expected an error');
   return r.error.code;
 };
+
+/** Moves `cards` from their decks into `p`'s progress hand (keeps every deck conserved). */
+export function hold(s: GameState, p: PlayerId, cards: readonly BoonId[]): GameState {
+  const decks = { ...X(s).decks } as Record<Track, BoonId[]>;
+  for (const c of cards) {
+    const t = (BOONS.find((b) => b.id === c) as { deck: Track }).deck;
+    const d = [...decks[t]];
+    d.splice(d.indexOf(c), 1);
+    decks[t] = d;
+  }
+  return xpatch(s, {
+    decks,
+    boons: X(s).boons.map((h, i) => (i === p ? [...h, ...cards] : h)),
+  });
+}
+
+/** Moves one copy of `card` to the top of its deck. */
+export function onTop(s: GameState, track: Track, card: BoonId): GameState {
+  const d = [...X(s).decks[track]];
+  d.splice(d.indexOf(card), 1);
+  return xpatch(s, { decks: { ...X(s).decks, [track]: [...d, card] } });
+}

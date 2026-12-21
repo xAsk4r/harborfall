@@ -1,6 +1,7 @@
 import { fail, type StepResult } from '../core';
 import { setAt } from '../state';
 import { PLAYER_IDS, type GameEvent, type GameState, type PlayerId } from '../types';
+import { anyDeck } from './deck';
 import { X, withExp } from './util';
 
 const isMetropolis = (s: GameState, v: number): boolean =>
@@ -82,9 +83,13 @@ export function resolveAttack(s: GameState, events: GameEvent[]): GameState {
       const p = leaders[0] as PlayerId;
       next = withExp(next, { medals: setAt(X(next).medals, p, (X(next).medals[p] as number) + 1) });
       events.push({ type: 'guardian_awarded', player: p });
-    } else {
-      for (const p of leaders)
-        events.push({ type: 'boon_stub', player: p, source: 'tie', track: null });
+    } else if (leaders.length > 1 && anyDeck(next)) {
+      // tied leaders each draw from a deck of their choice, in turn order
+      const order = PLAYER_IDS.map((i) => ((s.current + i) % PLAYER_IDS.length) as PlayerId);
+      const queue = order
+        .filter((p) => leaders.includes(p))
+        .map((player) => ({ player, task: 'draw' as const }));
+      next = withExp(next, { choice: { kind: 'boon', queue } });
     }
   } else {
     // players with no pillageable city are immune and ignored when finding the weakest
