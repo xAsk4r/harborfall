@@ -58,6 +58,14 @@ export interface Theme {
     readonly name: string;
   }[];
   readonly robber: { readonly body: number; readonly light: number };
+  /** Improvement tracks (expansion): commerce yellow, council blue, academy green. */
+  readonly tracks: Readonly<
+    Record<
+      'commerce' | 'council' | 'academy',
+      { readonly color: number; readonly dark: number; readonly light: number }
+    >
+  >;
+  readonly commodity: Readonly<Record<'fabric' | 'ingot' | 'scroll', number>>;
   readonly highlight: { readonly color: number; readonly hover: number };
   readonly dice: { readonly face: number; readonly pip: number; readonly edge: number };
   /** Base durations in ms (scaled to ~0 when reduced motion is on). */
@@ -123,6 +131,12 @@ export const DEFAULT_THEME: Theme = {
     { color: 0xcc79a7, dark: 0x92527a, light: 0xe2a5c6, pattern: 'hatch', name: 'Purple' },
   ],
   robber: { body: 0x2e2a2a, light: 0x6a6262 },
+  tracks: {
+    commerce: { color: 0xd9a521, dark: 0x9a7210, light: 0xf0cc62 },
+    council: { color: 0x2f6fb5, dark: 0x1d4a7c, light: 0x6aa0dc },
+    academy: { color: 0x3f9a4a, dark: 0x276a30, light: 0x76c27f },
+  },
+  commodity: { fabric: 0xb98fd0, ingot: 0x9aa3ad, scroll: 0xe9dcb4 },
   highlight: { color: 0xffd34d, hover: 0xfff3b0 },
   dice: { face: 0xfbf6ea, pip: 0x2b2118, edge: 0xcfc3a6 },
   motion: { dice: 1000, card: 650, cardStagger: 90, drop: 420, robber: 700 },

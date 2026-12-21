@@ -16,12 +16,16 @@ import {
   type Board,
   type Building,
   type GameEvent,
+  type Knight,
   type PlayerId,
   type Resource,
+  type Track,
 } from '../engine';
+import type { Baked as BakedT } from './textures';
 import { easeInOutCubic, easeOutBack, easeOutCubic, linear, Tweener } from './fx';
 import { artRng, createLayout, type Layout } from './layout';
 import { sound } from './sound';
+import type { OmenKey } from './expansionArt';
 import { buildTextures, patternRect, type Baked, type TextureSet } from './textures';
 import { DEFAULT_THEME, type Theme } from './theme';
 
@@ -31,6 +35,25 @@ export interface RenderState {
   readonly vertices: readonly (Building | null)[];
   readonly edges: readonly (PlayerId | null)[];
   readonly robber: number;
+  /** Expansion pieces (public facts only); absent in base games. */
+  readonly exp?: ExpView;
+}
+
+export interface ExpView {
+  readonly knights: readonly Knight[];
+  readonly ramparts: readonly number[];
+  readonly metropolis: Readonly<Record<Track, number | null>>;
+  readonly caravan: { readonly owner: PlayerId; readonly hex: number } | null;
+  readonly raiders: number;
+}
+
+/** A raider attack, handed to the app for its full-screen moment. */
+export interface RaidInfo {
+  readonly strength: number;
+  readonly defense: number;
+  readonly defended: boolean;
+  readonly pillaged: readonly PlayerId[];
+  readonly guardians: readonly PlayerId[];
 }
 
 export interface Targets {
@@ -51,6 +74,8 @@ export interface RendererOptions {
   readonly label?: string;
   /** Keyboard focus moved to a legal spot (index is 1-based), or none are available. */
   readonly onFocus?: (f: (Pick & { index: number; total: number }) | null) => void;
+  /** Plays the raider attack moment (DOM overlay); the board waits for it. */
+  readonly onRaid?: (raid: RaidInfo) => Promise<void>;
 }
 
 export interface DevReport {
@@ -83,6 +108,12 @@ export class BoardRenderer {
   private readonly highlights = new Container();
   private readonly devLayer = new Container();
   private readonly worldFx = new Container();
+  private readonly raiderLayer = new Container();
+  private tokensLayer = new Container();
+  private xSprites: Container[] = [];
+  private shipSprite: Sprite | null = null;
+  private shownRaiders = 0;
+  private shownExp: ExpView | null = null;
   private readonly screenFx = new Container();
   private woodSprite!: TilingSprite;
   private vignette = new Graphics();
@@ -171,16 +202,19 @@ export class BoardRenderer {
     const sea = this.buildSea();
     const tiles = this.buildTiles();
     const tokens = this.buildTokens();
+    this.tokensLayer = tokens;
     const harbors = this.buildHarbors();
     // static layers are drawn once and cached as textures
     for (const c of [sea, tiles, tokens, harbors])
       c.cacheAsTexture({ resolution: 2, antialias: true });
+    if (state.exp) this.buildRaiderTrack();
     this.buildings.sortableChildren = true;
     this.world.addChild(
       sea,
       tiles,
       tokens,
       harbors,
+      this.raiderLayer,
       this.roads,
       this.buildings,
       this.robberLayer,
@@ -384,6 +418,141 @@ export class BoardRenderer {
     return c;
   }
 
+  // ---------- expansion: raider track and pieces ----------
+
+  /** Spot `i` (0..7) of the raider track on the top edge of the wooden rim, sailing right to left. */
+  private raiderSpot(i: number): { x: number; y: number } {
+    const F = this.theme.sea.frameRadius * this.theme.hexRadius;
+    const half = F * 0.44;
+    return { x: half - (i * 2 * half) / 7, y: -(F + 20) * (Math.sqrt(3) / 2) };
+  }
+
+  private buildRaiderTrack(): void {
+    const g = new Graphics();
+    const last = 7;
+    for (let i = 0; i < last; i++) {
+      const a = this.raiderSpot(i);
+      const b = this.raiderSpot(i + 1);
+      g.moveTo(a.x - 16, a.y).lineTo(b.x + 16, b.y);
+    }
+    g.stroke({ width: 2, color: this.theme.sea.crest, alpha: 0.6 });
+    for (let i = 0; i <= last; i++) {
+      const p = this.raiderSpot(i);
+      const end = i === last;
+      g.circle(p.x + 2, p.y + 3, 17).fill({ color: this.theme.shadow.color, alpha: 0.3 });
+      g.circle(p.x, p.y, 17)
+        .fill(end ? 0xb3261e : 0xf3ead2)
+        .stroke({ width: 2, color: 0x3e2414 });
+      if (end) g.circle(p.x, p.y, 8).fill(0xf3ead2);
+    }
+    this.raiderLayer.addChild(g);
+    this.shipSprite = sprite(this.tex.x.ship);
+    this.shipSprite.scale.set(1.2);
+    this.raiderLayer.addChild(this.shipSprite);
+    this.raiderLayer.cacheAsTexture(false);
+  }
+
+  private setShip(pos: number): void {
+    if (!this.shipSprite) return;
+    const p = this.raiderSpot(Math.min(7, pos));
+    this.shipSprite.position.set(p.x, p.y + 6);
+    this.shownRaiders = pos;
+  }
+
+  private async sailShip(to: number): Promise<void> {
+    if (!this.shipSprite) return;
+    const from = this.raiderSpot(Math.min(7, this.shownRaiders));
+    const dest = this.raiderSpot(Math.min(7, to));
+    this.shownRaiders = to;
+    sound.play('robber');
+    await this.tween.run(
+      650,
+      (k) => {
+        const s = this.shipSprite as Sprite;
+        s.position.set(from.x + (dest.x - from.x) * k, from.y + 6 - Math.sin(k * Math.PI) * 10);
+        s.rotation = Math.sin(k * Math.PI * 3) * 0.06;
+      },
+      easeInOutCubic,
+    );
+    if (this.shipSprite) this.shipSprite.rotation = 0;
+  }
+
+  private addX(b: BakedT, x: number, y: number, z: number): Sprite {
+    const s = sprite(b);
+    s.position.set(x, y);
+    s.zIndex = z;
+    this.buildings.addChild(s);
+    this.xSprites.push(s);
+    return s;
+  }
+
+  /** Redraws knights, walls, capitals and the caravan from `exp` (cheap: a few dozen sprites). */
+  private syncExp(exp: ExpView | undefined): Map<string, Sprite> {
+    for (const c of this.xSprites) c.destroy();
+    this.xSprites = [];
+    const out = new Map<string, Sprite>();
+    this.shownExp = exp ?? null;
+    if (!exp) return out;
+    const { L, tex } = this;
+    for (const v of exp.ramparts) {
+      const p = L.vertex(v);
+      const r = this.addX(tex.x.rampart, p.x, p.y + 10, p.y - 0.5);
+      r.scale.set(1.25);
+      out.set(`rampart:${v}`, r);
+    }
+    for (const [track, v] of Object.entries(exp.metropolis) as [Track, number | null][]) {
+      if (v === null) continue;
+      const p = L.vertex(v);
+      const s = this.addX(tex.x.capital[track], p.x + 20, p.y + 4, p.y - 0.2);
+      s.scale.set(1.05);
+      out.set(`capital:${track}`, s);
+    }
+    for (const k of exp.knights) {
+      const p = L.vertex(k.vertex);
+      if (k.active) this.addX(tex.x.glow, p.x, p.y + 8, p.y - 0.1).scale.set(1.9);
+      const s = this.addX(
+        (tex.x.knight[k.owner] as BakedT[])[k.level - 1] as BakedT,
+        p.x,
+        p.y + 8,
+        p.y,
+      );
+      s.scale.set(1.85);
+      // an inactive knight lies down and is dimmed, so active strength reads at a glance
+      if (!k.active) {
+        s.rotation = -1.3;
+        s.alpha = 0.9;
+        s.tint = 0xc4c4c4;
+        s.position.set(p.x + 14, p.y + 14);
+      }
+      out.set(`knight:${k.vertex}`, s);
+    }
+    if (exp.caravan) {
+      const { x, y } = L.hex(exp.caravan.hex);
+      const R = this.theme.hexRadius;
+      const base = this.addX(tex.x.disc, x + R * 0.36, y + R * 0.36, y + 1);
+      base.tint = (this.theme.players[exp.caravan.owner] as Theme['players'][number]).color;
+      base.scale.set(1.3);
+      const s = this.addX(tex.x.caravan, x + R * 0.36, y + R * 0.34, y + 2);
+      s.scale.set(1.5);
+      out.set('caravan', s);
+    }
+    return out;
+  }
+
+  /** The number tokens are cached; rebuild them when two were swapped. */
+  private syncTokens(board: Board): void {
+    const same = board.hexes.every((h, i) => h.token === this.board.hexes[i]?.token);
+    this.board = board;
+    if (same) return;
+    const fresh = this.buildTokens();
+    fresh.cacheAsTexture({ resolution: 2, antialias: true });
+    fresh.eventMode = 'none';
+    const at = this.world.getChildIndex(this.tokensLayer);
+    this.tokensLayer.destroy({ children: true });
+    this.world.addChildAt(fresh, at);
+    this.tokensLayer = fresh;
+  }
+
   // ---------- drawing dynamic pieces ----------
 
   private drawRoad(g: Graphics, e: number, seat: number): void {
@@ -483,6 +652,9 @@ export class BoardRenderer {
     this.shownEdges = state.edges.slice();
     this.redrawRoads();
     if (state.robber !== this.shownRobber) this.setRobber(state.robber);
+    this.syncTokens(state.board);
+    this.syncExp(state.exp);
+    if (state.exp) this.setShip(state.exp.raiders);
   }
 
   // ---------- events -> animations ----------
@@ -513,14 +685,14 @@ export class BoardRenderer {
   }
 
   private flyCard(
-    card: Resource | 'dev',
+    card: Resource | 'dev' | BakedT,
     from: { x: number; y: number },
     to: { x: number; y: number },
     delay: number,
   ): Promise<void> {
     const m = this.theme.motion;
     if (this.tween.reduced) return Promise.resolve();
-    const s = sprite(this.tex.card[card]);
+    const s = sprite(typeof card === 'string' ? this.tex.card[card] : card);
     s.alpha = 0;
     this.screenFx.addChild(s);
     const cx = (from.x + to.x) / 2;
@@ -545,18 +717,29 @@ export class BoardRenderer {
     );
   }
 
-  private async rollDice(d1: number, d2: number): Promise<void> {
+  private async rollDice(d1: number, d2: number, omen: OmenKey | null = null): Promise<void> {
     sound.play('dice');
     if (this.tween.reduced) return;
     const w = this.app.screen.width;
     const h = this.app.screen.height;
-    const dice = [d1, d2].map((final, i) => {
+    const faces: BakedT[] = [...this.tex.dieFace];
+    const omenFaces: BakedT[] = (
+      ['sail', 'sail', 'sail', 'commerce', 'council', 'academy'] as const
+    ).map((f) => this.tex.x.omen[f]);
+    const spec = [
+      { final: faces[d1 - 1] as BakedT, set: faces, side: omen ? -2 : -1, red: omen !== null },
+      { final: faces[d2 - 1] as BakedT, set: faces, side: omen ? 0 : 1, red: false },
+      ...(omen ? [{ final: this.tex.x.omen[omen], set: omenFaces, side: 2, red: false }] : []),
+    ];
+    const dice = spec.map((d, i) => {
       const s = sprite(this.tex.dieFace[0] as Baked);
       s.anchor.set(0.5);
+      // in the expansion the first die is the red one that opens the city gates
+      if (d.red) s.tint = 0xff9c8c;
       const shadow = sprite(this.tex.shadow);
       shadow.scale.set(2.2, 2);
       this.screenFx.addChild(shadow, s);
-      return { s, shadow, final, side: i === 0 ? -1 : 1, seed: artRng(d1 * 7 + d2 * 13 + i) };
+      return { s, shadow, ...d, side: d.side, seed: artRng(d1 * 7 + d2 * 13 + i) };
     });
     const size = Math.max(0.7, Math.min(1.2, Math.min(w, h) / 700));
     let lastFace = 0;
@@ -566,7 +749,7 @@ export class BoardRenderer {
         const flip = k - lastFace > 0.07 && k < 0.86;
         if (flip) lastFace = k;
         for (const d of dice) {
-          const tx = w / 2 + d.side * 46 * size;
+          const tx = w / 2 + d.side * (omen ? 40 : 46) * size;
           const ty = h / 2;
           const x = tx - (1 - k) * (w * 0.45);
           const bounce = Math.abs(Math.sin(k * Math.PI * 3.2)) * (1 - k) ** 1.5 * 150 * size;
@@ -577,8 +760,8 @@ export class BoardRenderer {
             size * (0.75 + 0.25 * Math.abs(Math.cos(spin * 1.7))),
             size * (0.8 + 0.2 * Math.abs(Math.sin(spin))),
           );
-          if (flip) d.s.texture = (this.tex.dieFace[Math.floor(d.seed() * 6)] as Baked).texture;
-          if (k >= 0.86) d.s.texture = (this.tex.dieFace[d.final - 1] as Baked).texture;
+          if (flip) d.s.texture = (d.set[Math.floor(d.seed() * 6)] as BakedT).texture;
+          if (k >= 0.86) d.s.texture = d.final.texture;
           d.shadow.position.set(x + 10, ty + 30 * size);
           d.shadow.alpha = 0.5 + (1 - bounce / (150 * size)) * 0.5;
         }
@@ -587,7 +770,7 @@ export class BoardRenderer {
     );
     for (const d of dice) {
       d.s.rotation = 0;
-      d.s.texture = (this.tex.dieFace[d.final - 1] as Baked).texture;
+      d.s.texture = d.final.texture;
     }
     await this.tween.run(
       160,
@@ -662,11 +845,80 @@ export class BoardRenderer {
     let sum = 0;
     let lastVertex = -1;
     let stagger = 0;
-    for (const ev of events) {
+    for (let i = 0; i < events.length; i++) {
+      const ev = events[i] as GameEvent;
       switch (ev.type) {
-        case 'dice_rolled':
+        case 'dice_rolled': {
           sum = ev.dice[0] + ev.dice[1];
-          await this.rollDice(ev.dice[0], ev.dice[1]);
+          const o = events[i + 1];
+          await this.rollDice(ev.dice[0], ev.dice[1], o?.type === 'omen_rolled' ? o.face : null);
+          break;
+        }
+        case 'raiders_advanced':
+          await this.sailShip(ev.position);
+          break;
+        case 'raiders_attack': {
+          const after = events.slice(i + 1);
+          const raid: RaidInfo = {
+            strength: ev.strength,
+            defense: ev.defense,
+            defended: ev.defended,
+            pillaged: after.flatMap((e) => (e.type === 'city_pillaged' ? [e.player] : [])),
+            guardians: after.flatMap((e) => (e.type === 'guardian_awarded' ? [e.player] : [])),
+          };
+          await this.opts.onRaid?.(raid);
+          // the ship goes home after the attack
+          this.setShip(0);
+          break;
+        }
+        case 'boon_drawn':
+          sound.play('card');
+          flights.push(
+            this.flyCard(
+              this.tex.x.boonCard[ev.track],
+              this.anchor('bank'),
+              this.anchor(ev.player),
+              stagger++ * m.cardStagger,
+            ),
+          );
+          break;
+        case 'commodities_produced':
+          for (let k = 0; k < Math.min(ev.amount, 4); k++)
+            flights.push(
+              this.flyCard(
+                this.tex.x.commodityCard[ev.commodity],
+                this.anchor('bank'),
+                this.anchor(ev.player),
+                stagger++ * m.cardStagger,
+              ),
+            );
+          break;
+        case 'knight_built':
+        case 'caravan_placed':
+        case 'capital_claimed':
+        case 'rampart_built': {
+          const shown = this.syncExp(next.exp);
+          const key =
+            ev.type === 'knight_built'
+              ? `knight:${ev.vertex}`
+              : ev.type === 'caravan_placed'
+                ? 'caravan'
+                : ev.type === 'capital_claimed'
+                  ? `capital:${ev.track}`
+                  : `rampart:${ev.vertex}`;
+          const s = shown.get(key);
+          if (s) await this.dropIn(s);
+          break;
+        }
+        case 'knight_activated':
+        case 'knight_promoted':
+        case 'knight_moved':
+        case 'knight_relocated':
+        case 'knights_deactivated':
+          this.syncExp(next.exp);
+          break;
+        case 'tokens_swapped':
+          this.syncTokens(next.board);
           break;
         case 'resources_produced': {
           const hexes = this.producingHexes(next, sum, ev.resource, ev.player);
@@ -781,6 +1033,11 @@ export class BoardRenderer {
     }
     await Promise.all(flights);
     this.sync(next);
+  }
+
+  /** Raider position currently drawn (for tests). */
+  get raidersShown(): number {
+    return this.shownRaiders;
   }
 
   // ---------- highlights & input ----------

@@ -10,6 +10,7 @@ import {
 import { RESOURCES, type Resource, type Terrain } from '../engine';
 import { artRng, createLayout } from './layout';
 import type { Theme } from './theme';
+import { buildExpansionTextures, type ExpansionTextures } from './expansionArt';
 
 /** A baked texture plus the anchor that puts its logical origin where it belongs. */
 export interface Baked {
@@ -28,6 +29,8 @@ export interface TextureSet {
   card: Record<Resource | 'dev', Baked>;
   dieFace: Baked[];
   wood: Texture;
+  /** Expansion pieces, dice faces and cards. */
+  x: ExpansionTextures;
   /** The shared atlas textures every other entry is a frame of. */
   atlases?: Texture[];
 }
@@ -557,6 +560,7 @@ export function buildTextures(renderer: Renderer, theme: Theme): TextureSet {
     shadow: shadowTexture(pk, theme),
     card,
     dieFace: [1, 2, 3, 4, 5, 6].map((n) => dieFace(pk, theme, n)),
+    x: buildExpansionTextures(pk, theme),
     // the table tiles with a repeat, which an atlas frame cannot do
     wood: woodTexture(renderer, theme),
   };
