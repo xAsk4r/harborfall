@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { intentOf, stepsOf, type IntentId } from '../src/app/intent';
+import type { Action } from '../src/engine';
 
 /** Minimal shape of the dev hook (`?dev=1`) that the tests use. */
 export interface Hook {
@@ -28,10 +30,24 @@ export async function loadState(page: Page, state: unknown): Promise<void> {
 
 export const FAST = JSON.stringify({ speed: 'fast', skip: true });
 
-export async function startGame(page: Page, seed: number): Promise<void> {
-  await page.addInitScript((s) => localStorage.setItem('harborfall.settings.v1', s), FAST);
+export interface StartOptions {
+  readonly mode?: 'base' | 'expansion';
+  /** Difficulty for the three bot seats, picked in the menu. */
+  readonly levels?: readonly ('easy' | 'normal' | 'hard')[];
+  /** False keeps full animations (for screenshots of the dice and the raid). */
+  readonly fast?: boolean;
+}
+
+export async function startGame(page: Page, seed: number, o: StartOptions = {}): Promise<void> {
+  const settings = o.fast === false ? JSON.stringify({ speed: 'normal', skip: false }) : FAST;
+  await page.addInitScript((s) => localStorage.setItem('harborfall.settings.v1', s), settings);
   await page.goto('/?dev=1');
   await page.fill('#seed', String(seed));
+  if (o.mode) await page.check(`#mode-${o.mode}`);
+  if (o.levels) {
+    await page.locator('details.bots > summary').click();
+    for (const [i, l] of o.levels.entries()) await page.check(`#lvl${i + 1}-${l}`);
+  }
   await page.uncheck('#tut');
   await page.click('#btn-new');
   await page.waitForFunction(() => Boolean(window.__hf));
@@ -88,9 +104,12 @@ export async function perform(page: Page, a: Act): Promise<void> {
       return clickSpot(page, 'hex', a['hex'] as number);
     case 'steal':
       return void (await act(`steal-${a['victim']}`).click());
+    case 'give_cards':
+    case 'take_cards':
     case 'discard': {
-      const cards = a['cards'] as Record<string, number>;
-      for (const [r, n] of Object.entries(cards)) await bump(page, `.stepper[data-res="${r}"]`, n);
+      const cards = { ...(a['cards'] as object), ...((a['commodities'] as object) ?? {}) };
+      for (const [r, n] of Object.entries(cards as Record<string, number>))
+        await bump(page, `.stepper[data-res="${r}"]`, n);
       return void (await act('discard-confirm').click());
     }
     case 'bank_trade':
@@ -135,9 +154,38 @@ export async function perform(page: Page, a: Act): Promise<void> {
       const i = counters.findIndex((c) => JSON.stringify(c) === JSON.stringify(a));
       return void (await act(`counter-${Math.max(0, i)}`).click());
     }
-    default:
+    default: {
+      const id = intentOf(a as unknown as Action, phase);
+      if (id) return performIntent(page, a, id);
       throw new Error(`no UI script for ${a.type}`);
+    }
   }
+}
+
+/** Opens the expansion choice for `a`, then answers each step: an option button or a board spot. */
+async function performIntent(page: Page, a: Act, id: IntentId): Promise<void> {
+  const act = (name: string) => page.locator(`[data-act="${name}"]`);
+  const before = await page.evaluate(() => window.__hf.actions());
+  const moved = async () => (await page.evaluate(() => window.__hf.actions())) > before;
+  const steps = stepsOf(a as unknown as Action);
+  let from = 0;
+  if (id === 'improve') {
+    await act(`improve-${a['track']}`).click();
+    from = 1;
+  } else if (id.startsWith('knight_')) {
+    await act('x-knights').click();
+    await act(`opt-intent:${id}`).click();
+  } else if (id === 'rampart') await act('x-rampart').click();
+  else if (id === 'exchange') await act('x-exchange').click();
+  else if (id === 'discard_boon') await act('x-discardBoon').click();
+  else if (id.startsWith('boon:')) await page.locator(`[data-boon="${a['card']}"]`).first().click();
+  else await page.locator('#hud-choice').waitFor({ state: 'visible' });
+  for (const s of steps.slice(from)) {
+    if (await moved()) return;
+    if (s.kind === 'opt') await act(`opt-${s.key}`).click();
+    else await clickSpot(page, s.kind, s.id);
+  }
+  if (!(await moved()) && (await act('opt-done').isVisible())) await act('opt-done').click();
 }
 
 /** Plays the human seat to the end of the game with the heuristic bot's choices, via the UI. */
@@ -149,7 +197,20 @@ export async function playToEnd(page: Page, maxSteps = 6000): Promise<Record<str
     const a = await page.evaluate(() => window.__hf.suggest());
     if (!a) throw new Error('no legal action for the human');
     used[a.type] = (used[a.type] ?? 0) + 1;
+    const before = await page.evaluate(() => window.__hf.actions());
     await perform(page, a);
+    // every UI step must reach the engine; fail fast instead of looping on a dead click
+    await page
+      .waitForFunction((n) => window.__hf.actions() > n, before, { timeout: 15_000 })
+      .catch(() => {
+        throw new Error(`UI did not apply ${JSON.stringify(a)}`);
+      });
+    if (step % 100 === 0) {
+      const turn = await page.evaluate(
+        () => (window.__hf.state() as { turnNumber: number }).turnNumber,
+      );
+      console.log(`step ${step}, turn ${turn}`);
+    }
   }
   throw new Error('game did not finish');
 }
