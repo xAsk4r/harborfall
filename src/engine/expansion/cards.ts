@@ -172,8 +172,10 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
       const takers = others(s, p).filter(
         (o) => commodityTotal(X(s).commodities[o] as CommodityHand) > 0,
       );
+      // refusals may use public facts only, or the legal list would reveal hidden hands
+      if (me.hand[a.resource] === 0) return no('you have none of that resource', 'CANNOT_AFFORD');
       const served = takers.slice(0, me.hand[a.resource]);
-      if (served.length === 0) return no('nobody can be offered that resource');
+      if (served.length === 0) return s; // nobody holds a commodity: the card is spent
       let next = s;
       for (const o of served) next = transfer(next, p, o, a.resource, 1);
       const queue = served.map((player) => ({ player, count: 1, commodityOnly: true }));
@@ -190,7 +192,7 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
         if (n > 0) next = transfer(next, o, p, card, n);
         amount += n;
       }
-      if (amount === 0) return no('no opponent holds that card');
+      // allowed with nothing to collect: who holds what is hidden from the player
       events.push({ type: 'cards_claimed', player: p, card, amount });
       return next;
     }

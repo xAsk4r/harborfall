@@ -42,20 +42,21 @@ function expansionView(state: GameState, exp: ExpansionState, viewer: PlayerId) 
     boonCounts: boons.map((h) => h.length),
   };
   const c = exp.choice;
-  const target = (c?.kind === 'take' || c?.kind === 'spy') && c.by === viewer ? c.from : null;
+  // Grand Broker sees the target's resources and commodities; Informant only progress cards
+  const peek =
+    c?.kind === 'take' && c.by === viewer
+      ? {
+          hand: (state.players[c.from] as PlayerState).hand,
+          commodities: commodities[c.from] as CommodityHand,
+        }
+      : c?.kind === 'spy' && c.by === viewer
+        ? { boons: boons[c.from] ?? [] }
+        : null;
   return {
     exp: publicExp,
     myCommodities: commodities[viewer] as CommodityHand,
     myBoons: boons[viewer] ?? [],
-    ...(target !== null
-      ? {
-          peek: {
-            hand: (state.players[target] as PlayerState).hand,
-            commodities: commodities[target] as CommodityHand,
-            boons: boons[target] ?? [],
-          },
-        }
-      : {}),
+    ...(peek !== null ? { peek } : {}),
   };
 }
 

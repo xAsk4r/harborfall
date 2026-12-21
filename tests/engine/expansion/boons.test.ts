@@ -258,11 +258,15 @@ describe('commerce cards', () => {
     s = act(s, getLegalActions(s, 3)[0] as Action);
     expect(X(s).commodities[0]).toEqual({ fabric: 1, ingot: 1, scroll: 0 });
     expect(s.phase).toBe('main');
-    expect(
-      playCode(hold(give(xmain(), 0, { wool: 2 }), 0, ['dock_levy']), 'dock_levy', {
-        resource: 'wool',
-      }),
-    ).toBe('EXPANSION_RULE');
+    // no commodities anywhere: the card is spent and nothing moves (hands are hidden)
+    const dry = play(hold(give(xmain(), 0, { wool: 2 }), 0, ['dock_levy']), 'dock_levy', {
+      resource: 'wool',
+    });
+    expect([dry.players[0]?.hand.wool, X(dry).boons[0], dry.phase]).toEqual([2, [], 'main']);
+    // you must hold the resource you offer
+    expect(playCode(hold(xmain(), 0, ['dock_levy']), 'dock_levy', { resource: 'wool' })).toBe(
+      'CANNOT_AFFORD',
+    );
   });
 
   it('grand_broker: look at a leader’s hand and take 2; only the chooser sees it', () => {
@@ -270,7 +274,10 @@ describe('commerce cards', () => {
     s = give(build(s, 40, 1, 'city'), 1, { wool: 1, ore: 1 });
     s = comm(s, 1, { fabric: 1 });
     s = play(s, 'grand_broker', { target: 1 });
-    expect(viewFor(s, 0).peek?.commodities.fabric).toBe(1);
+    expect(viewFor(s, 0).peek).toEqual({
+      hand: { wood: 0, brick: 0, wool: 1, grain: 0, ore: 1 },
+      commodities: { fabric: 1, ingot: 0, scroll: 0 },
+    });
     expect(viewFor(s, 2).peek).toBeUndefined();
     expect(getLegalActions(s, 0)).toHaveLength(3);
     s = act(s, {
@@ -334,8 +341,13 @@ describe('commerce cards', () => {
     s = play(s, 'guild_claim', { commodity: 'scroll' });
     expect(X(s).commodities[0]?.scroll).toBe(1);
     const none = hold(xmain(), 0, ['harvest_claim', 'guild_claim']);
-    expect(playCode(none, 'harvest_claim', { resource: 'ore' })).toBe('EXPANSION_RULE');
-    expect(playCode(none, 'guild_claim', { commodity: 'ingot' })).toBe('EXPANSION_RULE');
+    // nobody holds it: still playable (hands are hidden), nothing moves
+    const spent = play(play(none, 'harvest_claim', { resource: 'ore' }), 'guild_claim', {
+      commodity: 'ingot',
+    });
+    expect([spent.players[0]?.hand.ore, X(spent).commodities[0]?.ingot, X(spent).boons[0]]).toEqual(
+      [0, 0, []],
+    );
   });
 });
 
@@ -421,7 +433,7 @@ describe('council cards', () => {
     let s = hold(hold(xmain(), 0, ['informant']), 1, ['rally', 'caravan']);
     s = xpatch(s, { boonVp: [[], ['royal_charter'], [], []] });
     s = play(s, 'informant', { target: 1 });
-    expect(viewFor(s, 0).peek?.boons).toEqual(['rally', 'caravan']);
+    expect(viewFor(s, 0).peek).toEqual({ boons: ['rally', 'caravan'] }); // no resource hand
     expect(getLegalActions(s, 0).map((a) => (a.type === 'take_boon' ? a.card : ''))).toEqual([
       'rally',
       'caravan',
@@ -465,6 +477,9 @@ describe('capitals (metropolises) and levels 4-5 (SPEC 12.3)', () => {
     const vp = victoryPoints(s, 0);
     s = act(s, { type: 'improve', player: 0, track: 'commerce' });
     expect(X(s).choice).toEqual({ kind: 'capital', owner: 0, track: 'commerce', options: [4, 40] });
+    const legal = getLegalActions(s, 0);
+    expect(legal.map((a) => (a.type === 'place_capital' ? a.vertex : -1))).toEqual([4, 40]);
+    for (const a of legal) expect(applyAction(s, a).ok).toBe(true);
     s = act(s, { type: 'place_capital', player: 0, vertex: 40 });
     expect(X(s).metropolis.commerce).toBe(40);
     expect(victoryPoints(s, 0)).toBe(vp + 2);

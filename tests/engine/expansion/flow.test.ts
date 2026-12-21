@@ -50,4 +50,35 @@ describe('engine contract in expansion mode', () => {
       expect(JSON.parse(JSON.stringify(s))).toEqual(s);
     }
   });
+
+  it('every legal progress-card and prompt action applies (each new type is reached)', () => {
+    const NEW = new Set([
+      'play_boon',
+      'draw_boon',
+      'discard_boon',
+      'give_cards',
+      'take_cards',
+      'take_boon',
+      'surrender_knight',
+    ]); // place_capital is rare in random play; boons.test checks its legal list directly
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 40 && seen.size < NEW.size; seed++) {
+      let s = createGame({ seed, mode: 'expansion' });
+      const bot = createRandomBot();
+      const rng = createBotRng(seed);
+      while (s.phase !== 'game_over' && s.turnNumber <= 600) {
+        const who = nextActor(s);
+        const legal = getLegalActions(s, who);
+        for (const a of legal) {
+          if (!NEW.has(a.type)) continue;
+          seen.add(a.type);
+          expect(applyAction(s, a).ok).toBe(true);
+        }
+        const r = applyAction(s, decideSync(bot, viewFor(s, who), legal, rng).action);
+        if (!r.ok) throw new Error(r.error.message);
+        s = r.state;
+      }
+    }
+    expect([...seen].sort()).toEqual([...NEW].sort());
+  }, 60_000);
 });

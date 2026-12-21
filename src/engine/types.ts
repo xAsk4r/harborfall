@@ -458,12 +458,10 @@ export interface PlayerView extends Omit<GameState, 'rng' | 'devDeck' | 'players
   readonly exp?: PublicExpansion;
   readonly myCommodities?: CommodityHand;
   readonly myBoons?: readonly BoonId[];
-  /** What a Grand Broker / Informant prompt lets its chooser see of the target. */
-  readonly peek?: {
-    readonly hand: Hand;
-    readonly commodities: CommodityHand;
-    readonly boons: readonly BoonId[];
-  };
+  /** What a Grand Broker (cards) or Informant (progress cards) prompt lets its chooser see. */
+  readonly peek?:
+    | { readonly hand: Hand; readonly commodities: CommodityHand }
+    | { readonly boons: readonly BoonId[] };
   readonly viewer: PlayerId;
   readonly devDeckCount: number;
   readonly me: PlayerState;

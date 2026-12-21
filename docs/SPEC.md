@@ -407,7 +407,7 @@ Card data (ids, deck, count, timing, VP; no text, no logic) is in `src/engine/ex
 
 `play_boon {card, ...params}` carries every choice of the card's player (die faces, hexes, vertices, resource, target...). What other players must choose is an `exp_choice` prompt, the same mechanism as pillage and relocation. `choiceActor` names who answers; bots get it through `nextActor` plus the legal list. Prompt kinds: `give` (queue of givers, `to` a player or the bank → `give_cards`), `take` (Grand Broker → `take_cards`), `spy` (Informant → `take_boon`), `surrender` (Turncoat → `surrender_knight`, then `relocate` for the card's player), `capital` (`place_capital`), `boon` (draws and discards). Hidden cards are never stored in a choice. `viewFor` adds `peek` (target's hand, commodities and progress cards) only for the chooser of a `take` / `spy` prompt.
 
-A card that would do nothing (no valid target, nothing to gain) is refused and left out of the legal list.
+A card is refused (and left out of the legal list) when a fact its player can see makes it pointless: no valid target, nothing on the board or in the bank, or your own hand. Facts hidden from the player never refuse a card, or the legal list would leak them: `harvest_claim`, `guild_claim` and `dock_levy` may be played when nobody turns out to hold the card; the card is then spent and nothing moves. `peek` is per card: Grand Broker sees the target's resources and commodities, Informant only their progress cards.
 
 ### 12.3 Caravan (merchant) and capitals (metropolises)
 
@@ -427,6 +427,7 @@ A card that would do nothing (no valid target, nothing to gain) is refused and l
 | P7  | `envoy` re-placing your own road uses the `road_building` phase with 1 free road.                                                                                                                                                    | Reuses the existing free-road flow.                                                               |
 | P8  | `agitator` and `royal_feast` use the `give` prompt and always return to `main` (never the robber).                                                                                                                                   | Avoids the 7-roll discard flow.                                                                   |
 | P9  | `forge_master` checks its two promotions in order against the level limits.                                                                                                                                                          | Two promotions to the same level must not exceed 2 knights.                                       |
+| P10 | `dock_levy` offers one resource kind to every opponent who holds a commodity, in turn order, while you still hold that resource.                                                                                                     | One choice up front keeps the action small; the rulebook lets you pick per opponent.              |
 
 ### 12.5 Invariants added
 
