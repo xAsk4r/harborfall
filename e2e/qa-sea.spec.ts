@@ -1,8 +1,9 @@
 // Seafaring QA: every map at three sizes, and each new choice at the moment it is asked.
 import { expect, test, type Page } from '@playwright/test';
-import type { GameState } from '../src/engine';
-import { clickSpot, idle } from './helpers';
-import { eventsOf, has, legalOf, openSaved, recordTo } from './seastage';
+import { applyAction, getLegalActions, topologyFor } from '../src/engine';
+import type { Action, GameState } from '../src/engine';
+import { clickSpot, idle, perform, type Act } from './helpers';
+import { eventsOf, has, legalOf, openSaved, openPatched, recordTo } from './seastage';
 
 const MAPS = ['great_isle', 'scattered_keys', 'fog_reach'] as const;
 const SIZES = [
@@ -30,6 +31,10 @@ const PARTS = [
   '.hud-status',
   '.hud-choice',
   '.hud-me',
+  '.fan',
+  '.dice',
+  '.arm-btn',
+  '.fit-btn',
   '.hud-actions',
   '.hud-log',
   '.hud-costs',
@@ -126,6 +131,7 @@ test('setup edge that takes a road or a ship asks which one', async ({ page }) =
   await expect(pieceOption(page, 'road')).toBeVisible();
   await settle(page);
   await shot(page, 'choice-road-or-ship');
+  expect(await collisions(page)).toEqual([]);
   const n = await played(page);
   await act(page, 'opt-cancel').click();
   expect(await played(page)).toBe(n);
@@ -143,6 +149,7 @@ test('moving a ship: choose it, cancel, choose again, sail', async ({ page }) =>
   await shot(page, 'move-ship-1-choose');
   await clickSpot(page, 'edge', move.from);
   await shot(page, 'move-ship-2-destination');
+  expect(await collisions(page)).toEqual([]);
   await act(page, 'opt-cancel').click();
   expect(await played(page)).toBe(n);
   await act(page, 'moveShip').click();
@@ -152,15 +159,26 @@ test('moving a ship: choose it, cancel, choose again, sail', async ({ page }) =>
 });
 
 test('a 7 offers the robber or the pirate, and the pirate steals', async ({ page }) => {
-  await openSaved(page, recordTo('great_isle', 'base', has('move_robber', 'move_pirate')));
+  const thefts = (s: GameState, l: readonly Action[]) =>
+    l.find((a) => {
+      const r = a.type === 'move_pirate' ? applyAction(s, a) : null;
+      return r?.ok && r.state.phase === 'steal';
+    });
+  const g = recordTo('great_isle', 'base', (s, l) => has('move_robber')(s, l) && !!thefts(s, l));
+  const raid = thefts(g.state, getLegalActions(g.state, 0));
+  await openSaved(page, g);
   await settle(page);
   await shot(page, 'robber-or-pirate');
+  expect(await collisions(page)).toEqual([]);
   const n = await played(page);
   await pieceOption(page, 'pirate').click();
   await shot(page, 'pirate-destinations');
-  const to = (await legalOf(page, 'move_pirate'))[0] as unknown as { hex: number };
-  await clickSpot(page, 'hex', to.hex);
+  await clickSpot(page, 'hex', (raid as { hex: number }).hex);
   await expect.poll(() => played(page)).toBeGreaterThan(n);
+  await expect(page.locator('[data-act^="steal-"]').first()).toBeVisible();
+  await shot(page, 'pirate-steal');
+  await page.locator('[data-act^="steal-"]').first().click();
+  await expect.poll(() => page.evaluate(() => window.__hf.phase())).toBe('main');
 });
 
 for (const [w, h] of [SIZES[0], SIZES[2]])
@@ -180,6 +198,47 @@ for (const [w, h] of [SIZES[0], SIZES[2]])
     }
     expect(await collisions(page)).toEqual([]);
   });
+
+test('road building places a ship as a free route', async ({ page }) => {
+  const g = recordTo('great_isle', 'base', (s) => s.phase === 'main' && s.turnNumber > 8);
+  await openPatched(page, g, (s) => {
+    const me = s.players[0] as unknown as { devCards: string[] };
+    me.devCards = ['road_building'];
+  });
+  await page.locator('[data-dev="road_building"]').first().click();
+  await expect.poll(() => page.evaluate(() => window.__hf.phase())).toBe('road_building');
+  await settle(page);
+  await shot(page, 'free-routes');
+  const n = await played(page);
+  await perform(page, (await legalOf(page, 'build_ship'))[0] as Act);
+  await expect.poll(() => played(page)).toBeGreaterThan(n);
+});
+
+test('a knight chases the pirate away', async ({ page }) => {
+  const beside = (s: GameState) => {
+    const topo = topologyFor(s.board);
+    for (const k of s.exp?.knights ?? [])
+      if (k.owner === 0 && k.active && !k.locked)
+        for (const h of topo.vertexHexes[k.vertex] ?? [])
+          if (s.board.hexes[h]?.terrain === 'sea') return h;
+    return -1;
+  };
+  const g = recordTo(
+    'scattered_keys',
+    'expansion',
+    (s) => s.phase === 'main' && s.current === 0 && !!s.exp?.attacked && beside(s) >= 0,
+  );
+  await openPatched(page, g, (s) => {
+    (s.sea as unknown as { pirate: number }).pirate = beside(s);
+  });
+  const chase = (await legalOf(page, 'chase_pirate'))[0] as Act;
+  await perform(page, chase);
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window.__hf.state() as { sea: { pirate: number } }).sea.pirate),
+    )
+    .toBe(chase['hex']);
+});
 
 test('exploring lifts the fog, and a landing pays the island bonus', async ({ page }) => {
   const causes = (s: GameState, legal: Parameters<Parameters<typeof recordTo>[2]>[1], ev: string) =>
@@ -212,6 +271,45 @@ test('exploring lifts the fog, and a landing pays the island bonus', async ({ pa
   await expect(page.locator('.hud-costs')).toContainText('جزر جديدة');
 });
 
+test('ships, fog, pirate and island bonus are animated, and still when motion is reduced', async ({
+  page,
+}) => {
+  const causing = (ev: string) => (s: GameState, l: readonly Action[]) =>
+    l.find((a) => /^(build|move)_/.test(a.type) && eventsOf(s, a).some((e) => e.type === ev));
+  const slow = (speed: number) =>
+    page.evaluate((v) => {
+      (window.__hf as unknown as { renderer: { speed: number } }).renderer.speed = v;
+    }, speed);
+  for (const [ev, wait] of [
+    ['ship_built', 900],
+    ['ship_moved', 1400],
+    ['hex_revealed', 4100],
+    ['pirate_moved', 1400],
+    ['island_bonus', 3000],
+  ] as const) {
+    const find = causing(ev);
+    const g = recordTo('fog_reach', 'base', (s, l) => !!find(s, l), { explorer: true });
+    const a = find(g.state, getLegalActions(g.state, 0)) as unknown as Act;
+    await openSaved(page, g, false);
+    await settle(page);
+    await slow(0.25);
+    await perform(page, a);
+    await page.waitForTimeout(wait);
+    expect(await page.evaluate(() => window.__hf.busy()), ev).toBe(true);
+    await shot(page, `motion-${ev}`);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openSaved(page, g, false);
+    await perform(page, a);
+    await page.waitForTimeout(150);
+    const still = await page.evaluate(
+      () => !(window.__hf as unknown as { renderer: { animating: boolean } }).renderer.animating,
+    );
+    expect(still, `${ev} with reduced motion`).toBe(true);
+    await page.emulateMedia({ reducedMotion: null });
+  }
+});
+
 test('the guide has a seafaring section', async ({ page }) => {
   await page.goto('/');
   await page.check('#sea');
@@ -239,6 +337,21 @@ test('keyboard alone moves a ship', async ({ page }) => {
   await expect.poll(() => played(page)).toBeGreaterThan(n);
 });
 
+test('the keyboard ring appears on arrows, not on a mouse click', async ({ page }) => {
+  await openSaved(page, recordTo('great_isle', 'base', has('place_setup_settlement')));
+  await settle(page);
+  const board = page.locator('canvas').first();
+  const look = async () => {
+    await page.waitForTimeout(120);
+    return board.evaluate((c) => c.matches(':focus-visible'));
+  };
+  await page.mouse.click(300, 600);
+  expect(await look()).toBe(false);
+  await page.keyboard.press('ArrowRight');
+  expect(await look()).toBe(true);
+  await shot(page, 'keyboard-ring');
+});
+
 test.describe('fingers', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
@@ -256,6 +369,14 @@ test.describe('fingers', () => {
     await expect(act(page, 'confirm-spot')).toBeVisible();
     expect(await played(page)).toBe(n);
     await shot(page, 'touch-confirm');
+    expect(await collisions(page)).toEqual([]);
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll('.hud button')].flatMap((b) => {
+        const r = b.getBoundingClientRect();
+        return r.width > 0 && (r.width < 43.5 || r.height < 43.5) ? [b.textContent] : [];
+      }),
+    );
+    expect(small).toEqual([]);
 
     const zoom = () =>
       page.evaluate(

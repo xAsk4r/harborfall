@@ -132,8 +132,8 @@ test('production build served under a sub-path has no 404s', async ({ page }) =>
   page.on('response', (r) => {
     if (r.status() >= 400 && !r.url().endsWith('favicon.ico')) bad.push(r.url());
   });
-  for (const mode of ['base', 'expansion']) {
-    await page.goto(`http://localhost:${SUB_PORT}/harborfall/?demo=1&seed=7&mode=${mode}`);
+  for (const game of ['mode=base', 'mode=expansion', 'mode=expansion&map=fog_reach']) {
+    await page.goto(`http://localhost:${SUB_PORT}/harborfall/?demo=1&seed=7&${game}`);
     await page.waitForTimeout(12_000);
   }
   server.close();

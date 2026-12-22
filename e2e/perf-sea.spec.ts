@@ -43,6 +43,7 @@ test('60 fps on the largest map with every seafaring animation (30 s)', async ({
   const played: string[] = [];
   for (let i = 0; Date.now() < end - 4000; i++) {
     const scene = scenes[i % scenes.length] as (typeof scenes)[number];
+    await idle(page);
     await loadState(page, scene.state);
     await idle(page);
     const legal = (await page.evaluate(() => window.__hf.legal())) as unknown as Action[];

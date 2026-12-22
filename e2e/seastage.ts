@@ -14,7 +14,7 @@ import {
   type GameMode,
   type GameState,
 } from '../src/engine';
-import { FAST, idle, type Act } from './helpers';
+import { FAST, idle, loadState, type Act } from './helpers';
 
 export interface Saved {
   readonly seed: number;
@@ -85,6 +85,20 @@ export const has =
 export function eventsOf(s: GameState, a: Action): readonly GameEvent[] {
   const r = applyAction(s, a);
   return r.ok ? r.events : [];
+}
+
+/** Opens a moment as it would be with `edit` applied: a card in hand, the pirate elsewhere. */
+export async function openPatched(
+  page: Page,
+  g: Saved,
+  edit: (s: GameState & Record<string, never>) => void,
+): Promise<void> {
+  const state = JSON.parse(JSON.stringify(g.state)) as GameState & Record<string, never>;
+  edit(state);
+  // saves are replayed and checked, so an edited state goes in through the test hook instead
+  await openSaved(page, g);
+  await loadState(page, state);
+  await idle(page);
 }
 
 /** Puts the save in the browser and continues it from the menu. */
