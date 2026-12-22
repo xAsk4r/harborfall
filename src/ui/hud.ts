@@ -201,7 +201,6 @@ export class Hud {
       'div',
       { cls: 'hud-tools' },
       this.turnBox,
-      this.fitBtn,
       this.chartToggle,
       toggle(this.costsBox, t('hud.costs')),
       toggle(this.logBox, t('hud.log')),
@@ -212,7 +211,7 @@ export class Hud {
       { cls: 'hud-bottom' },
       this.choiceBox,
       this.boonWarn,
-      h('div', { cls: 'status-row' }, this.status, this.armBtn),
+      h('div', { cls: 'status-row' }, this.status, this.armBtn, this.fitBtn),
       h(
         'div',
         { cls: 'hud-row' },
@@ -238,6 +237,12 @@ export class Hud {
       this.devBox,
     );
     host.append(this.root);
+    // award icons and late images change the top panels' height: keep the rows below them clear
+    new ResizeObserver(() => {
+      const end = Math.round(this.opp.getBoundingClientRect().bottom);
+      this.root.style.setProperty('--opp-end', `${end}px`);
+      on.resized();
+    }).observe(this.opp.parentElement as HTMLElement);
   }
 
   /** Short message for refused actions. */
@@ -544,9 +549,10 @@ export class Hud {
       boxes.push(this.turnBox.parentElement ?? this.turnBox, this.bank);
     const top = Math.max(...boxes.map((e) => e.getBoundingClientRect().bottom)) + 4;
     // the choice panel and the hand warning sit above the status line when shown
-    const tops = [this.status, this.boonWarn, this.choiceBox]
-      .filter((e) => !e.hidden)
-      .map((e) => e.getBoundingClientRect().top);
+    const tops = [this.status.parentElement ?? this.status, this.boonWarn, this.choiceBox]
+      .map((e) => e.getBoundingClientRect())
+      .filter((r) => r.height > 0)
+      .map((r) => r.top);
     const bottom = window.innerHeight - Math.min(...tops) + 4;
     return { top, right: 0, bottom, left: 0 };
   };

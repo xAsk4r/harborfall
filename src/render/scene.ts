@@ -1300,7 +1300,8 @@ export class BoardRenderer {
     const g = this.focusRing;
     g.clear();
     const p = this.order[this.focusIdx];
-    if (!p || !this.canvasFocused) return;
+    // a click or tap also focuses the canvas; the ring is for keyboard users only
+    if (!p || !this.app.canvas.matches(':focus-visible')) return;
     const w = this.at(p);
     const k = Math.min(1.7, Math.max(1, 0.42 / this.world.scale.x));
     const r = (p.kind === 'hex' ? 46 : 30) * k;

@@ -238,6 +238,8 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   let utility: Modal | null = null;
   let intent: OpenIntent | null = null;
   let lastInsets = { top: 0, bottom: 0 };
+  /** True while the board exists; the HUD reports its size before and after that too. */
+  let onStage = false;
   const isX = state.exp !== undefined;
 
   const hud = new Hud(host, {
@@ -252,6 +254,9 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     playDev: () => undefined,
     settings: () => openSettings(),
     moveShip: () => startIntent('move_ship'),
+    resized: () => {
+      if (onStage) refit();
+    },
     wholeMap: () => renderer.resetView(),
     confirmSpot: () => renderer.resolveArmed(true),
   });
@@ -277,6 +282,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       ),
   });
   host.prepend(renderer.app.canvas);
+  onStage = true;
   const applySettings = () => {
     renderer.reducedMotion = motion.matches || settings.skip;
     renderer.speed = settings.speed === 'fast' ? 2.2 : 1;
@@ -1037,14 +1043,17 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       ...(view.exp || isSea ? { choice: choiceModel(legal) } : {}),
     };
     hud.update(model);
-    // the choice panel and hand warning change the HUD's height: keep every spot clear of them
-    const ins = hud.insets();
-    if (ins.top !== lastInsets.top || ins.bottom !== lastInsets.bottom) {
-      lastInsets = ins;
-      renderer.fit();
-    }
+    refit();
     tradeDlg?.update(tradeModel(legal));
     syncDialogs(legal);
+  }
+
+  /** The HUD's height changes with its panels: keep every spot clear of them. */
+  function refit(): void {
+    const ins = hud.insets();
+    if (ins.top === lastInsets.top && ins.bottom === lastInsets.bottom) return;
+    lastInsets = ins;
+    renderer.fit();
   }
 
   function expModel(view: ReturnType<typeof viewFor>, legal: readonly Action[]): ExpHudModel {
@@ -1156,6 +1165,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   return {
     destroy() {
       stopped = true;
+      onStage = false;
       window.removeEventListener('keydown', onKey);
       motion.removeEventListener('change', onMotion);
       for (const m of [victory, auto?.modal, tradeDlg?.modal, devDlg, utility]) m?.close();

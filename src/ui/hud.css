@@ -410,10 +410,15 @@
     font-size: 11px;
   }
   .hud-tools {
-    inset-block-start: 62px;
+    inset-block-start: calc(var(--opp-end, 58px) + 4px);
+    gap: 4px;
+  }
+  .hud-turn {
+    padding-inline: 6px;
   }
   .hud-bank {
-    inset-block-start: 62px;
+    inset-block-start: calc(var(--opp-end, 58px) + 4px);
+    padding-inline: 8px;
     inset-inline-end: auto;
     inset-inline-start: 8px;
   }
@@ -817,6 +822,9 @@
   justify-content: center;
   gap: 6px;
 }
+.hud-choice .foot:empty {
+  display: none;
+}
 .hud-choice .foot:not(:empty) {
   margin-block-start: 6px;
 }
@@ -1063,8 +1071,11 @@
   min-block-size: 44px;
   min-inline-size: 44px;
 }
-.arm-btn {
+.arm-btn,
+.fit-btn {
   pointer-events: auto;
+}
+.arm-btn {
   outline: 3px solid var(--gold);
 }
 .pinfo .isl {
@@ -1085,6 +1096,29 @@
 .btn[data-act='moveShip'] {
   min-block-size: 44px;
   min-inline-size: 44px;
+}
+/* on phones the confirm button takes the status line's place, so the board stays put */
+@media (max-width: 700px) {
+  .status-row:has(.arm-btn:not([hidden])) .hud-status {
+    display: none;
+  }
+}
+/* an open question replaces the status line and lies flat, so the map keeps its height */
+.sea-mode .hud-bottom:has(> .hud-choice:not([hidden])) .hud-status {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .sea-mode .hud-choice:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px 14px;
+    max-inline-size: calc(100vw - 560px);
+  }
+  .sea-mode .hud-choice .foot:not(:empty) {
+    margin-block-start: 0;
+  }
 }
 /* costs plus points must fit above the raider panel on a 768 px tall screen */
 .sea-mode .hud-costs {

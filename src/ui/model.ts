@@ -89,6 +89,8 @@ export interface HudHandlers {
   roll(): void;
   mode(m: BuildButton): void;
   moveShip(): void;
+  /** The panels above the board changed height. */
+  resized(): void;
   /** Fits the whole board on screen again. */
   wholeMap(): void;
   /** Confirms the spot chosen by a finger. */
