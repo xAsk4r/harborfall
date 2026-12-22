@@ -1,0 +1,44 @@
+[
+ {
+  "mode": "base",
+  "seed": 1,
+  "actions": 1167,
+  "log": "1f7e6c8d9cc441",
+  "state": "029e5d137bc1d1"
+ },
+ {
+  "mode": "base",
+  "seed": 2,
+  "actions": 1251,
+  "log": "00b358756e3dd9",
+  "state": "10a5bc78bbadcc"
+ },
+ {
+  "mode": "base",
+  "seed": 3,
+  "actions": 1192,
+  "log": "19175d1053ccf0",
+  "state": "1c083aaec81211"
+ },
+ {
+  "mode": "expansion",
+  "seed": 1,
+  "actions": 2095,
+  "log": "05c43b01843480",
+  "state": "0b1c108ef7dc14"
+ },
+ {
+  "mode": "expansion",
+  "seed": 2,
+  "actions": 2427,
+  "log": "1bbb98f4af8066",
+  "state": "086956d54a8bb9"
+ },
+ {
+  "mode": "expansion",
+  "seed": 3,
+  "actions": 1270,
+  "log": "0a251e59654fa6",
+  "state": "0cc954e1fa9ae0"
+ }
+]
