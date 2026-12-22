@@ -12,7 +12,7 @@ import {
 } from './core';
 import { setAt } from './state';
 import { topologyFor } from './topology';
-import { islandBonus } from './sea/hooks';
+import { islandBonus, reveal } from './sea/hooks';
 import {
   anyShipSpot,
   edgeHidden,
@@ -102,7 +102,9 @@ export function buildRoad(
 export function afterFreePiece(state: GameState, events: GameEvent[]): GameState {
   const left = state.freeRoads - 1;
   const next = { ...state, freeRoads: left };
-  if (left > 0 && anyFreeSpot(next, next.current)) return next;
+  // the piece just placed may uncover hexes (applied after dispatch), which opens edges beside them
+  const seen = next.sea === undefined ? next : reveal(next, next.current, []);
+  if (left > 0 && anyFreeSpot(seen, seen.current)) return next;
   const done = next.sea === undefined ? next : withSea(next, { roadsOnly: false });
   return changePhase({ ...done, freeRoads: 0 }, 'main', events);
 }
