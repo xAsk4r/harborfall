@@ -635,6 +635,8 @@ everything clickable comes from `getLegalActions`, and everything drawn comes fr
   therefore snaps to the nearest legal spot and **arms** it; a second tap on it, or the confirm
   button (44 px), places the piece. Once zoomed in so far that spots are 44 px, one tap is enough.
   Mouse and keyboard act at once. This holds for every game, not only at sea.
+- At sea on phones every HUD button is at least 44 px. While a question is open it takes the status
+  line's place, and on wide screens it lies in one row, so the map hardly shrinks.
 - Pan, pinch, wheel and `+` `-` `0` on the board zoom from 0.8 to at least 3 times the fit. The view
   cannot leave the map, and a "whole map" button returns to the fit.
 
