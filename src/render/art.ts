@@ -8,10 +8,12 @@ import type { Baked } from './textures';
  */
 export async function loadAtlas(
   name: keyof typeof ART_ATLASES,
+  mipmaps = false,
 ): Promise<Record<string, Baked> | null> {
   const atlas = ART_ATLASES[name];
   try {
     const sheet = await Assets.load<Texture>(atlas.url);
+    sheet.source.autoGenerateMipmaps = mipmaps;
     return Object.fromEntries(
       Object.entries(atlas.frames).map(([id, f]) => [
         id,
@@ -27,10 +29,19 @@ export async function loadAtlas(
   }
 }
 
-/** Loads one whole-image asset, or null when it cannot be loaded. */
-export async function loadIcon(id: keyof typeof ART_IMAGES): Promise<Texture | null> {
+/**
+ * Loads one whole-image asset, or null when it cannot be loaded. `resolution` rasterises an SVG
+ * finer than its nominal size, for icons drawn large on the board.
+ */
+export async function loadIcon(
+  id: keyof typeof ART_IMAGES,
+  resolution = 1,
+): Promise<Texture | null> {
   try {
-    return await Assets.load<Texture>(ART_IMAGES[id]);
+    const src = ART_IMAGES[id];
+    const icon = await Assets.load<Texture>(resolution === 1 ? src : { src, data: { resolution } });
+    icon.source.autoGenerateMipmaps = true;
+    return icon;
   } catch {
     return null;
   }

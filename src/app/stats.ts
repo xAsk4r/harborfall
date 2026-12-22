@@ -1,4 +1,5 @@
 import {
+  ISLAND_BONUS_VP,
   longestRoadLength,
   PLAYER_IDS,
   victoryPoints,
@@ -37,6 +38,12 @@ export function buildStats(
       settlements: state.vertices.filter((v) => v?.owner === id && v.kind === 'settlement').length,
       cities: state.vertices.filter((v) => v?.owner === id && v.kind === 'city').length,
       roads: state.edges.filter((o) => o === id).length,
+      ...(state.sea
+        ? {
+            ships: state.sea.ships.filter((o) => o === id).length,
+            islands: ISLAND_BONUS_VP * (state.sea.bonus[id]?.length ?? 0),
+          }
+        : {}),
       longest: longestRoadLength(state, id),
       knights: state.players[id]?.knightsPlayed ?? 0,
       produced: produced[id] ?? 0,

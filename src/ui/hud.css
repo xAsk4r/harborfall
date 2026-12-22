@@ -410,10 +410,15 @@
     font-size: 11px;
   }
   .hud-tools {
-    inset-block-start: 62px;
+    inset-block-start: calc(var(--opp-end, 58px) + 4px);
+    gap: 4px;
+  }
+  .hud-turn {
+    padding-inline: 6px;
   }
   .hud-bank {
-    inset-block-start: 62px;
+    inset-block-start: calc(var(--opp-end, 58px) + 4px);
+    padding-inline: 8px;
     inset-inline-end: auto;
     inset-inline-start: 8px;
   }
@@ -817,6 +822,9 @@
   justify-content: center;
   gap: 6px;
 }
+.hud-choice .foot:empty {
+  display: none;
+}
 .hud-choice .foot:not(:empty) {
   margin-block-start: 6px;
 }
@@ -1041,4 +1049,100 @@
 .xtut .xtut-box {
   border: 30px solid transparent;
   border-image: url('../assets/art/panel-frame.webp') 100 / 34px round;
+}
+
+/* ---------- seafaring ---------- */
+.hud:not(.sea-mode) .sea-only {
+  display: none;
+}
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  max-inline-size: 100%;
+}
+.hud-bottom > .status-row {
+  pointer-events: none;
+}
+.arm-btn,
+.fit-btn {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+.arm-btn,
+.fit-btn {
+  pointer-events: auto;
+}
+.arm-btn {
+  outline: 3px solid var(--gold);
+}
+.pinfo .isl {
+  color: #7a3f0a;
+  font-weight: 700;
+}
+.score {
+  margin-block-start: 10px;
+}
+.score h2 {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+/* the controls this module adds, and every choice button, are finger sized */
+.hud-choice .btn,
+.btn[data-act='ship'],
+.btn[data-act='moveShip'] {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+@media (max-width: 700px) {
+  .sea-mode .btn {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+  .sea-mode .hud-meter {
+    margin-block-start: 52px;
+  }
+}
+/* on phones the confirm button takes the status line's place, so the board stays put */
+@media (max-width: 700px) {
+  .status-row:has(.arm-btn:not([hidden])) .hud-status {
+    display: none;
+  }
+}
+/* an open question replaces the status line and lies flat, so the map keeps its height */
+.sea-mode .hud-bottom:has(> .hud-choice:not([hidden])) .hud-status {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .sea-mode .hud-choice:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px 14px;
+    max-inline-size: calc(100vw - 560px);
+  }
+  .sea-mode .hud-choice .foot:not(:empty) {
+    margin-block-start: 0;
+  }
+}
+/* costs plus points must fit above the raider panel on a 768 px tall screen */
+.sea-mode .hud-costs {
+  font-size: 13px;
+  overflow: auto;
+  max-block-size: calc(100vh - 110px);
+}
+.sea-mode .hud-costs h2 {
+  font-size: 14px;
+}
+.sea-mode .cost-row {
+  padding-block: 2px;
+}
+@media (min-width: 1201px) {
+  .sea-mode.x-mode .hud-costs {
+    max-block-size: calc(100vh - 394px);
+  }
 }

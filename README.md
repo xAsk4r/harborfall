@@ -20,10 +20,10 @@ npm run lint         # eslint + hard-coded string check
 npm run typecheck
 npm test             # engine/bot/render unit tests
 npm run coverage
-npm run e2e          # Playwright; needs Microsoft Edge installed; builds and serves dist/ itself
+npm run e2e          # Playwright; needs Google Chrome installed; builds and serves dist/ itself (E2E_PORT moves it)
 ```
 
-Add `?dev=1` to the URL for test hooks and the highlight overlay. `?demo=1&seed=N` watches four bots.
+Add `?dev=1` to the URL for test hooks and the highlight overlay. `?demo=1&seed=N` watches four bots. Add `&mode=expansion` and `&map=great_isle|scattered_keys|fog_reach` for the other games.
 
 ## Online multiplayer roadmap
 

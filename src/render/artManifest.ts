@@ -38,7 +38,7 @@ import svgTileGold from '../assets/art/svg/tile-gold.svg?url';
 import svgTileSeaPlain from '../assets/art/svg/tile-sea-plain.svg?url';
 
 /** What draws an element when its file is missing. */
-export type ArtFallback = 'code' | 'none';
+export type ArtFallback = 'code';
 
 export interface ArtFrame {
   readonly x: number;
@@ -58,7 +58,7 @@ export interface ArtAtlas {
   readonly frames: Readonly<Record<string, ArtFrame>>;
 }
 
-/** `core` loads with the board, `expansion` with expansion games, `sea` with Phase 13. */
+/** `core` loads with the board, `expansion` with expansion games, `sea` with seafaring games. */
 export const ART_ATLASES = {
   core: {
     url: core,
@@ -481,7 +481,7 @@ export const ART_ATLASES = {
         ax: 0.5,
         ay: 0.5,
         scale: 0.6601,
-        fallback: 'none',
+        fallback: 'code',
       },
       'sea.serpent': {
         x: 307,
@@ -491,7 +491,7 @@ export const ART_ATLASES = {
         ax: 0.5,
         ay: 0.5,
         scale: 0.6579,
-        fallback: 'none',
+        fallback: 'code',
       },
       'sea.lighthouse': {
         x: 615,
@@ -501,7 +501,7 @@ export const ART_ATLASES = {
         ax: 0.5,
         ay: 0.5,
         scale: 0.6579,
-        fallback: 'none',
+        fallback: 'code',
       },
       'sea.fog': {
         x: 0,
@@ -511,7 +511,7 @@ export const ART_ATLASES = {
         ax: 0.5,
         ay: 0.5,
         scale: 0.6579,
-        fallback: 'none',
+        fallback: 'code',
       },
       'ship.0': {
         x: 308,
@@ -521,7 +521,7 @@ export const ART_ATLASES = {
         ax: 0.4665,
         ay: 0.871,
         scale: 0.359,
-        fallback: 'none',
+        fallback: 'code',
       },
       'ship.1': {
         x: 521,
@@ -531,7 +531,7 @@ export const ART_ATLASES = {
         ax: 0.4665,
         ay: 0.871,
         scale: 0.359,
-        fallback: 'none',
+        fallback: 'code',
       },
       'ship.2': {
         x: 734,
@@ -541,7 +541,7 @@ export const ART_ATLASES = {
         ax: 0.4665,
         ay: 0.871,
         scale: 0.359,
-        fallback: 'none',
+        fallback: 'code',
       },
       'ship.3': {
         x: 0,
@@ -551,7 +551,7 @@ export const ART_ATLASES = {
         ax: 0.4665,
         ay: 0.8708,
         scale: 0.359,
-        fallback: 'none',
+        fallback: 'code',
       },
       pirate: {
         x: 213,
@@ -561,7 +561,7 @@ export const ART_ATLASES = {
         ax: 0.4698,
         ay: 0.8733,
         scale: 0.367,
-        fallback: 'none',
+        fallback: 'code',
       },
     },
   },

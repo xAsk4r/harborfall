@@ -97,10 +97,10 @@ export class Hud {
     'aside',
     { cls: 'hud-costs paper', attrs: { 'aria-label': t('hud.costsTitle'), id: 'hud-costs' } },
     h('h2', { text: t('hud.costsTitle') }),
-    ...(['road', 'settlement', 'city', 'dev'] as const).map((k) =>
+    ...(['road', 'ship', 'settlement', 'city', 'dev'] as const).map((k) =>
       h(
         'div',
-        { cls: `cost-row${k === 'dev' ? ' base-only' : ''}` },
+        { cls: `cost-row${k === 'dev' ? ' base-only' : k === 'ship' ? ' sea-only' : ''}` },
         h('span', { text: t(`hud.costs${k[0]?.toUpperCase()}${k.slice(1)}` as 'hud.costsRoad') }),
         costPips(BUILD_COSTS[k]),
       ),
@@ -113,6 +113,11 @@ export class Hud {
       ] as const
     ).map(([k, c]) => h('div', { cls: 'cost-row x-only' }, h('span', { text: t(k) }), costPips(c))),
   );
+  /** The viewer's points by source; it joins the costs panel in seafaring games. */
+  private readonly scoreBox = h('div', { cls: 'score sea-only' });
+  private readonly armBtn: HTMLButtonElement;
+  private readonly fitBtn: HTMLButtonElement;
+  private sea = false;
   private readonly live = h('div', {
     cls: 'sr-only',
     attrs: { 'aria-live': 'polite', role: 'status' },
@@ -137,6 +142,8 @@ export class Hud {
     act.append(
       add('roll', t('hud.roll'), on.roll, 'btn primary'),
       add('road', t('hud.road'), () => on.mode('road'), 'btn build'),
+      add('ship', t('hud.ship'), () => on.mode('ship'), 'btn build sea-only'),
+      add('moveShip', t('hud.moveShip'), on.moveShip, 'btn sea-only'),
       add('settlement', t('hud.settlement'), () => on.mode('settlement'), 'btn build'),
       add('city', t('hud.city'), () => on.mode('city'), 'btn build'),
       add('buyDev', t('hud.buyDev'), on.buyDev, 'btn base-only'),
@@ -181,6 +188,15 @@ export class Hud {
     );
     this.boonWarn.hidden = true;
     this.choiceBox.hidden = true;
+    this.costsBox.append(this.scoreBox);
+    this.fitBtn = button(t('hud.wholeMap'), on.wholeMap, 'btn small fit-btn', {
+      attrs: { 'data-act': 'whole-map' },
+    });
+    this.fitBtn.hidden = true;
+    this.armBtn = button(t('hud.armedOk'), on.confirmSpot, 'btn primary arm-btn', {
+      attrs: { 'data-act': 'confirm-spot' },
+    });
+    this.armBtn.hidden = true;
     const tools = h(
       'div',
       { cls: 'hud-tools' },
@@ -195,7 +211,7 @@ export class Hud {
       { cls: 'hud-bottom' },
       this.choiceBox,
       this.boonWarn,
-      this.status,
+      h('div', { cls: 'status-row' }, this.status, this.armBtn, this.fitBtn),
       h(
         'div',
         { cls: 'hud-row' },
@@ -221,6 +237,12 @@ export class Hud {
       this.devBox,
     );
     host.append(this.root);
+    // award icons and late images change the top panels' height: keep the rows below them clear
+    new ResizeObserver(() => {
+      const end = Math.round(this.opp.getBoundingClientRect().bottom);
+      this.root.style.setProperty('--opp-end', `${end}px`);
+      on.resized();
+    }).observe(this.opp.parentElement as HTMLElement);
   }
 
   /** Short message for refused actions. */
@@ -244,8 +266,8 @@ export class Hud {
         h('span', {
           cls: 'award',
           text: '🛤',
-          aria: t('hud.longest'),
-          attrs: { role: 'img', title: t('hud.longest') },
+          aria: t(this.sea ? 'hud.longestRoute' : 'hud.longest'),
+          attrs: { role: 'img', title: t(this.sea ? 'hud.longestRoute' : 'hud.longest') },
         }),
       p.largestArmy &&
         h('span', {
@@ -273,6 +295,7 @@ export class Hud {
                 a: p.x.levels[2],
               })}. ${t('x.oppBoons', { n: p.x.boons })}`
             : '',
+          p.islands ? `. ${t('hud.islands', { n: p.islands })}` : '',
         ),
         attrs: { 'data-seat': String(p.id), role: 'group', tabindex: '0' },
       },
@@ -288,6 +311,7 @@ export class Hud {
           h('span', { text: `🂠 ${p.cards}` }),
           h('span', { text: `✦ ${p.devCards}` }),
           h('span', { text: `♞ ${p.knights}` }),
+          p.islands ? h('span', { cls: 'isl', text: `◉ +${p.islands}` }) : null,
           ...awards,
         ),
         p.x
@@ -304,6 +328,8 @@ export class Hud {
   }
 
   update(m: HudModel): void {
+    this.sea = m.sea !== undefined;
+    this.root.classList.toggle('sea-mode', this.sea);
     clear(this.opp);
     this.panels = [];
     for (const p of m.players) {
@@ -324,8 +350,9 @@ export class Hud {
           h('span', { cls: 'vp', text: t('hud.points', { n: mine.vp }) }),
           h('span', {
             cls: 'sub',
-            text: t('hud.pieces', {
+            text: t(m.sea ? 'hud.piecesSea' : 'hud.pieces', {
               r: mine.piecesLeft.road,
+              h: m.sea?.shipsLeft ?? 0,
               s: mine.piecesLeft.settlement,
               c: mine.piecesLeft.city,
             }),
@@ -334,7 +361,8 @@ export class Hud {
       );
       this.me.classList.toggle('active', mine.active);
     }
-    this.status.textContent = m.status;
+    if (m.sea) this.renderScore(m.sea);
+    if (this.status.textContent !== m.status) this.status.textContent = m.status;
     this.turnBox.textContent = t('hud.turn', { n: m.turn });
 
     // fanned resource cards: one card per resource held, count on the face
@@ -405,7 +433,7 @@ export class Hud {
       if (id.startsWith('x-')) continue;
       const ok = m.can[id as keyof HudModel['can']];
       b.disabled = !ok;
-      if (['road', 'settlement', 'city'].includes(id))
+      if (['road', 'ship', 'settlement', 'city'].includes(id))
         b.setAttribute('aria-pressed', String(m.mode === id));
       b.classList.toggle('on', m.mode === id);
     }
@@ -422,6 +450,40 @@ export class Hud {
     this.updateX(m);
   }
 
+  /** The viewer's points and pieces: phones have no own-player panel, so this is where they show. */
+  private renderScore(sea: NonNullable<HudModel['sea']>): void {
+    const total = sea.score.reduce((n, p) => n + p.points, 0);
+    clear(this.scoreBox);
+    this.scoreBox.append(
+      h(
+        'h2',
+        {},
+        t('score.title'),
+        h('b', { text: t('score.total', { n: total, max: sea.target }) }),
+      ),
+      ...sea.score.map((p) =>
+        h(
+          'div',
+          { cls: 'cost-row', attrs: { 'data-score': p.key } },
+          h('span', { text: t(`score.${p.key}`) }),
+          h('b', { text: String(p.points) }),
+        ),
+      ),
+    );
+  }
+
+  /** Shows the confirm button while a finger-chosen spot waits. */
+  setArmed(on: boolean): void {
+    if (this.armBtn.hidden === !on) return;
+    this.armBtn.hidden = !on;
+    if (on) this.announce(t('hud.armed'));
+  }
+
+  /** The camera left the fitted view: offer the way back. */
+  setMoved(on: boolean): void {
+    this.fitBtn.hidden = !on;
+  }
+
   private updateX(m: HudModel): void {
     const x = m.x;
     this.root.classList.toggle('x-mode', x !== undefined);
@@ -429,7 +491,8 @@ export class Hud {
     if (this.chartToggle) this.chartToggle.hidden = x === undefined;
     if (!x || !this.xOn) {
       this.boonWarn.hidden = true;
-      renderChoice(this.choiceBox, null, this.noop);
+      // the base game at sea has choices too: move ship, robber or pirate, gold
+      renderChoice(this.choiceBox, this.xOn ? (m.choice ?? null) : null, this.xOn ?? this.noop);
       return;
     }
     renderMeter(this.meter, x);
@@ -480,11 +543,16 @@ export class Hud {
   };
 
   insets = (): { top: number; right: number; bottom: number; left: number } => {
-    const top = (this.opp.parentElement ?? this.opp).getBoundingClientRect().bottom + 4;
+    const boxes = [this.opp.parentElement ?? this.opp];
+    // a sea map fills the phone's width, so it must also stay clear of the tools row
+    if (this.sea && window.innerWidth <= 700)
+      boxes.push(this.turnBox.parentElement ?? this.turnBox, this.bank);
+    const top = Math.max(...boxes.map((e) => e.getBoundingClientRect().bottom)) + 4;
     // the choice panel and the hand warning sit above the status line when shown
-    const tops = [this.status, this.boonWarn, this.choiceBox]
-      .filter((e) => !e.hidden)
-      .map((e) => e.getBoundingClientRect().top);
+    const tops = [this.status.parentElement ?? this.status, this.boonWarn, this.choiceBox]
+      .map((e) => e.getBoundingClientRect())
+      .filter((r) => r.height > 0)
+      .map((r) => r.top);
     const bottom = window.innerHeight - Math.min(...tops) + 4;
     return { top, right: 0, bottom, left: 0 };
   };

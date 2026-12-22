@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { applyAction, createGame, getLegalActions, hashState, type Action } from '../../src/engine';
-import { loadGame, saveGame } from '../../src/app/save';
+import { loadGame, loadMenuPrefs, saveGame, saveMenuPrefs } from '../../src/app/save';
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -84,5 +84,20 @@ describe('save v4 (seafaring)', () => {
     const f = JSON.parse(store.get('harborfall.save.v1') as string) as Record<string, unknown>;
     expect(f['v']).toBe(4);
     expect('map' in f).toBe(false);
+  });
+});
+
+describe('menu choices', () => {
+  const levels = ['easy', 'normal', 'hard'] as const;
+  it('remembers the map, and omits it when the module is off', () => {
+    saveMenuPrefs({ mode: 'expansion', levels, map: 'fog_reach' });
+    expect(loadMenuPrefs()).toEqual({ mode: 'expansion', levels, map: 'fog_reach' });
+    saveMenuPrefs({ mode: 'base', levels });
+    expect('map' in loadMenuPrefs()).toBe(false);
+  });
+
+  it('ignores a map it does not know', () => {
+    store.set('harborfall.menu.v1', JSON.stringify({ mode: 'base', levels, map: 'atlantis' }));
+    expect(loadMenuPrefs()).toEqual({ mode: 'base', levels });
   });
 });

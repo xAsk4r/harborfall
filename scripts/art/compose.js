@@ -132,9 +132,9 @@ window.build = async (crops) => {
     const ay = +((rimmed.height * 0.9) / img.height).toFixed(4);
     return { id, img, ax, ay, scale, fallback: 'code', ...extra };
   };
-  const hex = (id, src, worldW, fallback = 'code') => {
+  const hex = (id, src, worldW) => {
     const img = get(src);
-    return { id, img, ax: 0.5, ay: 0.5, scale: +(worldW / img.width).toFixed(4), fallback };
+    return { id, img, ax: 0.5, ay: 0.5, scale: +(worldW / img.width).toFixed(4), fallback: 'code' };
   };
 
   const core = [];
@@ -161,11 +161,11 @@ window.build = async (crops) => {
 
   const sea = [];
   for (const t of ['shipwreck', 'serpent', 'lighthouse', 'fog'])
-    sea.push(hex(`sea.${t}`, `tile.${t}`, 200, 'none'));
+    sea.push(hex(`sea.${t}`, `tile.${t}`, 200));
   COLORS.forEach((c, seat) =>
-    sea.push(piece(`ship.${seat}`, `ship.${c}`, 70, { fallback: 'none' })),
+    sea.push(piece(`ship.${seat}`, `ship.${c}`, 70, { seat })),
   );
-  sea.push(piece('pirate', 'pirate', 80, { fallback: 'none' }));
+  sea.push(piece('pirate', 'pirate', 80));
 
   const files = {};
   const atlases = {};

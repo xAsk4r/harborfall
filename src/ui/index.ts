@@ -28,7 +28,17 @@ export {
   trackName,
 } from './i18n';
 export type { Key } from './i18n';
-export type { BuildMode, DevCardView, HudHandlers, HudModel, PlayerPanel, Settings } from './model';
+export type {
+  BuildButton,
+  BuildMode,
+  DevCardView,
+  HudHandlers,
+  HudModel,
+  PlayerPanel,
+  ScorePart,
+  SeaHudModel,
+  Settings,
+} from './model';
 export type {
   BoonView,
   ChoiceModel,

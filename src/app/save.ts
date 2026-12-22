@@ -2,6 +2,7 @@ import {
   applyAction,
   createGame,
   hashState,
+  SEA_MAPS,
   type Action,
   type GameEvent,
   type GameMode,
@@ -16,6 +17,7 @@ const SETTINGS_KEY = 'harborfall.settings.v1';
 const TUTORIAL_KEY = 'harborfall.tutorial.v1';
 const MENU_KEY = 'harborfall.menu.v1';
 const X_TUTORIAL_KEY = 'harborfall.tutorial.expansion.v1';
+const SEA_TUTORIAL_KEY = 'harborfall.tutorial.sea.v1';
 
 /** Per-seat choices that are not part of the engine state. Seat 0 is the human (its entry is unused). */
 export interface GameConfig {
@@ -177,6 +179,9 @@ export const markTutorialSeen = (): void => void write(TUTORIAL_KEY, '1');
 export const expansionTutorialSeen = (): boolean => read(X_TUTORIAL_KEY) === '1';
 export const markExpansionTutorialSeen = (): void => void write(X_TUTORIAL_KEY, '1');
 
+export const seaTutorialSeen = (): boolean => read(SEA_TUTORIAL_KEY) === '1';
+export const markSeaTutorialSeen = (): void => void write(SEA_TUTORIAL_KEY, '1');
+
 const DEFAULT_PREFS: MenuPrefs = { mode: 'base', levels: ['normal', 'normal', 'normal'] };
 
 /** The menu's last choices; anything unreadable falls back to the defaults. */
@@ -189,6 +194,7 @@ export function loadMenuPrefs(): MenuPrefs {
     return {
       mode: p?.mode === 'expansion' ? 'expansion' : 'base',
       levels: levels ? (p.levels as MenuPrefs['levels']) : DEFAULT_PREFS.levels,
+      ...(typeof p?.map === 'string' && Object.hasOwn(SEA_MAPS, p.map) ? { map: p.map } : {}),
     };
   } catch {
     return DEFAULT_PREFS;
