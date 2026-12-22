@@ -615,5 +615,7 @@ decisions are unchanged (bot goldens).
 - **Hard**: `determinize` shuffles the public `hiddenPool` over the hidden hexes; the evaluation
   adds gold production, pending gold picks, the best thing the own network reaches next and the
   pirate's standing. Ship moves are not lookahead candidates (only normal's own choice is).
+  Setup placements are not looked ahead (`eval.sea.setup: 0`): one ply cannot see which islands a
+  corner leads to. Hard's level config also values island bonuses lower than normal's.
 - **Benchmark**: `npm run bench -- --map <id> --mode base|expansion --matchup a,b,c,d
 --games N --seed S [--from F --out f.json]`, and `--merge a.json,b.json` to join shards.

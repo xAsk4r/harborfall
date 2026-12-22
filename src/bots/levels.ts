@@ -31,7 +31,8 @@ export const LEVELS: Readonly<Record<Difficulty, LevelConfig>> = {
   },
   normal: { weights: DEFAULT_WEIGHTS, blunderRate: 0, proposeTrades: true, lookahead: null },
   hard: {
-    weights: DEFAULT_WEIGHTS,
+    // seafaring: hard chases an island bonus less eagerly than normal (tuned on seeds 800000+)
+    weights: { ...DEFAULT_WEIGHTS, sea: { ...DEFAULT_WEIGHTS.sea, island: 4, firstIsland: 8 } },
     blunderRate: 0,
     proposeTrades: true,
     lookahead: {
