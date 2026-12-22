@@ -7,6 +7,8 @@ import { idle, perform, startGame } from './helpers';
 
 test.use({ launchOptions: { args: ['--ignore-gpu-blocklist', '--enable-gpu'] } });
 
+/** Port of the sub-path server; next to the preview port, so parallel checkouts stay apart. */
+const SUB_PORT = Number(process.env['E2E_PORT'] ?? 4174) + 16;
 const ART = /\.(webp|svg)(\?.*)?$/;
 
 async function playSetup(page: Page, turns: number): Promise<void> {
@@ -113,13 +115,13 @@ test('production build served under a sub-path has no 404s', async ({ page }) =>
     res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
     res.end(readFileSync(file));
   });
-  await new Promise<void>((r) => server.listen(4190, r));
+  await new Promise<void>((r) => server.listen(SUB_PORT, r));
   const bad: string[] = [];
   page.on('response', (r) => {
     if (r.status() >= 400 && !r.url().endsWith('favicon.ico')) bad.push(r.url());
   });
   for (const mode of ['base', 'expansion']) {
-    await page.goto(`http://localhost:4190/harborfall/?demo=1&seed=7&mode=${mode}`);
+    await page.goto(`http://localhost:${SUB_PORT}/harborfall/?demo=1&seed=7&mode=${mode}`);
     await page.waitForTimeout(12_000);
   }
   server.close();
