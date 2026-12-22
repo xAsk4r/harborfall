@@ -149,7 +149,14 @@ export function parseAction(raw: unknown, topo: Topology = TOPOLOGY): ParseResul
       const give = parseHand(raw['give']);
       const want = parseHand(raw['want']);
       if (give === null || want === null) return bad('give/want must be hands');
-      return { ok: true, action: { type: raw['type'], player, give, want } };
+      const extra: { giveCom?: CommodityHand; wantCom?: CommodityHand } = {};
+      for (const key of ['giveCom', 'wantCom'] as const) {
+        if (raw[key] === undefined) continue;
+        const h = parseCommodities(raw[key]);
+        if (h === null) return bad('commodities must be non-negative integers');
+        if (COMMODITIES.some((c) => h[c as Commodity] > 0)) extra[key] = h;
+      }
+      return { ok: true, action: { type: raw['type'], player, give, want, ...extra } };
     }
     case 'confirm_trade': {
       const partner = raw['partner'];
@@ -275,6 +282,10 @@ function parseBoonPlay(
     case 'great_codex':
     case 'royal_charter':
       return 'victory-point cards are not played';
+    case 'trade_winds': {
+      const kind = raw['kind'];
+      return isCard(kind) ? { card, kind } : 'kind must be a resource or commodity';
+    }
     case 'fate_weaver': {
       const d = raw['dice'];
       if (!Array.isArray(d) || d.length !== 2 || !isDie(d[0]) || !isDie(d[1]))
@@ -282,7 +293,6 @@ function parseBoonPlay(
       return { card, dice: [d[0], d[1]] };
     }
     case 'scaffold':
-    case 'trade_winds':
     case 'canal_works':
     case 'deep_shaft':
     case 'paved_way':

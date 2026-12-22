@@ -433,6 +433,13 @@ A card is refused (and left out of the legal list) when a fact its player can se
 
 Per deck: deck + hands + revealed VP cards = 18. Hands hold no VP cards; `boonVp` holds only VP cards. Off-turn hands ≤ 4 unless a discard is pending (or the game is over). Capitals sit on a city whose owner has level ≥ 4 on that track, one city each. The caravan is never on the desert. The VP recount adds medals, revealed VP cards, caravan and capitals straight from raw state.
 
+### 12.6 Official-rules corrections (checked against the official 5th-edition rulebook)
+
+- Commodities trade between players like resources: `propose_trade` / `counter_trade` take optional `giveCom` / `wantCom`, absent when empty (base states keep their shape). Bots answer such offers; they do not propose them.
+- A generic 3:1 harbor covers commodities (3:1); 2:1 still needs Merchant Fleet or commerce level 3. This supersedes the "harbor ratios for resources given" note in 11.6.
+- Merchant Fleet (`trade_winds`) takes one `kind` (a resource or commodity) and gives 2:1 on that kind only; a second copy may name another. This reverses the "covers every card" change in 13.1.
+- Expansion saves made before this change may no longer replay and are then discarded.
+
 ## 13. Phase 8: bot levels and expansion play
 
 - Levels live in `src/bots/levels.ts` as data (`LEVELS`): `easy` = Normal weights, no own trade offers, plus `BLUNDER_RATE` chance of a random legal action that is not the worst by the evaluator; `normal` = `HeuristicBot` (`DEFAULT_WEIGHTS`, including the expansion block `weights.exp`); `hard` = Normal's choice plus a 1-ply lookahead (`src/bots/lookahead/`) over the `TOP_K` best candidates, each averaged over `SAMPLES` determinized states, with a `prior` bonus for Normal's own choice.

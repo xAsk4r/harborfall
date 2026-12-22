@@ -12,7 +12,7 @@ import {
 import { PLAYER_COUNT, emptyHand } from './state';
 import { topologyFor } from './topology';
 import { expansionLegal } from './expansion/legal';
-import { validTerms } from './trade';
+import { holds, validTerms } from './trade';
 import {
   RESOURCES,
   type Action,
@@ -161,12 +161,15 @@ function responses(state: GameState, player: PlayerId): Action[] {
   const t = state.trade;
   if (t === null || t.responses[player] !== null) return [];
   const out: Action[] = [];
-  if (canPay(pstate(state, player).hand, t.want)) out.push({ type: 'accept_trade', player });
+  if (holds(state, player, t.want, t.wantCom)) out.push({ type: 'accept_trade', player });
   out.push({ type: 'reject_trade', player });
   if (!t.countered) {
     const mine = pstate(state, player).hand;
     for (const [give, want] of simpleOffers(pstate(state, t.from).hand, mine)) {
-      const same = RESOURCES.every((r) => give[r] === t.give[r] && want[r] === t.want[r]);
+      const same =
+        t.giveCom === undefined &&
+        t.wantCom === undefined &&
+        RESOURCES.every((r) => give[r] === t.give[r] && want[r] === t.want[r]);
       if (!same && validTerms(give, want)) out.push({ type: 'counter_trade', player, give, want });
     }
   }
@@ -212,8 +215,8 @@ function mainActions(state: GameState, player: PlayerId): Action[] {
     for (let partner = 0; partner < PLAYER_COUNT; partner++) {
       if (
         t.responses[partner] === 'accept' &&
-        canPay(me.hand, t.give) &&
-        canPay(pstate(state, partner as PlayerId).hand, t.want)
+        holds(state, player, t.give, t.giveCom) &&
+        holds(state, partner as PlayerId, t.want, t.wantCom)
       )
         out.push({ type: 'confirm_trade', player, partner: partner as PlayerId });
     }

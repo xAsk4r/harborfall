@@ -82,6 +82,8 @@ export function handKey(cards: Hand, com: CommodityHand | undefined): string {
   return `hand:${parts.join(',')}`;
 }
 
+const isCommodity = (k: string): boolean => k === 'fabric' || k === 'ingot' || k === 'scroll';
+
 const v = (id: number): Step => ({ kind: 'vertex', id });
 const edge = (id: number): Step => ({ kind: 'edge', id });
 const hex = (id: number): Step => ({ kind: 'hex', id });
@@ -144,6 +146,8 @@ export function stepsOf(a: Action): Step[] {
           return [opt(`res:${a.resource}`)];
         case 'guild_claim':
           return [opt(`com:${a.commodity}`)];
+        case 'trade_winds':
+          return [opt(isCommodity(a.kind) ? `com:${a.kind}` : `res:${a.kind}`)];
         case 'grand_broker':
         case 'informant':
         case 'turncoat':

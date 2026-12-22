@@ -24,21 +24,21 @@
   "mode": "expansion",
   "seed": 1,
   "actions": 431,
-  "log": "1ef44cc7d0f800",
+  "log": "0227998d6d6ea0",
   "state": "0c425abe252b47"
  },
  {
   "mode": "expansion",
   "seed": 2,
-  "actions": 915,
-  "log": "1427ebda6d7899",
-  "state": "0ef3ce33fac5bd"
+  "actions": 588,
+  "log": "1259ff076c3264",
+  "state": "06c849d72ab6a2"
  },
  {
   "mode": "expansion",
   "seed": 3,
-  "actions": 464,
-  "log": "04c0bca859bcec",
-  "state": "1d92c69e7e73b4"
+  "actions": 533,
+  "log": "0119bda4a3059a",
+  "state": "01c6bc096ec3db"
  }
 ]

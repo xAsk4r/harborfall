@@ -58,6 +58,25 @@ const of = <T extends Action['type']>(
 const one = (r: Resource): Hand => ({ ...zero(), [r]: 1 });
 const paid = (have: Hand, need: Hand): boolean => RESOURCES.every((r) => have[r] >= need[r]);
 
+/** An offer with commodity cards: take it when the goal and the improvements come out ahead. */
+function commodityReply(view: PlayerView, offer: TradeOffer, c: Ctx): TradeResponse {
+  const held = view.myCommodities;
+  const COMS = ['fabric', 'ingot', 'scroll'] as const;
+  if (held === undefined || COMS.some((k) => held[k] < (offer.wantCom?.[k] ?? 0))) return 'reject';
+  const hasCity = view.vertices.some((b) => b?.owner === view.viewer && b.kind === 'city');
+  const out = COMS.reduce((n, k) => n + (offer.wantCom?.[k] ?? 0), 0);
+  // without a city a commodity buys nothing
+  const got = hasCity ? COMS.reduce((n, k) => n + (offer.giveCom?.[k] ?? 0), 0) : 0;
+  const goal = pickGoal(c);
+  let resources = 0;
+  if (goal !== null) {
+    const after: Hand = { ...view.me.hand };
+    for (const r of RESOURCES) after[r] += offer.give[r] - offer.want[r];
+    resources = missingCount(goal.cost, view.me.hand) - missingCount(goal.cost, after);
+  }
+  return resources * 1.5 + got - out > 0 ? 'accept' : 'reject';
+}
+
 function maxBy<T>(xs: readonly T[], f: (x: T) => number): T | undefined {
   let best: T | undefined;
   let top = -Infinity;
@@ -322,6 +341,8 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
       const leader =
         view.sea === undefined ? w.tradeLeaderVp : view.sea.target - w.sea.leaderMargin;
       if (!paid(hand, offer.want) || publicVp(view, offer.from) >= leader) return 'reject';
+      if (offer.giveCom !== undefined || offer.wantCom !== undefined)
+        return commodityReply(view, offer, makeCtx(view, w, performance.now() + budget));
       const goal = pickGoal(makeCtx(view, w, performance.now() + budget));
       if (goal === null) return 'reject';
       const after: Hand = { ...hand };

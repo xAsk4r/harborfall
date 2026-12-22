@@ -33,6 +33,7 @@ import {
   type DevCard,
   type GameEvent,
   type GameState,
+  type CommodityHand,
   type Hand,
   type PlayerId,
   type Resource,
@@ -709,6 +710,8 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
             from: tr.from,
             give: tr.give,
             want: tr.want,
+            giveCom: tr.giveCom,
+            wantCom: tr.wantCom,
             canAccept: legal.some((a) => a.type === 'accept_trade'),
             counters: counters.map((c) => ({ give: c.give, want: c.want })),
           },
@@ -741,6 +744,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     ) as Record<Resource, number>;
     return {
       hand: me.hand,
+      ...(state.exp === undefined ? {} : { commodities: state.exp.commodities[viewer] }),
       bank: {
         options: legal.flatMap((a) =>
           a.type === 'bank_trade' ? [{ give: a.give, receive: a.receive }] : [],
@@ -752,6 +756,8 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
           ? {
               give: tr.give,
               want: tr.want,
+              giveCom: tr.giveCom,
+              wantCom: tr.wantCom,
               countered: tr.countered,
               answers: PLAYER_IDS.filter((p) => p !== viewer).map((id) => ({
                 id,
@@ -776,8 +782,17 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
             void run();
           }
         },
-        propose: (give: Hand, want: Hand) => {
-          const err = commit({ type: 'propose_trade', player: human, give, want });
+        propose: (give: Hand, want: Hand, giveCom: CommodityHand, wantCom: CommodityHand) => {
+          // empty commodity parts stay out of the action, so base games are unchanged
+          const some = (h: CommodityHand) => Object.values(h).some((n) => n > 0);
+          const err = commit({
+            type: 'propose_trade',
+            player: human,
+            give,
+            want,
+            ...(some(giveCom) ? { giveCom } : {}),
+            ...(some(wantCom) ? { wantCom } : {}),
+          });
           if (err) return errorText(err.code);
           void run();
           return null;

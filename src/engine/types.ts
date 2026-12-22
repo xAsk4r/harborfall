@@ -122,6 +122,9 @@ export interface TradeOffer {
   /** What the active player gives / wants. */
   readonly give: Hand;
   readonly want: Hand;
+  /** Commodity cards in the offer (expansion). Absent when none, so base states keep their shape. */
+  readonly giveCom?: CommodityHand;
+  readonly wantCom?: CommodityHand;
   readonly responses: readonly ('accept' | 'reject' | null)[];
   readonly countered: boolean;
 }
@@ -164,6 +167,8 @@ export type Action =
       readonly player: PlayerId;
       readonly give: Hand;
       readonly want: Hand;
+      readonly giveCom?: CommodityHand;
+      readonly wantCom?: CommodityHand;
     }
   | { readonly type: 'accept_trade'; readonly player: PlayerId }
   | { readonly type: 'reject_trade'; readonly player: PlayerId }
@@ -172,6 +177,8 @@ export type Action =
       readonly player: PlayerId;
       readonly give: Hand;
       readonly want: Hand;
+      readonly giveCom?: CommodityHand;
+      readonly wantCom?: CommodityHand;
     }
   | { readonly type: 'confirm_trade'; readonly player: PlayerId; readonly partner: PlayerId }
   | { readonly type: 'cancel_trade'; readonly player: PlayerId }
@@ -244,7 +251,6 @@ export type BoonPlay =
   | {
       readonly card:
         | 'scaffold'
-        | 'trade_winds'
         | 'canal_works'
         | 'deep_shaft'
         | 'paved_way'
@@ -259,6 +265,8 @@ export type BoonPlay =
   /** One resource per opponent, in turn order from the player's left. */
   | { readonly card: 'dock_levy'; readonly offers: readonly Resource[] }
   | { readonly card: 'guild_claim'; readonly commodity: Commodity }
+  /** Merchant Fleet: the one resource or commodity traded 2:1 this turn. */
+  | { readonly card: 'trade_winds'; readonly kind: Resource | Commodity }
   | { readonly card: 'grand_broker' | 'informant' | 'turncoat'; readonly target: PlayerId }
   | { readonly card: 'caravan' | 'tax_collector'; readonly hex: number }
   | { readonly card: 'envoy'; readonly edge: number };

@@ -230,9 +230,9 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
       return next;
     }
     case 'trade_winds':
-      // every resource and commodity trades 2:1 with the bank for the rest of the turn
-      if (x.turnFx.winds.length > 0) return no('a Merchant Fleet is already in use this turn');
-      return withExp(s, { turnFx: { ...x.turnFx, winds: [...allCards] } });
+      // the chosen card trades 2:1 with the bank for the rest of the turn
+      if (x.turnFx.winds.includes(a.kind)) return no('that card already trades 2:1 this turn');
+      return withExp(s, { turnFx: { ...x.turnFx, winds: [...x.turnFx.winds, a.kind] } });
     case 'caravan': {
       const hex = s.board.hexes[a.hex];
       if (
@@ -362,7 +362,6 @@ function candidates(s: GameState, p: PlayerId, card: Play['card']): BoonPlay[] {
         [1, 2, 3, 4, 5, 6].map((d2) => ({ card, dice: [d1, d2] as const })),
       );
     case 'scaffold':
-    case 'trade_winds':
     case 'canal_works':
     case 'deep_shaft':
     case 'paved_way':
@@ -403,6 +402,8 @@ function candidates(s: GameState, p: PlayerId, card: Play['card']): BoonPlay[] {
       return RESOURCES.map((resource) => ({ card, resource }));
     case 'guild_claim':
       return COMMODITIES.map((commodity) => ({ card, commodity }));
+    case 'trade_winds':
+      return allCards.map((kind) => ({ card, kind }));
     case 'grand_broker':
     case 'informant':
     case 'turncoat':

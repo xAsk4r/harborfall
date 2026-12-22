@@ -1,5 +1,4 @@
 import {
-  COMMODITIES,
   RESOURCES,
   TERRAIN_RESOURCE,
   topologyFor,
@@ -204,9 +203,11 @@ function boonValue(view: PlayerView, c: Ctx, a: Play, lack: Hand): number {
       return (owner === undefined ? 5 : 6) + 0.2 * pips;
     }
     case 'trade_winds': {
-      const spare =
-        RESOURCES.some((r) => hand[r] >= 3) || COMMODITIES.some((k) => commodity(view, k) >= 3);
-      return spare && RESOURCES.some((r) => lack[r] > 0) ? 3 : 0;
+      // worth it for the card held most of, when something is still missing
+      const spare = (RESOURCES as readonly string[]).includes(a.kind)
+        ? hand[a.kind as Resource] - lack[a.kind as Resource]
+        : commodity(view, a.kind as Commodity);
+      return spare >= 2 && RESOURCES.some((r) => lack[r] > 0) ? 3 + 0.1 * spare : 0;
     }
     case 'harvest_claim': {
       const opp = sumOthers(view, (o) => o.handCount);

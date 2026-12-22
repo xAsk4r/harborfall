@@ -356,7 +356,7 @@ export const ar = {
   'boon.caravan.text':
     'ضع القافلة على أرض مجاورة لك: تبادل موردها 2 مقابل 1، ونقطة نصر ما دامت معك',
   'boon.trade_winds.name': 'رياح التجارة',
-  'boon.trade_winds.text': 'بادل أي مورد أو سلعة مع البنك 2 مقابل 1 حتى نهاية الدور',
+  'boon.trade_winds.text': 'اختر مورداً أو سلعة واحدة، وبادلها مع البنك 2 مقابل 1 حتى نهاية الدور',
   'boon.harvest_claim.name': 'حق المحصول',
   'boon.harvest_claim.text': 'سمِّ مورداً: يعطيك كل خصم اثنين منه أو ما يملك',
   'boon.guild_claim.name': 'حق النقابة',

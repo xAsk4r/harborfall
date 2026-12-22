@@ -172,8 +172,13 @@ export function plentyDialog(
 }
 
 // ---------- trade ----------
+const COMS = ['fabric', 'ingot', 'scroll'] as const;
+const zeroCom = (): CommodityHand => ({ fabric: 0, ingot: 0, scroll: 0 });
+
 export interface TradeModel {
   readonly hand: Hand;
+  /** The viewer's commodity cards; absent in a base game. */
+  readonly commodities?: CommodityHand;
   /** Bank/harbor swaps the engine lists as legal, with the price for each give. */
   readonly bank: {
     readonly options: readonly { give: Resource; receive: Resource }[];
@@ -183,6 +188,8 @@ export interface TradeModel {
   readonly offer: null | {
     readonly give: Hand;
     readonly want: Hand;
+    readonly giveCom?: CommodityHand | undefined;
+    readonly wantCom?: CommodityHand | undefined;
     readonly countered: boolean;
     readonly answers: readonly { id: PlayerId; answer: 'accept' | 'reject' | null }[];
     readonly confirmable: readonly PlayerId[];
@@ -192,7 +199,7 @@ export interface TradeModel {
 export interface TradeHandlers {
   bank(give: Resource, receive: Resource): void;
   /** Returns an Arabic error message when the engine refused the offer. */
-  propose(give: Hand, want: Hand): string | null;
+  propose(give: Hand, want: Hand, giveCom: CommodityHand, wantCom: CommodityHand): string | null;
   confirm(partner: PlayerId): void;
   cancel(): void;
 }
@@ -205,6 +212,8 @@ export class TradeDialog {
   private bankGet: Resource | null = null;
   private give = zeroHand();
   private want = zeroHand();
+  private giveCom = zeroCom();
+  private wantCom = zeroCom();
   private error = '';
 
   constructor(
@@ -369,7 +378,36 @@ export class TradeDialog {
         ),
       );
     }
+    const com = model.commodities;
+    if (com !== undefined) {
+      for (const c of COMS)
+        modal.body.append(
+          h(
+            'div',
+            { cls: 'give' },
+            stepper(c, this.giveCom[c], com[c], (n) => {
+              this.giveCom = { ...this.giveCom, [c]: n };
+              if (n > 0) this.wantCom = { ...this.wantCom, [c]: 0 };
+              this.render();
+            }),
+          ),
+        );
+    }
     modal.body.append(h('h3', { text: t('trade.get') }));
+    if (com !== undefined) {
+      for (const c of COMS)
+        modal.body.append(
+          h(
+            'div',
+            { cls: 'want' },
+            stepper(c, this.wantCom[c], 9, (n) => {
+              this.wantCom = { ...this.wantCom, [c]: n };
+              if (n > 0) this.giveCom = { ...this.giveCom, [c]: 0 };
+              this.render();
+            }),
+          ),
+        );
+    }
     for (const r of RESOURCES) {
       modal.body.append(
         h(
@@ -387,7 +425,7 @@ export class TradeDialog {
       button(
         t('trade.propose'),
         () => {
-          this.error = this.cb.propose(this.give, this.want) ?? '';
+          this.error = this.cb.propose(this.give, this.want, this.giveCom, this.wantCom) ?? '';
           if (this.error) this.render();
         },
         'btn primary',
@@ -405,10 +443,13 @@ export class TradeDialog {
         text: counter
           ? t('trade.counterTitle', {
               name: playerName(counter.id),
-              give: fmtHand(o.give),
-              want: fmtHand(o.want),
+              give: fmtHand(o.give, o.giveCom),
+              want: fmtHand(o.want, o.wantCom),
             })
-          : t('trade.statusTitle', { give: fmtHand(o.give), want: fmtHand(o.want) }),
+          : t('trade.statusTitle', {
+              give: fmtHand(o.give, o.giveCom),
+              want: fmtHand(o.want, o.wantCom),
+            }),
       }),
       h('h3', { text: t('trade.responses') }),
     );
@@ -447,6 +488,8 @@ export interface IncomingModel {
   readonly from: PlayerId;
   readonly give: Hand;
   readonly want: Hand;
+  readonly giveCom?: CommodityHand | undefined;
+  readonly wantCom?: CommodityHand | undefined;
   readonly canAccept: boolean;
   readonly counters: readonly { give: Hand; want: Hand }[];
 }
@@ -460,7 +503,10 @@ export function incomingTradeDialog(
   modal.body.append(
     h('p', {
       cls: 'offer',
-      text: t('trade.incoming', { give: fmtHand(m.give), want: fmtHand(m.want) }),
+      text: t('trade.incoming', {
+        give: fmtHand(m.give, m.giveCom),
+        want: fmtHand(m.want, m.wantCom),
+      }),
     }),
   );
   const ok = button(t('trade.accept'), () => cb.accept(), 'btn primary', {
