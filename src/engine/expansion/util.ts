@@ -1,4 +1,4 @@
-import { TOPOLOGY } from '../topology';
+import { topologyFor } from '../topology';
 import { nextInt } from '../rng';
 import { handTotal } from '../state';
 import {
@@ -81,9 +81,9 @@ export function reachable(s: GameState, owner: PlayerId, from: number): Set<numb
   const queue = [from];
   while (queue.length > 0) {
     const v = queue.shift() as number;
-    for (const e of TOPOLOGY.vertexEdges[v] as readonly number[]) {
+    for (const e of topologyFor(s.board).vertexEdges[v] as readonly number[]) {
       if (s.edges[e] !== owner) continue;
-      const [a, b] = TOPOLOGY.edgeVertices[e] as readonly [number, number];
+      const [a, b] = topologyFor(s.board).edgeVertices[e] as readonly [number, number];
       const w = a === v ? b : a;
       if (seen.has(w)) continue;
       seen.add(w);

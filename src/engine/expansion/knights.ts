@@ -1,6 +1,6 @@
 import { updateLongestRoad } from '../awards';
 import { canPay, changePhase, fail, payBank, stealVictims, type StepResult } from '../core';
-import { HEX_COUNT, TOPOLOGY } from '../topology';
+import { topologyFor } from '../topology';
 import type { Action, GameEvent, GameState, PlayerId } from '../types';
 import {
   ACTIVATE_COST,
@@ -31,7 +31,11 @@ export function buildKnight(s: GameState, a: Of<'build_knight'>): StepResult {
   const bad = guard(s, a.player);
   if (bad) return bad;
   if (!vertexEmpty(s, a.vertex)) return fail('OCCUPIED', 'that intersection is taken');
-  if (!(TOPOLOGY.vertexEdges[a.vertex] as readonly number[]).some((e) => s.edges[e] === a.player))
+  if (
+    !(topologyFor(s.board).vertexEdges[a.vertex] as readonly number[]).some(
+      (e) => s.edges[e] === a.player,
+    )
+  )
     return fail('NOT_CONNECTED', 'a knight must stand next to one of your roads');
   if (countAt(s, a.player, 1) >= KNIGHTS_PER_LEVEL)
     return fail('NO_PIECES', 'no basic knights left');
@@ -179,9 +183,9 @@ export function chaseRobber(s: GameState, a: Of<'chase_robber'>): StepResult {
   if (!X(s).attacked) return fail('EXPANSION_RULE', 'the robber is locked until the first attack');
   const k = actor(s, a.player, a.from);
   if (!isKnight(k)) return k;
-  if (!(TOPOLOGY.vertexHexes[a.from] as readonly number[]).includes(s.robber))
+  if (!(topologyFor(s.board).vertexHexes[a.from] as readonly number[]).includes(s.robber))
     return fail('EXPANSION_RULE', 'the robber is not next to this knight');
-  if (a.hex === s.robber || a.hex < 0 || a.hex >= HEX_COUNT)
+  if (a.hex === s.robber || a.hex < 0 || a.hex >= s.board.hexes.length)
     return fail('BAD_ROBBER_MOVE', 'robber must move to a different hex');
   const events: GameEvent[] = [{ type: 'robber_moved', player: a.player, hex: a.hex }];
   let next = replace({ ...s, robber: a.hex, robberReturn: 'main' }, a.from, {

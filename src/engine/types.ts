@@ -47,6 +47,8 @@ export interface Harbor {
 export interface Board {
   readonly hexes: readonly HexTile[];
   readonly harbors: readonly Harbor[];
+  /** Id of the map whose layout the board uses; absent on the base board. */
+  readonly map?: string;
 }
 
 export interface Building {

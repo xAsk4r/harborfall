@@ -1,4 +1,4 @@
-import { TOPOLOGY } from './topology';
+import { topologyFor } from './topology';
 import { PLAYER_COUNT } from './state';
 import { player } from './core';
 import type { GameEvent, GameState, PlayerId } from './types';
@@ -15,16 +15,20 @@ export function longestRoadLength(state: GameState, p: PlayerId): number {
     const b = state.vertices[v];
     if (len > 0 && b !== null && b !== undefined && b.owner !== p) return; // cannot pass through
     if (len > 0 && state.exp?.knights.some((k) => k.vertex === v && k.owner !== p)) return;
-    for (const e of TOPOLOGY.vertexEdges[v] as readonly number[]) {
+    for (const e of topologyFor(state.board).vertexEdges[v] as readonly number[]) {
       if (state.edges[e] !== p || used[e]) continue;
       used[e] = true;
-      const [a, c] = TOPOLOGY.edgeVertices[e] as readonly [number, number];
+      const [a, c] = topologyFor(state.board).edgeVertices[e] as readonly [number, number];
       walk(a === v ? c : a, len + 1);
       used[e] = false;
     }
   };
   for (let v = 0; v < state.vertices.length; v++) {
-    if ((TOPOLOGY.vertexEdges[v] as readonly number[]).some((e) => state.edges[e] === p))
+    if (
+      (topologyFor(state.board).vertexEdges[v] as readonly number[]).some(
+        (e) => state.edges[e] === p,
+      )
+    )
       walk(v, 0);
   }
   return best;

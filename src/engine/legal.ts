@@ -8,7 +8,7 @@ import {
   vertexFreeForSettlement,
 } from './core';
 import { PLAYER_COUNT, emptyHand } from './state';
-import { EDGE_COUNT, HEX_COUNT, TOPOLOGY, VERTEX_COUNT } from './topology';
+import { topologyFor } from './topology';
 import { expansionLegal } from './expansion/legal';
 import { validTerms } from './trade';
 import {
@@ -71,12 +71,12 @@ function baseLegalActions(state: GameState, player: PlayerId): Action[] {
     case 'setup_backward': {
       const from = state.setup.pendingRoadFrom;
       if (from === null) {
-        for (let v = 0; v < VERTEX_COUNT; v++) {
+        for (let v = 0; v < state.vertices.length; v++) {
           if (vertexFreeForSettlement(state, v))
             out.push({ type: 'place_setup_settlement', player, vertex: v });
         }
       } else {
-        for (const edge of TOPOLOGY.vertexEdges[from] as readonly number[]) {
+        for (const edge of topologyFor(state.board).vertexEdges[from] as readonly number[]) {
           if (state.edges[edge] === null) out.push({ type: 'place_setup_road', player, edge });
         }
       }
@@ -85,12 +85,12 @@ function baseLegalActions(state: GameState, player: PlayerId): Action[] {
     case 'roll':
       return [{ type: 'roll_dice', player }, ...devPlays(state, player, ['knight'])];
     case 'road_building':
-      for (let edge = 0; edge < EDGE_COUNT; edge++) {
+      for (let edge = 0; edge < state.edges.length; edge++) {
         if (checkRoad(state, player, edge) === null) out.push({ type: 'build_road', player, edge });
       }
       return out;
     case 'move_robber':
-      for (let hex = 0; hex < HEX_COUNT; hex++) {
+      for (let hex = 0; hex < state.board.hexes.length; hex++) {
         if (hex !== state.robber) out.push({ type: 'move_robber', player, hex });
       }
       return out;
@@ -166,18 +166,18 @@ function mainActions(state: GameState, player: PlayerId): Action[] {
   const me = pstate(state, player);
   const out: Action[] = [{ type: 'end_turn', player }];
   if (canPay(me.hand, COST.road)) {
-    for (let edge = 0; edge < EDGE_COUNT; edge++) {
+    for (let edge = 0; edge < state.edges.length; edge++) {
       if (checkRoad(state, player, edge) === null) out.push({ type: 'build_road', player, edge });
     }
   }
   if (canPay(me.hand, COST.settlement)) {
-    for (let vertex = 0; vertex < VERTEX_COUNT; vertex++) {
+    for (let vertex = 0; vertex < state.vertices.length; vertex++) {
       if (checkSettlement(state, player, vertex) === null)
         out.push({ type: 'build_settlement', player, vertex });
     }
   }
   if (canPay(me.hand, COST.city)) {
-    for (let vertex = 0; vertex < VERTEX_COUNT; vertex++) {
+    for (let vertex = 0; vertex < state.vertices.length; vertex++) {
       if (checkCity(state, player, vertex) === null)
         out.push({ type: 'build_city', player, vertex });
     }

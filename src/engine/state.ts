@@ -2,7 +2,7 @@ import { desertIndex, generateBoard } from './boardGen';
 import { createExpansion } from './expansion/setup';
 import { CAPITAL_BONUS, CARAVAN_VP } from './expansion/types';
 import { seedToState, shuffle } from './rng';
-import { EDGE_COUNT, VERTEX_COUNT } from './topology';
+import { topologyFor } from './topology';
 import {
   RESOURCES,
   type DevCard,
@@ -96,6 +96,7 @@ export function createGame(options: CreateGameOptions): GameState {
     knightsPlayed: 0,
   }));
 
+  const topo = topologyFor(board);
   return {
     v: 1,
     rng: rngOut,
@@ -105,8 +106,8 @@ export function createGame(options: CreateGameOptions): GameState {
     setup: { step: 0, pendingRoadFrom: null },
     board,
     robber: desertIndex(board),
-    vertices: Array.from({ length: VERTEX_COUNT }, () => null),
-    edges: Array.from({ length: EDGE_COUNT }, () => null),
+    vertices: Array.from({ length: topo.vertexPos.length }, () => null),
+    edges: Array.from({ length: topo.edgeVertices.length }, () => null),
     bank: bankHand(),
     devDeck,
     players,

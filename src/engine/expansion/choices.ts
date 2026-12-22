@@ -9,7 +9,7 @@ import {
   type Hand,
   type PlayerId,
 } from '../types';
-import { TOPOLOGY, VERTEX_COUNT } from '../topology';
+import { topologyFor } from '../topology';
 import { afterSeven, continueAfterChoice } from './dice';
 import { pillageAction } from './raiders';
 import { BOON_HAND_LIMIT } from './progressCards';
@@ -199,10 +199,12 @@ export function surrenderKnight(s: GameState, a: Of<'surrender_knight'>): StepRe
   const free = (lv: number) =>
     knightsOf(next, c.by).filter((x) => x.level === lv).length < KNIGHTS_PER_LEVEL;
   const level = free(k.level) ? k.level : free(1) ? 1 : null;
-  const options = [...Array(VERTEX_COUNT).keys()].filter(
+  const options = [...Array(s.vertices.length).keys()].filter(
     (v) =>
       vertexEmpty(next, v) &&
-      (TOPOLOGY.vertexEdges[v] as readonly number[]).some((e) => next.edges[e] === c.by),
+      (topologyFor(s.board).vertexEdges[v] as readonly number[]).some(
+        (e) => next.edges[e] === c.by,
+      ),
   );
   if (level === null || options.length === 0) return { state: settle(next, null, events), events };
   const knight: Knight = {

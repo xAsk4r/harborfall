@@ -1,5 +1,5 @@
 import { canPay } from '../core';
-import { TOPOLOGY, VERTEX_COUNT } from '../topology';
+import { topologyFor } from '../topology';
 import { RESOURCES, type Action, type GameState, type Hand, type PlayerId } from '../types';
 import { choiceActor } from './choices';
 import { exchangeRatio, improveBlock } from './improvements';
@@ -75,10 +75,10 @@ function mainExtras(s: GameState, p: PlayerId): Action[] {
     canPay(me.hand, KNIGHT_COST) &&
     mine.filter((k) => k.level === 1).length < KNIGHTS_PER_LEVEL
   ) {
-    for (let v = 0; v < VERTEX_COUNT; v++) {
+    for (let v = 0; v < s.vertices.length; v++) {
       if (
         vertexEmpty(s, v) &&
-        (TOPOLOGY.vertexEdges[v] as readonly number[]).some((e) => s.edges[e] === p)
+        (topologyFor(s.board).vertexEdges[v] as readonly number[]).some((e) => s.edges[e] === p)
       )
         out.push({ type: 'build_knight', player: p, vertex: v });
     }
@@ -102,7 +102,10 @@ function mainExtras(s: GameState, p: PlayerId): Action[] {
         if (foe === null || (foe.owner !== p && foe.level < k.level))
           out.push({ type: 'move_knight', player: p, from: k.vertex, to });
       }
-      if (x.attacked && (TOPOLOGY.vertexHexes[k.vertex] as readonly number[]).includes(s.robber)) {
+      if (
+        x.attacked &&
+        (topologyFor(s.board).vertexHexes[k.vertex] as readonly number[]).includes(s.robber)
+      ) {
         for (let hex = 0; hex < s.board.hexes.length; hex++)
           if (hex !== s.robber) out.push({ type: 'chase_robber', player: p, from: k.vertex, hex });
       }

@@ -13,7 +13,15 @@ export {
 export * from './expansion/index';
 export { hashState, canonicalJson } from './hash';
 export { generateBoard, validateBoard } from './boardGen';
-export { TOPOLOGY, VERTEX_COUNT, EDGE_COUNT, HEX_COUNT } from './topology';
+export {
+  TOPOLOGY,
+  VERTEX_COUNT,
+  EDGE_COUNT,
+  HEX_COUNT,
+  buildTopology,
+  topologyFor,
+  type Topology,
+} from './topology';
 export { checkInvariants } from './invariants';
 export { longestRoadLength } from './awards';
 export { nextInt } from './rng';

@@ -1,4 +1,4 @@
-import { TOPOLOGY } from './topology';
+import { topologyFor } from './topology';
 import { TERRAIN_RESOURCE, handTotal, setAt } from './state';
 import {
   RESOURCES,
@@ -62,7 +62,7 @@ export function payBank(state: GameState, id: PlayerId, cost: Hand): GameState {
 /** A settlement may be placed on an empty vertex with no building on a neighbouring vertex. */
 export function vertexFreeForSettlement(state: GameState, v: number): boolean {
   if (state.vertices[v] !== null) return false;
-  return (TOPOLOGY.vertexNeighbors[v] as readonly number[]).every(
+  return (topologyFor(state.board).vertexNeighbors[v] as readonly number[]).every(
     (n) => state.vertices[n] === null,
   );
 }
@@ -70,7 +70,7 @@ export function vertexFreeForSettlement(state: GameState, v: number): boolean {
 /** Opponents with a building on the hex and at least one card. */
 export function stealVictims(state: GameState, hex: number, thief: PlayerId): PlayerId[] {
   const found: PlayerId[] = [];
-  for (const v of TOPOLOGY.hexVertices[hex] as readonly number[]) {
+  for (const v of topologyFor(state.board).hexVertices[hex] as readonly number[]) {
     const b = state.vertices[v];
     if (b === null || b === undefined || b.owner === thief || found.includes(b.owner)) continue;
     const comm = state.exp?.commodities[b.owner];

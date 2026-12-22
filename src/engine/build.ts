@@ -11,7 +11,7 @@ import {
   type StepResult,
 } from './core';
 import { setAt } from './state';
-import { TOPOLOGY } from './topology';
+import { topologyFor } from './topology';
 import type { Action, ErrorCode, GameEvent, GameState, PlayerId } from './types';
 
 type Check = { code: ErrorCode; message: string } | null;
@@ -23,13 +23,15 @@ function connects(state: GameState, p: PlayerId, v: number): boolean {
   if (b !== null && b !== undefined) return b.owner === p;
   const k = state.exp?.knights.find((x) => x.vertex === v);
   if (k !== undefined && k.owner !== p) return false; // an enemy knight blocks the way
-  return (TOPOLOGY.vertexEdges[v] as readonly number[]).some((e) => state.edges[e] === p);
+  return (topologyFor(state.board).vertexEdges[v] as readonly number[]).some(
+    (e) => state.edges[e] === p,
+  );
 }
 
 export function checkRoad(state: GameState, p: PlayerId, edge: number): Check {
   if (state.edges[edge] !== null) return err('OCCUPIED', 'edge occupied');
   if (player(state, p).piecesLeft.road <= 0) return err('NO_PIECES', 'no roads left');
-  const ends = TOPOLOGY.edgeVertices[edge] as readonly [number, number];
+  const ends = topologyFor(state.board).edgeVertices[edge] as readonly [number, number];
   if (!ends.some((v) => connects(state, p, v)))
     return err('NOT_CONNECTED', 'road must connect to your network');
   return null;
@@ -42,7 +44,11 @@ export function checkSettlement(state: GameState, p: PlayerId, v: number): Check
   if (!vertexFreeForSettlement(state, v))
     return err('DISTANCE_RULE', 'too close to another settlement');
   if (player(state, p).piecesLeft.settlement <= 0) return err('NO_PIECES', 'no settlements left');
-  if (!(TOPOLOGY.vertexEdges[v] as readonly number[]).some((e) => state.edges[e] === p))
+  if (
+    !(topologyFor(state.board).vertexEdges[v] as readonly number[]).some(
+      (e) => state.edges[e] === p,
+    )
+  )
     return err('NOT_CONNECTED', 'settlement must touch your road');
   return null;
 }

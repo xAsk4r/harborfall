@@ -1,7 +1,7 @@
 import { changePhase, fail, type StepResult } from '../core';
 import { nextInt, rollDie } from '../rng';
 import { TERRAIN_RESOURCE } from '../state';
-import { TOPOLOGY } from '../topology';
+import { topologyFor } from '../topology';
 import {
   PLAYER_IDS,
   RESOURCES,
@@ -50,7 +50,7 @@ function produce(
     if (hex.token !== total || h === state.robber) return;
     const base = TERRAIN_RESOURCE[hex.terrain];
     if (base === null) return;
-    for (const v of TOPOLOGY.hexVertices[h] as readonly number[]) {
+    for (const v of topologyFor(state.board).hexVertices[h] as readonly number[]) {
       const b = state.vertices[v];
       if (b === null || b === undefined) continue;
       if (b.kind === 'settlement') {

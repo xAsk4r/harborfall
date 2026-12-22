@@ -1,7 +1,7 @@
 import { updateLongestRoad } from '../awards';
 import { anyRoadSpot } from '../build';
 import { changePhase, stealVictims, type StepResult } from '../core';
-import { HEX_COUNT, TOPOLOGY } from '../topology';
+import { topologyFor } from '../topology';
 import { TERRAIN_RESOURCE, setAt, victoryPoints } from '../state';
 import {
   PLAYER_IDS,
@@ -50,7 +50,9 @@ const others = (s: GameState, p: PlayerId): PlayerId[] =>
   PLAYER_IDS.map((i) => ((p + i) % PLAYER_IDS.length) as PlayerId).filter((o) => o !== p);
 
 const touchesMine = (s: GameState, p: PlayerId, hex: number): boolean =>
-  (TOPOLOGY.hexVertices[hex] as readonly number[]).some((v) => s.vertices[v]?.owner === p);
+  (topologyFor(s.board).hexVertices[hex] as readonly number[]).some(
+    (v) => s.vertices[v]?.owner === p,
+  );
 
 /** Moves `n` cards of one kind straight from one player to another. */
 const transfer = (s: GameState, from: PlayerId, to: PlayerId, card: Card, n: number): GameState =>
@@ -75,11 +77,13 @@ const prompt = (s: GameState, choice: Choice, ev: GameEvent[]): GameState =>
 function openRoad(s: GameState, e: number): boolean {
   const owner = s.edges[e];
   if (owner === null || owner === undefined) return false;
-  return (TOPOLOGY.edgeVertices[e] as readonly number[]).some(
+  return (topologyFor(s.board).edgeVertices[e] as readonly number[]).some(
     (v) =>
       s.vertices[v]?.owner !== owner &&
       knightAt(s, v)?.owner !== owner &&
-      !(TOPOLOGY.vertexEdges[v] as readonly number[]).some((f) => f !== e && s.edges[f] === owner),
+      !(topologyFor(s.board).vertexEdges[v] as readonly number[]).some(
+        (f) => f !== e && s.edges[f] === owner,
+      ),
   );
 }
 
@@ -216,7 +220,7 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
     }
     case 'tax_collector': {
       if (!x.attacked) return no('the robber is locked until the first attack');
-      if (a.hex === s.robber || a.hex < 0 || a.hex >= HEX_COUNT)
+      if (a.hex === s.robber || a.hex < 0 || a.hex >= s.board.hexes.length)
         return no('robber must move to a different hex', 'BAD_ROBBER_MOVE');
       events.push({ type: 'robber_moved', player: p, hex: a.hex });
       let next: GameState = { ...s, robber: a.hex };
@@ -255,7 +259,11 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
     case 'palace_plot': {
       const foe = knightAt(s, a.vertex);
       if (foe === null || foe.owner === p) return no('choose an opponent knight');
-      if (!(TOPOLOGY.vertexEdges[a.vertex] as readonly number[]).some((e) => s.edges[e] === p))
+      if (
+        !(topologyFor(s.board).vertexEdges[a.vertex] as readonly number[]).some(
+          (e) => s.edges[e] === p,
+        )
+      )
         return no('the knight must stand next to one of your roads', 'NOT_CONNECTED');
       const off = withExp(s, { knights: x.knights.filter((k) => k.vertex !== a.vertex) });
       return updateLongestRoad(displace(off, p, foe, a.vertex, events), events);
@@ -306,7 +314,7 @@ export function playBoon(s: GameState, a: Play): StepResult {
 
 /** Parameter candidates for each card; the legal list keeps those `playBoon` accepts. */
 function candidates(s: GameState, p: PlayerId, card: Play['card']): BoonPlay[] {
-  const hexes = Array.from({ length: HEX_COUNT }, (_, i) => i);
+  const hexes = Array.from({ length: s.board.hexes.length }, (_, i) => i);
   const mine = s.vertices.flatMap((b, v) => (b !== null && b.owner === p ? [v] : []));
   switch (card) {
     case 'fate_weaver':

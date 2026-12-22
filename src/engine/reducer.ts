@@ -39,7 +39,7 @@ import {
   proposeTrade,
   rejectTrade,
 } from './trade';
-import { TOPOLOGY } from './topology';
+import { topologyFor } from './topology';
 import {
   RESOURCES,
   type Action,
@@ -79,7 +79,7 @@ function placeSetupSettlement(
   let bank = state.bank;
   if (state.phase === 'setup_backward') {
     const gained: Hand = { wood: 0, brick: 0, wool: 0, grain: 0, ore: 0 };
-    for (const h of TOPOLOGY.vertexHexes[a.vertex] as readonly number[]) {
+    for (const h of topologyFor(state.board).vertexHexes[a.vertex] as readonly number[]) {
       const res = TERRAIN_RESOURCE[state.board.hexes[h]?.terrain ?? 'desert'];
       if (res !== null && bank[res] - gained[res] > 0) gained[res] += 1;
     }
@@ -119,7 +119,7 @@ function placeSetupRoad(
   const from = state.setup.pendingRoadFrom;
   if (from === null) return fail('WRONG_PHASE', 'place a settlement first');
   if (state.edges[a.edge] !== null) return fail('OCCUPIED', 'edge occupied');
-  if (!(TOPOLOGY.vertexEdges[from] as readonly number[]).includes(a.edge))
+  if (!(topologyFor(state.board).vertexEdges[from] as readonly number[]).includes(a.edge))
     return fail('NOT_CONNECTED', 'road must touch the settlement just placed');
   const me = state.players[a.player] as PlayerState;
   if (me.piecesLeft.road <= 0) return fail('NO_PIECES', 'no roads left');
@@ -152,7 +152,7 @@ function produce(state: GameState, total: number, events: GameEvent[]): GameStat
     if (hex.token !== total || h === state.robber) return;
     const res = TERRAIN_RESOURCE[hex.terrain];
     if (res === null) return;
-    for (const v of TOPOLOGY.hexVertices[h] as readonly number[]) {
+    for (const v of topologyFor(state.board).hexVertices[h] as readonly number[]) {
       const b = state.vertices[v];
       if (b === null || b === undefined) continue;
       (owed[b.owner] as Hand)[res] += b.kind === 'city' ? 2 : 1;
@@ -390,7 +390,7 @@ function checkVictory(step: Step, actor: PlayerId): Step {
 
 /** The single mutation path. Never mutates `state`; accepts untrusted input. */
 export function applyAction(state: GameState, action: Action | unknown): ApplyResult {
-  const parsed = parseAction(action);
+  const parsed = parseAction(action, topologyFor(state.board));
   if (!parsed.ok) return parsed;
   if (state.phase === 'game_over') {
     return { ok: false, error: { code: 'GAME_OVER', message: 'the game has ended' } };
