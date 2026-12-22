@@ -6,6 +6,8 @@ import {
   type PlayerId,
   type Resource,
 } from '../engine';
+import { DEFAULT_THEME } from '../render/theme';
+import { confetti } from './confetti';
 import { button, clear, h } from './dom';
 import { fmtHand, playerName, resName, t } from './i18n';
 import type { Settings } from './model';
@@ -696,6 +698,8 @@ export function victoryDialog(m: VictoryModel, cb: { again(): void; menu(): void
     ),
   );
   modal.body.append(table, h('h3', { text: t('victory.rolls') }), chart);
+  const seat = DEFAULT_THEME.players[m.winner];
+  if (seat) confetti(modal.el, [seat.color, seat.light], m.youWon ? 150 : 70);
   modal.footer.append(
     button(t('victory.again'), cb.again, 'btn primary', { attrs: { 'data-act': 'victory-again' } }),
     button(t('victory.menu'), cb.menu, 'btn', { attrs: { 'data-act': 'victory-menu' } }),

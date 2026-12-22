@@ -110,6 +110,9 @@ export const ar = {
   'score.army': 'أكبر جيش',
   'score.cards': 'بطاقات وأوسمة',
 
+  'fx.yourTurn': 'دورك!',
+  'fx.award': '{name} يكسب نقطتين',
+
   'status.setupSettlement': 'ضع مستوطنة على أحد المواضع المضيئة',
   'status.setupRoad': 'ضع طريقاً بجانب مستوطنتك',
   'status.setupRoute': 'ضع طريقاً أو سفينة بجانب مستوطنتك',

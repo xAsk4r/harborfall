@@ -2,6 +2,7 @@ export { Hud } from './hud';
 export { showMenu } from './menu';
 export type { Level, MenuModel, MenuPrefs, Mode } from './menu';
 export { Modal } from './modal';
+export { setMotion } from './motion';
 export {
   TradeDialog,
   discardDialog,
