@@ -58,3 +58,31 @@ describe('save v3 config', () => {
     expect(loadGame().restored?.config.levels).toEqual(['normal', 'normal', 'normal', 'normal']);
   });
 });
+
+describe('save v4 (seafaring)', () => {
+  it('stores the map and replays a seafaring game', () => {
+    let s = createGame({ seed: 4, mode: 'expansion', map: 'fog_reach' });
+    const actions: Action[] = [];
+    for (let i = 0; i < 40; i++) {
+      const a = getLegalActions(s, s.current)[0] as Action;
+      const r = applyAction(s, a);
+      if (!r.ok) throw new Error(r.error.message);
+      s = r.state;
+      actions.push(a);
+    }
+    saveGame(4, actions, s, { levels: ['normal', 'normal', 'normal', 'normal'] });
+    const f = JSON.parse(store.get('harborfall.save.v1') as string) as Record<string, unknown>;
+    expect(f).toMatchObject({ v: 4, map: 'fog_reach' });
+    expect(hashState(loadGame().restored?.state)).toBe(hashState(s));
+    store.set('harborfall.save.v1', JSON.stringify({ ...f, map: 'no_such_map' }));
+    expect(loadGame()).toEqual({ restored: null, present: true });
+  });
+
+  it('writes no map when the module is off', () => {
+    const { s, actions } = play('base', 8);
+    saveGame(4, actions, s, { levels: ['normal', 'normal', 'normal', 'normal'] });
+    const f = JSON.parse(store.get('harborfall.save.v1') as string) as Record<string, unknown>;
+    expect(f['v']).toBe(4);
+    expect('map' in f).toBe(false);
+  });
+});

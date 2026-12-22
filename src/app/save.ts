@@ -27,8 +27,13 @@ export const DEFAULT_CONFIG: GameConfig = {
 };
 
 export interface SaveFile {
-  /** v1 saves (no `mode`) are always base games; v2 stores the mode; v3 adds `config`. */
-  readonly v: 1 | 2 | 3;
+  /**
+   * v1 saves (no `mode`) are always base games; v2 stores the mode; v3 adds `config`; v4 adds `map`
+   * (the seafaring module). Older files have no map, so they migrate to the module being off.
+   */
+  readonly v: 1 | 2 | 3 | 4;
+  /** Present only for seafaring games. */
+  readonly map?: string;
   readonly config?: GameConfig;
   readonly seed: number;
   readonly mode?: GameMode;
@@ -71,10 +76,11 @@ export function saveGame(
   config: GameConfig,
 ): void {
   const file: SaveFile = {
-    v: 3,
+    v: 4,
     config,
     seed,
     mode: state.mode ?? 'base',
+    ...(state.board.map === undefined ? {} : { map: state.board.map }),
     actions,
     state,
     hash: hashState(state),
@@ -107,8 +113,9 @@ export function replay(
   actions: readonly Action[],
   mode: GameMode = 'base',
   config: GameConfig = DEFAULT_CONFIG,
+  map?: string,
 ): Restored | null {
-  let state = createGame({ seed, mode });
+  let state = createGame({ seed, mode, ...(map === undefined ? {} : { map }) });
   const events: GameEvent[][] = [];
   for (const a of actions) {
     const r = applyAction(state, a);
@@ -125,7 +132,8 @@ export function loadGame(): { restored: Restored | null; present: boolean } {
   try {
     const f = JSON.parse(raw) as Partial<SaveFile>;
     if (
-      (f.v !== 1 && f.v !== 2 && f.v !== 3) ||
+      (f.v !== 1 && f.v !== 2 && f.v !== 3 && f.v !== 4) ||
+      (f.map !== undefined && typeof f.map !== 'string') ||
       typeof f.seed !== 'number' ||
       !Array.isArray(f.actions) ||
       !f.state
@@ -136,7 +144,8 @@ export function loadGame(): { restored: Restored | null; present: boolean } {
       f.seed,
       f.actions as Action[],
       f.v !== 1 && f.mode === 'expansion' ? 'expansion' : 'base',
-      f.v === 3 ? parseConfig(f.config) : DEFAULT_CONFIG,
+      f.v === 3 || f.v === 4 ? parseConfig(f.config) : DEFAULT_CONFIG,
+      f.v === 4 ? f.map : undefined,
     );
     if (r === null || hashState(r.state) !== f.hash || hashState(f.state) !== f.hash) {
       return { restored: null, present: true };
