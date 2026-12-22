@@ -596,3 +596,24 @@ never adjacent to known land, and at least 29 start corners.
 | `great_isle`     | a main island (the only start) and four small outer islands                                        | 12 (15)                 |
 | `scattered_keys` | six islands, all open for setup, none dominant; no desert, so the robber starts on a producing hex | 12 (15)                 |
 | `fog_reach`      | two start islands, a small third island (bonus only) and a zone of 30 hidden hexes                 | 12 (15)                 |
+
+## 16. Phase 12: bots for the seafaring module
+
+No engine or rule change. Everything below runs only when `view.sea` exists, so module-off
+decisions are unchanged (bot goldens).
+
+- **Planner** (`src/bots/heuristic/sea.ts`): cheapest path to every corner over states
+  (corner, arrives by road | ship | building). Roads need land, ships need water, no piece beside a
+  hidden hex, foreign buildings and knights block, pirate edges cost extra, and changing between
+  road and ship costs a settlement on the way. Targets are settlement spots (island bonus added)
+  and corners that would turn up hidden hexes. The goal carries the next road or ship.
+- Also there: ship moves (only for a clear gain), longest-route race, gold pick (what the goal
+  lacks), robber against pirate, setup corner and road-or-ship choice, free pieces.
+- **Weights**: heuristic numbers in `DEFAULT_WEIGHTS.sea` (`heuristic/weights.ts`), lookahead
+  numbers in `DEFAULT_EVAL.sea` (`lookahead/evaluate.ts`). Easy and normal differ from hard only
+  through the level configs (`levels.ts`) and the lookahead, as before.
+- **Hard**: `determinize` shuffles the public `hiddenPool` over the hidden hexes; the evaluation
+  adds gold production, pending gold picks, the best thing the own network reaches next and the
+  pirate's standing. Ship moves are not lookahead candidates (only normal's own choice is).
+- **Benchmark**: `npm run bench -- --map <id> --mode base|expansion --matchup a,b,c,d
+--games N --seed S [--from F --out f.json]`, and `--merge a.json,b.json` to join shards.

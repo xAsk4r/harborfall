@@ -39,6 +39,8 @@ export interface Net {
   readonly shipsLeft: number;
   /** Islands that will not pay the bonus again: home islands and those already paid. */
   readonly done: readonly string[];
+  /** No island bonus has been paid to the player yet. */
+  readonly landlocked: boolean;
 }
 
 export function netOf(view: PlayerView): Net {
@@ -55,6 +57,7 @@ export function netOf(view: PlayerView): Net {
     roadsLeft: view.me.piecesLeft.road,
     shipsLeft: SHIPS_PER_PLAYER - sea.ships.filter((o) => o === me).length,
     done: [...(sea.home[me] ?? []), ...(sea.bonus[me] ?? [])],
+    landlocked: (sea.bonus[me]?.length ?? 0) === 0,
   };
 }
 
@@ -216,7 +219,9 @@ export function bestSpot(view: PlayerView, net: Net, r: Reach, c: Ctx): Target |
     const d = r.dist[v] as number;
     if (d > w.sea.maxDist || !isFree(view, v) || islandAt(net.board, v) === null) continue;
     const value =
-      spotScore(view, v, c) * w.settleScore + (bonusAt(net, v) ? w.sea.island : 0) - d * w.sea.dist;
+      spotScore(view, v, c) * w.settleScore +
+      (bonusAt(net, v) ? w.sea.island + (net.landlocked ? w.sea.firstIsland : 0) : 0) -
+      d * w.sea.dist;
     if (best === null || value > best.value)
       best = { v, d, value, step: r.first[v] as Step | null };
   }
@@ -445,7 +450,10 @@ export function setupValue(view: PlayerView, v: number, c: Ctx): number {
       hiddenAt(view.board, u) * w.sea.explore;
     if (prize > 0) best = Math.max(best, prize / (1 + d));
   }
-  return spotScore(view, v, c) + w.sea.coast * best;
+  // a second home island is one less island that can ever pay the bonus
+  const homes = view.sea?.home[view.viewer] ?? [];
+  const spread = home !== null && homes.length > 0 && !homes.includes(home) ? w.sea.spread : 0;
+  return spotScore(view, v, c) + w.sea.coast * best - spread;
 }
 
 /** Setup road or ship: whichever leads to the better spot or frontier. */

@@ -49,6 +49,8 @@ export interface EvalWeights {
     reach: number;
     /** Per point of the pirate's standing (see pirateScore). */
     pirate: number;
+    /** Replaces the lookahead's bonus for the base bot's own choice. */
+    prior: number;
   };
 }
 
@@ -69,7 +71,7 @@ export const DEFAULT_EVAL: EvalWeights = {
   boon: 0.8,
   opponents: 0.5,
   resource: { wood: 1, brick: 1, wool: 0.7, grain: 1.1, ore: 1.1 },
-  sea: { gold: 1.2, reach: 0.5, pirate: 0.3 },
+  sea: { gold: 1.2, reach: 0.5, pirate: 0.3, prior: 4 },
 };
 
 const COM_RES = { forest: 'scroll', pasture: 'fabric', mountains: 'ingot' } as const;

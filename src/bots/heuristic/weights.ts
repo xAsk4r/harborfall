@@ -34,6 +34,10 @@ export interface SeaWeights {
   gold: number;
   /** Extra value of a spot that pays the island bonus. */
   island: number;
+  /** More on top while the player has not been paid any bonus. */
+  firstIsland: number;
+  /** Setup: cost of putting the second building on a different island. */
+  spread: number;
   /** Spot value lost per road or ship needed to reach it. */
   dist: number;
   /** Spots further than this many pieces are ignored. */
@@ -169,13 +173,15 @@ export const DEFAULT_WEIGHTS: Weights = {
   sea: {
     gold: 1.2,
     island: 9,
-    dist: 1.6,
+    firstIsland: 12,
+    spread: 6,
+    dist: 1.2,
     maxDist: 7,
     switchCost: 3,
     pirateCost: 3,
     explore: 2.5,
     frontier: 3,
-    coast: 1,
+    coast: 2,
     route: 8,
     routeReach: 2,
     moveGain: 0.5,
