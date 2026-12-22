@@ -609,6 +609,10 @@ decisions are unchanged (bot goldens).
   and corners that would turn up hidden hexes. The goal is what the plan needs next: a road, a
   ship, or first the settlement where the two are to join (naming the piece beyond it would leave
   the bot holding cards for something it cannot place).
+- **Exploration**: an unexplored corner is worth the hidden hexes it would turn up and, while the
+  hidden island has not paid the player, the share of land left in the public `hiddenPool` times
+  `sea.prize` island bonuses, less the distance. Without that second part no bot explored in a
+  game without expansion (home spots and cities always scored higher).
 - Also there: ship moves (only for a clear gain), longest-route race, gold pick (what the goal
   lacks), robber against pirate, setup corner and road-or-ship choice, free pieces.
 - **Weights**: heuristic numbers in `DEFAULT_WEIGHTS.sea` (`heuristic/weights.ts`), lookahead

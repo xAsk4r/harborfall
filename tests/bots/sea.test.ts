@@ -85,6 +85,20 @@ describe('seafaring bots', () => {
     60_000,
   );
 
+  it.each(MODES)(
+    'normal bots turn up unexplored hexes on fog_reach (%s)',
+    (mode) => {
+      let revealed = 0;
+      for (const seed of [1, 2, 3, 4]) {
+        const start = createGame({ seed, map: 'fog_reach', mode });
+        const { s } = drive(start, () => createBot('normal'), 800);
+        revealed += (start.sea?.hidden.length ?? 0) - (s.sea?.hidden.length ?? 0);
+      }
+      expect(revealed).toBeGreaterThan(0);
+    },
+    60_000,
+  );
+
   it.each(COMBOS)(
     'never settles on a piece it can pay for but cannot place (%s, %s)',
     (map, mode) => {

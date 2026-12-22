@@ -53,6 +53,8 @@ export interface SeaWeights {
   explore: number;
   /** Goal value of heading into unexplored water (before the hidden hexes are added). */
   frontier: number;
+  /** Multiplies the island bonus expected from unexplored land (at the odds a hex is land). */
+  prize: number;
   /** Setup: weight of the island or frontier that can be reached from a corner. */
   coast: number;
   /** Goal value of extending the route during a longest-route race. */
@@ -186,6 +188,7 @@ export const DEFAULT_WEIGHTS: Weights = {
     pirateCost: 3,
     explore: 2.5,
     frontier: 3,
+    prize: 2.5,
     coast: 2,
     route: 8,
     routeReach: 2,

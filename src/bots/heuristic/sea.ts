@@ -44,6 +44,19 @@ export interface Net {
   readonly done: readonly string[];
   /** No island bonus has been paid to the player yet. */
   readonly landlocked: boolean;
+  readonly expansion: boolean;
+  /** Public odds that a hidden hex is land, while their island can still pay the bonus. */
+  readonly unexplored: number;
+}
+
+/** Share of land in the public pool; 0 once the hidden island has paid this player. */
+function unexploredPrize(view: PlayerView): number {
+  const sea = view.sea as NonNullable<PlayerView['sea']>;
+  const pool = sea.hiddenPool.terrains;
+  const zone = SEA_MAPS[view.board.map as string]?.tiles[sea.hidden[0] ?? -1]?.island;
+  if (pool.length === 0 || zone === null || zone === undefined) return 0;
+  if ((sea.bonus[view.viewer] ?? []).includes(zone)) return 0;
+  return pool.filter((t) => t !== 'sea').length / pool.length;
 }
 
 export function netOf(view: PlayerView): Net {
@@ -62,6 +75,8 @@ export function netOf(view: PlayerView): Net {
     shipsLeft: SHIPS_PER_PLAYER - sea.ships.filter((o) => o === me).length,
     done: [...(sea.home[me] ?? []), ...(sea.bonus[me] ?? [])],
     landlocked: (sea.bonus[me]?.length ?? 0) === 0,
+    expansion: view.exp !== undefined,
+    unexplored: unexploredPrize(view),
   };
 }
 
@@ -217,10 +232,9 @@ export const bonusAt = (net: Net, v: number): boolean => {
 };
 
 /** What a paying island adds to a spot; expansion games have their own numbers. */
-function islandValue(view: PlayerView, w: Weights, first: boolean): number {
-  const exp = view.exp !== undefined;
-  const extra = exp ? w.sea.firstIslandExp : w.sea.firstIsland;
-  return (exp ? w.sea.islandExp : w.sea.island) + (first ? extra : 0);
+function islandValue(net: Net, w: Weights, first: boolean): number {
+  const extra = net.expansion ? w.sea.firstIslandExp : w.sea.firstIsland;
+  return (net.expansion ? w.sea.islandExp : w.sea.island) + (first ? extra : 0);
 }
 
 /** Best settlement spot reachable from the network, or null. */
@@ -232,7 +246,7 @@ export function bestSpot(view: PlayerView, net: Net, r: Reach, c: Ctx): Target |
     if (d > w.sea.maxDist || !isFree(view, v) || islandAt(net.board, v) === null) continue;
     const value =
       spotScore(view, v, c) * w.settleScore +
-      (bonusAt(net, v) ? islandValue(view, w, net.landlocked) : 0) -
+      (bonusAt(net, v) ? islandValue(net, w, net.landlocked) : 0) -
       d * w.sea.dist;
     if (best === null || value > best.value)
       best = { v, d, value, step: r.first[v] as Step | null };
@@ -243,12 +257,14 @@ export function bestSpot(view: PlayerView, net: Net, r: Reach, c: Ctx): Target |
 /** Best corner to sail or build to in order to turn up hidden hexes, or null. */
 export function bestFrontier(net: Net, r: Reach, w: Weights): Target | null {
   let best: Target | null = null;
+  // beyond the free card, the unexplored land is an island of its own that pays the bonus
+  const prize = net.unexplored * w.sea.prize * islandValue(net, w, net.landlocked);
   for (let v = 0; v < net.vertices.length; v++) {
     const d = r.dist[v] as number;
     if (d < 1 || d > w.sea.maxDist) continue;
     const hidden = hiddenAt(net.board, v);
     if (hidden === 0) continue;
-    const value = hidden * w.sea.explore - d * w.sea.dist;
+    const value = hidden * w.sea.explore + prize - d * w.sea.dist;
     if (best === null || value > best.value)
       best = { v, d, value, step: r.first[v] as Step | null };
   }
@@ -461,7 +477,7 @@ export function setupValue(view: PlayerView, v: number, c: Ctx): number {
     const d = r.dist[u] as number;
     if (d > w.sea.maxDist) continue;
     const prize =
-      (isFree(next, u) && bonusAt(net, u) ? islandValue(view, w, false) : 0) +
+      (isFree(next, u) && bonusAt(net, u) ? islandValue(net, w, false) : 0) +
       hiddenAt(view.board, u) * w.sea.explore;
     if (prize > 0) best = Math.max(best, prize / (1 + d));
   }
