@@ -33,7 +33,8 @@ describe('RandomBot + invariants', () => {
         expect(checkInvariants(s)).toEqual([]);
       }
     }
-  });
+    // six whole games: over the default 5 s under coverage instrumentation
+  }, 60_000);
 
   it('RandomBot refuses an empty legal list and is deterministic per seed', () => {
     const view = viewFor(createGame({ seed: 1 }), 0);
