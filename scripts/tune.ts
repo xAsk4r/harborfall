@@ -90,7 +90,7 @@ let best = clone({
 }) as unknown as Rec;
 // only the weights are tuned; the structural numbers of the level stay as they are
 const keys = paths((best as { weights: Rec }).weights, ['weights']).filter(
-  (p) => ONLY === 'expansion' || p[1] !== 'exp',
+  (p) => p[1] !== 'sea' && (ONLY === 'expansion' || p[1] !== 'exp'),
 );
 let rngState = Number(flag('rs', '12345'));
 const rand = (): number => {
