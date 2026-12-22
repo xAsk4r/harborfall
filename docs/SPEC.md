@@ -439,7 +439,7 @@ Per deck: deck + hands + revealed VP cards = 18. Hands hold no VP cards; `boonVp
 - `determinize(view, rng)` deals the unseen cards (19 per resource and 12 per commodity minus bank and own hand; progress cards likewise) to the opponents by their public counts. It reads only `PlayerView` and the bot's own `BotRng`; deck order and `GameState.rng` are never used.
 - `evaluate` (`lookahead/evaluate.ts`, weights in `DEFAULT_EVAL`) scores VP, production, hand, goal readiness, roads, spots, dev cards, improvements, knights and progress cards, minus a share of the opponents'.
 - Expansion policy for Normal: `src/bots/heuristic/expansion.ts` (tracks and capital race, knight activation from `exp.activateAt`, promotion and building toward `knightTarget`, chase the robber, ramparts, exchange, per-card play rules `boonValue`, Fate Weaver dice, and every prompt answer).
-- Per-seat difficulty is stored in `GameConfig` (`src/app/save.ts`), saved with the game in save v3 (v1/v2 load as all-Normal). The menu has one select per bot seat.
+- Per-seat difficulty is stored in `GameConfig` (`src/app/save.ts`), saved with the game since save v3 (v1/v2 load as all-Normal; the current envelope is v4, section 15). The menu has one select per bot seat.
 - `npm run bench -- --mode base|expansion --matchup a,b,c,d --games N --seed S`; `scripts/tune.ts` hill-climbs weights by self-play.
 
 ### 13.1 Rules audit against the card reference (Phase 8)
@@ -582,7 +582,8 @@ Maps live in `src/engine/sea/maps.ts` as `MapSource`, read by `parseMap` (`mapFo
 | land cell      | terrain letter `F P G H M D O` (forest, pasture, fields, hills, mountains, desert, gold), token, island letter, `*` for the robber start |
 | `startIslands` | island ids where setup settlements may stand                                                                                             |
 | `harbors`      | `[row, column, side 0-5 = NE,E,SE,SW,W,NW, type]`                                                                                        |
-| `hidden`       | the pool: terrain letters and tokens for the `?` cells, and the zone's island id                                                         |
+| `zone`         | island id shared by every hidden hex                                                                                                     |
+| `hiddenPool`   | `{ terrains, tokens }`: the contents dealt over the `?` cells                                                                            |
 
 `validateMap` (`validate.ts`) returns a list of problems and must be empty for every shipped map:
 token rules (none on sea or desert, never 7, no adjacent 6/8, none of 6/8 on gold), robber on known
@@ -594,4 +595,4 @@ never adjacent to known land, and at least 29 start corners.
 | ---------------- | -------------------------------------------------------------------------------------------------- | ----------------------- |
 | `great_isle`     | a main island (the only start) and four small outer islands                                        | 12 (15)                 |
 | `scattered_keys` | six islands, all open for setup, none dominant; no desert, so the robber starts on a producing hex | 12 (15)                 |
-| `fog_reach`      | two start islands and a zone of 30 hidden hexes                                                    | 12 (15)                 |
+| `fog_reach`      | two start islands, a small third island (bonus only) and a zone of 30 hidden hexes                 | 12 (15)                 |
