@@ -1,6 +1,6 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { SEA_MAPS, type PlayerId, type SeaMap } from '../engine';
-import { easeInOutCubic, easeOutBack, easeOutCubic, type Tweener } from './fx';
+import { easeInOutCubic, easeOutCubic, type Tweener } from './fx';
 import type { Layout } from './layout';
 import type { Baked } from './textures';
 import type { SeaTextures } from './seaArt';
@@ -255,12 +255,18 @@ export class SeaLayer {
     }
   }
 
-  async bonus(sea: SeaRender, island: string, points: number): Promise<void> {
+  /** The points rise from the new settlement at `p`, and the island's medallion answers. */
+  async bonus(
+    sea: SeaRender,
+    island: string,
+    points: number,
+    p: { x: number; y: number },
+  ): Promise<void> {
     this.drawMarkers(sea);
     this.shown = { ...sea };
     if (this.tween.reduced) return;
     const marker = this.markers.children.find((c) => c.label === island);
-    const p = this.markerSpot(island);
+    const grow = Math.max(1, 0.6 / (this.fx.parent?.scale.x ?? 1));
     const ring = new Graphics();
     const label = new Text({
       text: `+${points}`,
@@ -273,19 +279,24 @@ export class SeaLayer {
       },
     });
     label.anchor.set(0.5);
+    label.scale.set(grow);
     this.fx.addChild(ring, label);
     await this.tween.run(
-      1100,
+      1300,
       (k) => {
         ring
           .clear()
-          .circle(p.x, p.y, 24 + k * 90)
-          .stroke({ width: 8 * (1 - k) + 1, color: this.theme.highlight.color, alpha: 1 - k });
+          .circle(p.x, p.y, (24 + k * 90) * grow)
+          .stroke({
+            width: (8 * (1 - k) + 1) * grow,
+            color: this.theme.highlight.color,
+            alpha: 1 - k,
+          });
         marker?.scale.set(1 + Math.sin(k * Math.PI) * 0.5);
-        label.position.set(p.x, p.y - 40 - k * 60);
+        label.position.set(p.x, p.y - (40 + k * 60) * grow);
         label.alpha = k > 0.7 ? (1 - k) / 0.3 : 1;
       },
-      easeOutBack,
+      easeOutCubic,
     );
     ring.destroy();
     label.destroy();

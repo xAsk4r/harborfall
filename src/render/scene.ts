@@ -123,6 +123,9 @@ export class BoardRenderer {
   private readonly devLayer = new Container();
   private readonly worldFx = new Container();
   private tokensLayer = new Container();
+  private readonly signs: { readonly root: Container; readonly label: Text }[] = [];
+  /** World scale the numbers and signs were last sized for. */
+  private labelZoom = 0;
   private xSprites: Container[] = [];
   private shownRaiders = 0;
   private shownExp: ExpView | null = null;
@@ -245,10 +248,9 @@ export class BoardRenderer {
     // static layers are drawn once and cached as textures
     // the sea grid is large and only thin lines, so it is cached at 1x
     sea.cacheAsTexture({ resolution: 1, antialias: true });
-    // a sea map is four times the island: its tiles are cached at the art's own resolution, and
-    // the few signs and numbers are cheap enough to draw live
-    if (this.sea) tiles.cacheAsTexture({ resolution: 1.5, antialias: true });
-    else
+    // a sea map is four times the island and usually shown small: its tiles, signs and numbers are
+    // few enough to draw live from mipmapped art, which a cached copy would shrink without
+    if (!this.sea)
       for (const c of [tiles, tokens, harbors])
         c.cacheAsTexture({ resolution: 2, antialias: true });
     this.zone = this.buildZone();
@@ -281,6 +283,7 @@ export class BoardRenderer {
 
     this.setupInput();
     app.ticker.add((t) => {
+      this.scaleLabels();
       if (this.highlights.children.length > 0)
         this.highlights.alpha = 0.78 + 0.22 * Math.sin(performance.now() / 260);
       void t;
@@ -515,46 +518,70 @@ export class BoardRenderer {
         }
         g.stroke({ width: 1, color: 0x3e2414, alpha: 0.7 });
       }
-      // a wooden sign: what is traded (icon) over the rate
-      const icon = hb.type === 'generic' ? undefined : this.tex.harborIcon[hb.type];
-      const w = 58;
-      const ht = hb.type === 'generic' ? 38 : 60;
-      g.roundRect(bx - w / 2 + 4, by - ht / 2 + 5, w, ht, 10).fill({
-        color: theme.shadow.color,
-        alpha: 0.35,
-      });
-      g.roundRect(bx - w / 2, by - ht / 2, w, ht, 10)
-        .fill(theme.harbor.pier)
-        .stroke({ width: 3, color: 0x3e2414 });
-      g.roundRect(bx - w / 2 + 5, by - ht / 2 + 5, w - 10, ht - 10, 6).fill(theme.harbor.badge);
-      if (hb.type !== 'generic') {
-        if (icon) {
-          const s = new Sprite(icon);
-          s.anchor.set(0.5);
-          s.width = s.height = 30;
-          s.position.set(bx, by - 10);
-          c.addChild(s);
-        } else {
-          g.circle(bx, by - 10, 10)
-            .fill(theme.harbor.colors[hb.type])
-            .stroke({ width: 2, color: 0x2b2118 });
-        }
-      }
-      const label = new Text({
-        text: hb.type === 'generic' ? '3:1' : '2:1',
-        style: {
-          fontFamily: theme.fontSerif,
-          fontSize: 19,
-          fontWeight: 'bold',
-          fill: theme.harbor.ink,
-        },
-      });
-      label.anchor.set(0.5);
-      // icons are drawn above the sign's cached graphics
-      label.position.set(bx, hb.type === 'generic' ? by : by + 16);
-      c.addChild(label);
+      c.addChild(this.harborSign(hb.type, bx, by));
     }
     return c;
+  }
+
+  /** A wooden sign: what is traded (icon) over the rate. */
+  private harborSign(type: Board['harbors'][number]['type'], x: number, y: number): Container {
+    const { theme } = this;
+    const sign = new Container({ position: { x, y } });
+    const icon = type === 'generic' ? undefined : this.tex.harborIcon[type];
+    const w = 58;
+    const ht = type === 'generic' ? 38 : 60;
+    const g = new Graphics();
+    sign.addChild(g);
+    g.roundRect(-w / 2 + 4, -ht / 2 + 5, w, ht, 10).fill({
+      color: theme.shadow.color,
+      alpha: 0.35,
+    });
+    g.roundRect(-w / 2, -ht / 2, w, ht, 10)
+      .fill(theme.harbor.pier)
+      .stroke({ width: 3, color: 0x3e2414 });
+    g.roundRect(-w / 2 + 5, -ht / 2 + 5, w - 10, ht - 10, 6).fill(theme.harbor.badge);
+    if (type !== 'generic') {
+      if (icon) {
+        const s = new Sprite(icon);
+        s.anchor.set(0.5);
+        s.width = s.height = 30;
+        s.position.set(0, -10);
+        sign.addChild(s);
+      } else
+        g.circle(0, -10, 10).fill(theme.harbor.colors[type]).stroke({ width: 2, color: 0x2b2118 });
+    }
+    const label = new Text({
+      text: type === 'generic' ? '3:1' : '2:1',
+      style: {
+        fontFamily: theme.fontSerif,
+        fontSize: 19,
+        fontWeight: 'bold',
+        fill: theme.harbor.ink,
+      },
+    });
+    label.anchor.set(0.5);
+    label.position.set(0, type === 'generic' ? 0 : 16);
+    sign.addChild(label);
+    this.signs.push({ root: sign, label });
+    return sign;
+  }
+
+  /** A whole sea map is shown small: its numbers and harbor signs grow a little to stay readable. */
+  private scaleLabels(): void {
+    const zoom = this.world.scale.x;
+    if (!this.sea || zoom === this.labelZoom) return;
+    this.labelZoom = zoom;
+    const k = Math.min(1.5, Math.max(1, 0.5 / zoom));
+    // lettering is rasterised near its size on screen, or its thin strokes break up
+    const res = Math.min(
+      2,
+      Math.max(0.5, Math.ceil(zoom * k * this.app.renderer.resolution * 4) / 4),
+    );
+    for (const { root, label } of this.signs) {
+      root.scale.set(k);
+      if (label.resolution !== res) label.resolution = res;
+    }
+    for (const s of this.tokensLayer.children) s.scale.set(k * (this.tex.token[6] as Baked).scale);
   }
 
   // ---------- expansion pieces ----------
@@ -632,6 +659,7 @@ export class BoardRenderer {
     this.tokensLayer.destroy({ children: true });
     this.world.addChildAt(fresh, at);
     this.tokensLayer = fresh;
+    this.labelZoom = 0;
   }
 
   // ---------- drawing dynamic pieces ----------
@@ -1071,6 +1099,7 @@ export class BoardRenderer {
             this.redrawRoads();
           } else if (ev.type === 'built') {
             const b = next.vertices[ev.at];
+            lastVertex = ev.at;
             if (b) {
               this.shownVertices[ev.at] = b;
               await this.dropIn(this.placeBuilding(ev.at, b));
@@ -1096,7 +1125,8 @@ export class BoardRenderer {
           break;
         case 'island_bonus':
           sound.play('bonus');
-          if (next.sea) await this.sea?.bonus(next.sea, ev.island, ev.points);
+          if (next.sea)
+            await this.sea?.bonus(next.sea, ev.island, ev.points, this.L.vertex(lastVertex));
           break;
         case 'gold_picked':
           sound.play('card');

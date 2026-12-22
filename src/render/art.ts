@@ -8,10 +8,12 @@ import type { Baked } from './textures';
  */
 export async function loadAtlas(
   name: keyof typeof ART_ATLASES,
+  mipmaps = false,
 ): Promise<Record<string, Baked> | null> {
   const atlas = ART_ATLASES[name];
   try {
     const sheet = await Assets.load<Texture>(atlas.url);
+    sheet.source.autoGenerateMipmaps = mipmaps;
     return Object.fromEntries(
       Object.entries(atlas.frames).map(([id, f]) => [
         id,
@@ -37,7 +39,9 @@ export async function loadIcon(
 ): Promise<Texture | null> {
   try {
     const src = ART_IMAGES[id];
-    return await Assets.load<Texture>(resolution === 1 ? src : { src, data: { resolution } });
+    const icon = await Assets.load<Texture>(resolution === 1 ? src : { src, data: { resolution } });
+    icon.source.autoGenerateMipmaps = true;
+    return icon;
   } catch {
     return null;
   }

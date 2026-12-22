@@ -76,10 +76,11 @@ export class Packer {
   }
 
   /**
-   * Returns the atlas textures it created (for tests and teardown). Renders a few pieces per
+   * Returns the atlas textures it created (for tests and teardown). `mipmaps` keep the art smooth
+   * on maps drawn far below its size. Renders a few pieces per
    * task and yields in between, so start-up has no long main-thread task.
    */
-  async flush(renderer: Renderer, perTask = 3): Promise<Texture[]> {
+  async flush(renderer: Renderer, { perTask = 3, mipmaps = false } = {}): Promise<Texture[]> {
     const PAD = 4;
     const atlases: Texture[] = [];
     for (const res of [...new Set(this.items.map((i) => i.res))]) {
@@ -107,7 +108,13 @@ export class Packer {
       }
       const W = Math.ceil(maxW > x && y === 0 ? x : maxW);
       const H = Math.ceil(y + rowH);
-      const atlas = RenderTexture.create({ width: W, height: H, resolution: res, antialias: true });
+      const atlas = RenderTexture.create({
+        width: W,
+        height: H,
+        resolution: res,
+        antialias: true,
+        autoGenerateMipmaps: mipmaps,
+      });
       const objs = [...root.children];
       for (let i = 0; i < objs.length; i += perTask) {
         const part = new Container();
@@ -116,6 +123,7 @@ export class Packer {
         part.destroy({ children: true });
         await new Promise<void>((r) => setTimeout(r, 0));
       }
+      atlas.source.updateMipmaps();
       group.forEach((it, i) => {
         const s = spots[i] as { px: number; py: number; w: number; h: number };
         it.baked.texture = new Texture({
@@ -619,9 +627,9 @@ export async function buildTextures(
   const pk = new Packer();
   // art files first; code-drawn textures are baked only for what failed to load
   const [core, exp, seaFiles] = await Promise.all([
-    loadAtlas('core'),
-    modules.expansion ? loadAtlas('expansion') : Promise.resolve(null),
-    modules.sea ? loadAtlas('sea') : Promise.resolve(null),
+    loadAtlas('core', modules.sea),
+    modules.expansion ? loadAtlas('expansion', modules.sea) : Promise.resolve(null),
+    modules.sea ? loadAtlas('sea', true) : Promise.resolve(null),
   ]);
   const terrain = {} as Record<Terrain, Baked[]>;
   for (const t of SEA_TERRAINS) terrain[t] = [];
@@ -683,6 +691,6 @@ export async function buildTextures(
     // the sea repeats, which an atlas frame cannot do
     water: waterTexture(renderer, theme),
   };
-  set.atlases = await pk.flush(renderer);
+  set.atlases = await pk.flush(renderer, { mipmaps: modules.sea });
   return set;
 }
