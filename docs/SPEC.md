@@ -620,3 +620,46 @@ decisions are unchanged (bot goldens).
   than normal's (`islandExp`, `firstIslandExp`). Without expansion hard looks ahead in setup too.
 - **Benchmark**: `npm run bench -- --map <id> --mode base|expansion --matchup a,b,c,d
 --games N --seed S [--from F --out f.json]`, and `--merge a.json,b.json` to join shards.
+
+## 17. Seafaring on screen (Phase 13)
+
+The rules are section 15. This section fixes how they are shown and played. The UI adds no rules:
+everything clickable comes from `getLegalActions`, and everything drawn comes from `viewFor`.
+
+### 17.1 Maps on small screens
+
+- After the quarter turn of `render/layout.ts` a map is portrait: about 15.5 R wide and 18-20 R tall.
+  That suits a phone, so there is no second rotation. The camera fits the true bounds of the map,
+  centred between the HUD insets (on phones the row of tools counts as an inset too).
+- At that fit R is about 24 px on a 390×844 phone, so no board spot can be 44 px wide. A finger tap
+  therefore snaps to the nearest legal spot and **arms** it; a second tap on it, or the confirm
+  button (44 px), places the piece. Once zoomed in so far that spots are 44 px, one tap is enough.
+  Mouse and keyboard act at once. This holds for every game, not only at sea.
+- Pan, pinch, wheel and `+` `-` `0` on the board zoom from 0.8 to at least 3 times the fit. The view
+  cannot leave the map, and a "whole map" button returns to the fit.
+
+### 17.2 Hidden information
+
+The renderer is given `viewFor(state, viewer)`, never the full state. Map previews in the menu read
+`SEA_MAPS`, where unexplored hexes are already `unknown`; the preview is the same for every seed.
+
+### 17.3 Choices
+
+| Moment                     | What the player sees                                                    |
+| -------------------------- | ----------------------------------------------------------------------- |
+| Build a ship               | its own button and mode, beside the road button                         |
+| Edge open to road and ship | in setup and free placements: a "road or ship?" panel for that edge     |
+| Move a ship                | button, then a ship, then a destination; cancel at both steps           |
+| 7 or knight card           | "robber or pirate?", then a hex; "back" returns to the question         |
+| Expansion knight chase     | a knight, then a hex: a land hex moves the robber, a sea hex the pirate |
+| Gold                       | a resource picker that opens by itself, once per card owed              |
+
+In the main phase the pressed button already answers "road or ship", so the edge does not ask again.
+A half-made choice is not game state: it is not saved, and a reload shows the same position with the
+choice closed (or, for robber, pirate and gold, asked again).
+
+### 17.4 Words and points
+
+With the module on, "longest road" reads "longest route" (ships count), the target follows the map
+and mode (12, or 15 with the expansion), and the costs panel gains a breakdown of the player's points
+with a line for island bonuses.
