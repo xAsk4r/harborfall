@@ -6,7 +6,7 @@ import { BOONS, type BoonId, type DevCard, type Resource, type Track } from '../
 
 export type Rng = () => number;
 export type TableMode = 'base' | 'expansion';
-export type Terrain = Resource | 'desert';
+export type Terrain = Resource | 'desert' | 'sea' | 'gold';
 export const TRACKS: readonly Track[] = ['commerce', 'council', 'academy'];
 export const MIN_SEATS = 2;
 export const MAX_SEATS = 6;
@@ -113,7 +113,7 @@ export const ROW = Math.sqrt(3) / 2;
 const near = (a: { x: number; y: number }, x: number, y: number): boolean =>
   Math.hypot(a.x - x, a.y - y) < 0.2;
 
-export function buildBoard(players: number, rng: Rng): Board {
+export function buildBoard(players: number, rng: Rng, islands = false): Board {
   const set = players > 4 ? LARGE : SMALL;
   const spots = set.rows.flatMap((n, row) =>
     Array.from({ length: n }, (_, col) => ({
@@ -151,7 +151,52 @@ export function buildBoard(players: number, rng: Rng): Board {
     ...(coast[Math.floor((i * coast.length) / kinds.length)] as (typeof coast)[number]),
     res,
   }));
-  return { hexes, harbors };
+  return { hexes: islands ? [...hexes, ...seaAround(hexes, rng)] : hexes, harbors };
+}
+
+const ISLES: readonly Terrain[] = ['gold', 'gold', 'wood', 'brick', 'wool', 'grain', 'ore', 'wool'];
+const ISLE_TOKENS = [3, 4, 5, 9, 10, 11, 4, 10];
+
+/** Two rings of sea around the main island, with four small islands in the outer ring. */
+function seaAround(land: readonly TableHex[], rng: Rng): TableHex[] {
+  const cells: { x: number; y: number; ring: number }[] = [];
+  const taken = (x: number, y: number) =>
+    land.some((h) => near(h, x, y)) || cells.some((c) => near(c, x, y));
+  let edge: readonly { x: number; y: number }[] = land;
+  for (let ring = 1; ring <= 2; ring++) {
+    const next: typeof cells = [];
+    for (const h of edge)
+      for (let side = 0; side < 6; side++) {
+        const a = (side * Math.PI) / 3;
+        const x = h.x + Math.cos(a);
+        const y = h.y + Math.sin(a);
+        if (!taken(x, y)) {
+          const cell = { x, y, ring };
+          cells.push(cell);
+          next.push(cell);
+        }
+      }
+    edge = next;
+  }
+  const outer = cells
+    .filter((c) => c.ring === 2)
+    .sort((a, b) => Math.atan2(a.y, a.x) - Math.atan2(b.y, b.x));
+  // four pairs of neighbours, a quarter turn apart
+  const isles = [0, 1, 2, 3].flatMap((q) => {
+    const first = outer[Math.floor((q * outer.length) / 4)] as (typeof outer)[number];
+    const second = outer.find(
+      (c) => c !== first && Math.abs(Math.hypot(c.x - first.x, c.y - first.y) - 1) < 0.2,
+    );
+    return second ? [first, second] : [first];
+  });
+  const terrain = shuffle(ISLES, rng);
+  const tokens = shuffle(ISLE_TOKENS, rng);
+  return cells.map(({ x, y, ring }) => {
+    const i = isles.findIndex((c) => c.ring === ring && c.x === x && c.y === y);
+    return i < 0
+      ? { x, y, terrain: 'sea', token: 0 }
+      : { x, y, terrain: terrain[i] as Terrain, token: tokens[i] as number };
+  });
 }
 
 function devDeck(players: number, rng: Rng): DevCard[] {
@@ -174,11 +219,16 @@ const boonDeck = (track: Track, rng: Rng): BoonId[] =>
     rng,
   );
 
-export function newTable(names: readonly string[], mode: TableMode, rng: Rng): Table {
+export function newTable(
+  names: readonly string[],
+  mode: TableMode,
+  rng: Rng,
+  islands = false,
+): Table {
   const base = mode === 'base';
   return {
     mode,
-    board: buildBoard(names.length, rng),
+    board: buildBoard(names.length, rng, islands),
     seats: names.map((name) => ({
       name,
       vp: 0,

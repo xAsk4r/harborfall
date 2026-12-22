@@ -1147,24 +1147,29 @@
   }
 }
 
-.chart-edge {
+.panel-dock {
   position: absolute;
-  inset-block-start: 100px;
-  inset-inline-end: 206px;
-  min-inline-size: 36px;
-  min-block-size: 56px;
+  inset-block-end: 8px;
+  inset-inline-start: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   z-index: 3;
 }
-.chart-edge[aria-expanded='true'] {
-  inset-inline-end: 462px;
+.panel-dock [hidden] {
+  display: none;
+}
+.panel-dock .off {
+  opacity: 0.55;
+  text-decoration: line-through;
 }
 @media (min-width: 1201px) {
-  .hud-chart.folded {
-    display: none;
+  .folded {
+    display: none !important;
   }
 }
 @media (max-width: 1200px) {
-  .chart-edge {
+  .panel-dock {
     display: none;
   }
 }

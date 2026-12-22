@@ -222,7 +222,8 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
         offerTurn = view.turnNumber;
         offers = 0;
       }
-      if (offeredRes !== undefined && offers < w.maxOffersPerTurn) {
+      // only when one card finishes what it is saving for; otherwise it just gets on with the turn
+      if (offeredRes !== undefined && lackCount === 1 && offers < w.maxOffersPerTurn) {
         const p = of(legal, 'propose_trade').find(
           (a) => a.give[offeredRes] === 1 && a.want[wantRes] === 1,
         );

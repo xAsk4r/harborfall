@@ -684,3 +684,5 @@ with a line for island bonuses.
 - A bot proposes at most one player trade per turn and always honours an acceptance of its own terms. Bots counter only the human's offers. The human may write any counter offer.
 - A knight blocks its corner for bot planning, as it does for building.
 - Tabletop mode (`src/ui/table`) is separate from the engine: pieces and resource cards are physical. It shows a random 19-hex board (30 for 5-6 players), rolls the dice (event die and raider track in the expansion), and keeps each player's development or progress cards, track levels and points behind a hand-over screen. It does not enforce rules. The online mode is not built.
+- A bot proposes a player trade only when it is exactly one card short of what it is saving for.
+- The tabletop board can add two rings of sea with four small islands (gold included). Every panel around the digital board can be hidden from the dock on wide screens.

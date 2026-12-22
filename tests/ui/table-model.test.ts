@@ -69,3 +69,15 @@ describe('tabletop turn', () => {
     expect(parseTable(JSON.stringify(t))).toEqual(t);
   });
 });
+
+describe('tabletop islands', () => {
+  it.each([4, 6])('surrounds the main island with sea and islands for %i players', (players) => {
+    const b = buildBoard(players, rng(9), true);
+    const land = b.hexes.filter((h) => h.terrain !== 'sea');
+    expect(land.length).toBeGreaterThan((players > 4 ? 30 : 19) + 5);
+    expect(b.hexes.some((h) => h.terrain === 'gold')).toBe(true);
+    for (const h of b.hexes) if (h.terrain === 'sea') expect(h.token).toBe(0);
+    const keys = new Set(b.hexes.map((h) => `${h.x.toFixed(1)},${h.y.toFixed(1)}`));
+    expect(keys.size).toBe(b.hexes.length);
+  });
+});

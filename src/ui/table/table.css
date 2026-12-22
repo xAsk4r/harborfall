@@ -65,6 +65,7 @@
   font-weight: 700;
 }
 .tb-mid {
+  position: relative;
   flex: 1;
   min-block-size: 0;
   display: flex;
@@ -217,4 +218,21 @@
   .tb-hex.hot {
     animation: none;
   }
+}
+.tb-hide {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-start: 6px;
+}
+/* panel hidden: only the roll / next button stays, floating over the board */
+.tb-dice.mini {
+  position: absolute;
+  inset-block-end: 8px;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: max-content;
+  padding: 6px;
+}
+.tb-dice.mini > :not(.big) {
+  display: none;
 }

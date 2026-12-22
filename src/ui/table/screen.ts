@@ -39,6 +39,8 @@ const FILL: Readonly<Record<Terrain, string>> = {
   grain: '#e3b745',
   ore: '#8a8f99',
   desert: '#dcc48f',
+  sea: '#2b7fae',
+  gold: '#f1c40f',
 };
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -83,9 +85,11 @@ function boardSvg(board: Board, rolled: number): SVGElement {
     svg.append(
       s('polygon', { points, fill: FILL[hex.terrain], class: hot ? 'tb-hex hot' : 'tb-hex' }),
     );
-    if (hex.terrain !== 'desert') {
+    if (hex.token !== 0) {
       svg.append(
-        s('image', { href: icon(hex.terrain), x: cx - 17, y: cy - 46, width: 34, height: 34 }),
+        hex.terrain === 'gold' || hex.terrain === 'sea' || hex.terrain === 'desert'
+          ? s('text', { x: cx, y: cy - 18, class: 'tb-ratio' }, t('table.gold'))
+          : s('image', { href: icon(hex.terrain), x: cx - 17, y: cy - 46, width: 34, height: 34 }),
       );
       const red = hex.token === 6 || hex.token === 8;
       svg.append(
@@ -118,6 +122,7 @@ function boardSvg(board: Board, rolled: number): SVGElement {
 function setup(host: TableHost, done: (table: Table) => void): HTMLElement {
   let count = 4;
   let mode: TableMode = 'base';
+  let islands = false;
   const names = Array.from({ length: MAX_SEATS }, (_, i) => defaultName(i));
   const root = h('main', { cls: 'tb-setup paper' });
   const pick = <T extends string | number>(
@@ -158,6 +163,16 @@ function setup(host: TableHost, done: (table: Table) => void): HTMLElement {
           render();
         },
       ),
+      pick<'no' | 'yes'>(
+        t('menu.sea'),
+        ['no', 'yes'],
+        islands ? 'yes' : 'no',
+        (v) => t(v === 'yes' ? 'table.yes' : 'table.no'),
+        (v) => {
+          islands = v === 'yes';
+          render();
+        },
+      ),
       ...Array.from({ length: count }, (_, i) =>
         h('input', {
           cls: 'field tb-name',
@@ -175,6 +190,7 @@ function setup(host: TableHost, done: (table: Table) => void): HTMLElement {
               names.slice(0, count).map((n, i) => n.trim() || defaultName(i)),
               mode,
               host.rng,
+              islands,
             ),
           ),
         'btn primary big',
@@ -191,6 +207,7 @@ function setup(host: TableHost, done: (table: Table) => void): HTMLElement {
 export function showTable(el: HTMLElement, host: TableHost): void {
   let table = host.load();
   let drawer: Modal | null = null;
+  let panelHidden = false;
 
   const set = (next: Table) => {
     table = next;
@@ -373,6 +390,15 @@ export function showTable(el: HTMLElement, host: TableHost): void {
         : button(t('table.next'), () => set(nextTurn(table as Table)), 'btn primary big', {
             attrs: { 'data-act': 'tb-next' },
           });
+    const hide = button(
+      t(panelHidden ? 'table.showPanel' : 'table.hidePanel'),
+      () => {
+        panelHidden = !panelHidden;
+        render();
+      },
+      'btn small tb-hide',
+      { attrs: { 'data-act': 'tb-panel', 'aria-pressed': String(panelHidden) } },
+    );
     const menu = button(t('table.menu'), () => host.exit(), 'btn small');
     const fresh = button(
       t('table.newGame'),
@@ -404,9 +430,10 @@ export function showTable(el: HTMLElement, host: TableHost): void {
           'div',
           { cls: 'tb-mid' },
           boardSvg(now.board, total === 7 ? 0 : total),
+          hide,
           h(
             'div',
-            { cls: 'tb-dice paper' },
+            { cls: panelHidden ? 'tb-dice paper mini' : 'tb-dice paper' },
             h('p', {
               cls: 'tb-turn',
               text: t('table.turn', { name: now.seats[now.current]?.name ?? '' }),
