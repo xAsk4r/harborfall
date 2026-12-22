@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOPOLOGY } from '../../src/engine';
+import { createGame, MAP_IDS, topologyFor, TOPOLOGY } from '../../src/engine';
 import { createLayout } from '../../src/render/layout';
 
 const R = 100;
@@ -57,5 +57,44 @@ describe('flat-top layout', () => {
     expect(Math.sign(cross(L.hex(0), L.hex(1), L.hex(18)))).toBe(
       Math.sign(cross(lattice(0), lattice(1), lattice(18))),
     );
+  });
+});
+
+describe('layout of the sea maps', () => {
+  it.each(MAP_IDS)('%s: every spot lies inside the bounds, which touch the outer corners', (id) => {
+    const topo = topologyFor({ map: id });
+    const S = createLayout(R, topo);
+    const b = S.bounds;
+    const pts = topo.vertexPos.map((_, v) => S.vertex(v));
+    expect(Math.min(...pts.map((p) => p.x))).toBeCloseTo(b.x);
+    expect(Math.max(...pts.map((p) => p.x))).toBeCloseTo(b.x + b.width);
+    expect(Math.min(...pts.map((p) => p.y))).toBeCloseTo(b.y);
+    expect(Math.max(...pts.map((p) => p.y))).toBeCloseTo(b.y + b.height);
+    // portrait after the quarter turn, which is what a phone needs
+    expect(b.height).toBeGreaterThan(b.width);
+  });
+
+  it('centres the base island on the origin', () => {
+    expect(L.bounds.x + L.bounds.width / 2).toBeCloseTo(0);
+    expect(L.bounds.y + L.bounds.height / 2).toBeCloseTo(0);
+  });
+
+  it('points a harbor away from the land it belongs to', () => {
+    for (const id of MAP_IDS) {
+      const g = createGame({ seed: 1, map: id });
+      const topo = topologyFor(g.board);
+      const S = createLayout(R, topo);
+      for (const hb of g.board.harbors) {
+        const land = (topo.edgeHexes[hb.edge] as readonly number[]).filter(
+          (h) => g.board.hexes[h]?.terrain !== 'sea',
+        );
+        const n = S.outward(hb.edge, land[0] as number);
+        const e = S.edge(hb.edge);
+        const sea = (topo.edgeHexes[hb.edge] as readonly number[]).find((h) => h !== land[0]);
+        const c = S.hex(sea as number);
+        expect(e.x + (n.x * R * Math.sqrt(3)) / 2).toBeCloseTo(c.x);
+        expect(e.y + (n.y * R * Math.sqrt(3)) / 2).toBeCloseTo(c.y);
+      }
+    }
   });
 });
