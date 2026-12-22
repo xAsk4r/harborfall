@@ -15,6 +15,7 @@ export interface Hook {
   suggest(): Act | null;
   spot(p: { kind: string; id: number }): { x: number; y: number };
   load(state: unknown): void;
+  intent(): { id: string; chosen: number } | null;
 }
 export type Act = Record<string, unknown> & { type: string };
 
@@ -66,7 +67,7 @@ export const idle = (page: Page) =>
     { timeout: 90_000 },
   );
 
-async function clickSpot(page: Page, kind: string, id: number): Promise<void> {
+export async function clickSpot(page: Page, kind: string, id: number): Promise<void> {
   const p = await page.evaluate(
     ([k, i]) => window.__hf.spot({ kind: k as string, id: i as number }),
     [kind, id],

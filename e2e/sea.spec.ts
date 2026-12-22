@@ -18,6 +18,12 @@ for (const map of MAP_IDS)
       await expect(page.locator('.victory')).toBeVisible();
       // the end table has the two seafaring columns
       await expect(page.locator('table.stats thead th')).toHaveCount(10);
-      expect((used['build_ship'] ?? 0) + (used['place_setup_ship'] ?? 0)).toBeGreaterThan(0);
+      // whether seat 0 sails is up to the seed, but somebody did
+      const fleet = await page.evaluate(
+        () =>
+          (window.__hf.state() as { sea: { ships: unknown[] } }).sea.ships.filter((o) => o !== null)
+            .length,
+      );
+      expect(fleet).toBeGreaterThan(0);
       expect(errors).toEqual([]);
     });

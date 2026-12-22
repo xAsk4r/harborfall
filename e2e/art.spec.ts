@@ -51,7 +51,13 @@ test('clicking each of the 19 hexes, 54 vertices and 72 edges picks that id', as
   }
 });
 
-for (const mode of ['base', 'expansion'] as const) {
+const GAMES = {
+  base: { mode: 'base' },
+  expansion: { mode: 'expansion' },
+  sea: { mode: 'expansion', map: 'fog_reach' },
+} as const;
+
+for (const mode of ['base', 'expansion', 'sea'] as const) {
   test(`${mode}: stays playable with every image blocked`, async ({ page }) => {
     const errors: string[] = [];
     let blocked = 0;
@@ -60,11 +66,16 @@ for (const mode of ['base', 'expansion'] as const) {
       blocked++;
       return r.abort();
     });
-    await startGame(page, 7, { mode });
+    await startGame(page, 7, GAMES[mode]);
     await playSetup(page, 24);
     expect(blocked).toBeGreaterThan(0);
     expect(errors).toEqual([]);
-    await page.screenshot({ path: `docs/screenshots/phase10/${mode}-blocked.png` });
+    await page.screenshot({
+      path:
+        mode === 'sea'
+          ? 'docs/screenshots/qa-sea/blocked-images.png'
+          : `docs/screenshots/phase10/${mode}-blocked.png`,
+    });
   });
 
   test(`${mode}: art downloaded on first load is within 4 MB`, async ({ page }) => {
@@ -73,14 +84,15 @@ for (const mode of ['base', 'expansion'] as const) {
       if (ART.test(r.url()))
         void r.body().then((b) => sizes.set(r.url().split('/').pop() ?? '', b.length));
     });
-    await startGame(page, 7, { mode });
+    await startGame(page, 7, GAMES[mode]);
     await playSetup(page, 6);
     const total = [...sizes.values()].reduce((a, b) => a + b, 0);
     console.log(mode, 'art bytes', total, [...sizes.keys()].join(' '));
     expect(total).toBeGreaterThan(0);
     expect(total).toBeLessThan(4 * 1024 * 1024);
     const names = [...sizes.keys()].join(' ');
-    expect(names).not.toMatch(/sea-/);
+    if (mode === 'sea') expect(names).toMatch(/sea-/);
+    else expect(names).not.toMatch(/sea-/);
     if (mode === 'base') expect(names).not.toMatch(/expansion-|improve-|track-scene|longship/);
   });
 }
