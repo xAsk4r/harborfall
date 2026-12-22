@@ -82,9 +82,10 @@ export function discardDialog(m: DiscardModel): Modal {
 export function stealDialog(
   victims: readonly { id: PlayerId; cards: number }[],
   onPick: (id: PlayerId) => void,
+  byPirate = false,
 ): Modal {
   const modal = new Modal(t('steal.title'));
-  modal.body.append(h('p', { text: t('steal.help') }));
+  modal.body.append(h('p', { text: t(byPirate ? 'steal.helpPirate' : 'steal.help') }));
   for (const v of victims) {
     modal.body.append(
       button(
@@ -495,6 +496,9 @@ export interface VictoryModel {
     readonly settlements: number;
     readonly cities: number;
     readonly roads: number;
+    /** Seafaring only: ships on the board and points from new islands. */
+    readonly ships?: number;
+    readonly islands?: number;
     readonly longest: number;
     readonly knights: number;
     readonly produced: number;
@@ -512,13 +516,15 @@ export function victoryDialog(m: VictoryModel, cb: { again(): void; menu(): void
     h('h3', { text: t('victory.stats') }),
     h('p', { text: t('victory.turns', { n: m.turns }) }),
   );
+  const sea = m.rows.some((r) => r.ships !== undefined);
   const head = [
     t('victory.player'),
     t('victory.points'),
     t('victory.settlements'),
     t('victory.cities'),
     t('victory.roads'),
-    t('victory.longest'),
+    ...(sea ? [t('victory.ships'), t('victory.islands')] : []),
+    t(sea ? 'victory.longestRoute' : 'victory.longest'),
     t('victory.knights'),
     t('victory.produced'),
   ];
@@ -534,9 +540,16 @@ export function victoryDialog(m: VictoryModel, cb: { again(): void; menu(): void
           'tr',
           { cls: r.id === m.winner ? 'win' : '' },
           h('th', { text: playerName(r.id), attrs: { scope: 'row' } }),
-          ...[r.vp, r.settlements, r.cities, r.roads, r.longest, r.knights, r.produced].map((v) =>
-            h('td', { text: String(v) }),
-          ),
+          ...[
+            r.vp,
+            r.settlements,
+            r.cities,
+            r.roads,
+            ...(sea ? [r.ships ?? 0, r.islands ?? 0] : []),
+            r.longest,
+            r.knights,
+            r.produced,
+          ].map((v) => h('td', { text: String(v) })),
         ),
       ),
     ),
@@ -569,15 +582,27 @@ export function victoryDialog(m: VictoryModel, cb: { again(): void; menu(): void
 }
 
 // ---------- tutorial & settings ----------
-export function tutorialDialog(onDone: () => void): Modal {
+export interface TutorialModel {
+  readonly target: number;
+  /** Seafaring pages: `only` shows them alone, after an expansion guide already seen. */
+  readonly sea?: 'with' | 'only';
+}
+
+export function tutorialDialog(m: TutorialModel, onDone: () => void): Modal {
+  const basics = [
+    t(m.sea ? 'tut.1sea' : 'tut.1', { n: m.target }),
+    ...([2, 3, 4, 5, 6] as const).map((k) => t(`tut.${k}`)),
+  ];
+  const sea = ([1, 2, 3, 4, 5] as const).map((k) => t(`tut.sea${k}`));
+  const pages = m.sea === 'only' ? sea : m.sea ? [...basics, ...sea] : basics;
   let i = 1;
-  const N = 6;
-  const modal = new Modal(t('tut.title'), { cls: 'tutorial' });
+  const N = pages.length;
+  const modal = new Modal(t(m.sea === 'only' ? 'tut.seaTitle' : 'tut.title'), { cls: 'tutorial' });
   const render = () => {
     clear(modal.body);
     clear(modal.footer);
     modal.body.append(
-      h('p', { cls: 'lead', text: t(`tut.${i}` as 'tut.1') }),
+      h('p', { cls: 'lead', text: pages[i - 1] ?? '' }),
       h('p', { cls: 'step', text: t('tut.step', { i, n: N }) }),
     );
     modal.footer.append(

@@ -12,18 +12,21 @@ import {
 } from 'pixi.js';
 import {
   TERRAIN_RESOURCE,
-  TOPOLOGY,
+  SEA_MAPS,
+  topologyFor,
   type Board,
   type Building,
   type GameEvent,
   type Knight,
   type PlayerId,
   type Resource,
+  type Topology,
   type Track,
 } from '../engine';
 import type { Baked as BakedT } from './textures';
 import { easeInOutCubic, easeOutBack, easeOutCubic, linear, Tweener } from './fx';
 import { artRng, createLayout, type Layout } from './layout';
+import { seatMarks, SeaLayer, type SeaRender } from './seaLayer';
 import { sound } from './sound';
 import type { OmenKey } from './expansionArt';
 import { buildTextures, patternRect, type Baked, type TextureSet } from './textures';
@@ -37,6 +40,8 @@ export interface RenderState {
   readonly robber: number;
   /** Expansion pieces (public facts only); absent in base games. */
   readonly exp?: ExpView;
+  /** Seafaring facts (public only); absent when the module is off. */
+  readonly sea?: SeaRender;
 }
 
 export interface ExpView {
@@ -74,6 +79,10 @@ export interface RendererOptions {
   readonly label?: string;
   /** Keyboard focus moved to a legal spot (index is 1-based), or none are available. */
   readonly onFocus?: (f: (Pick & { index: number; total: number }) | null) => void;
+  /** A finger tap chose a spot too small to act on at once (null: the choice was dropped). */
+  readonly onArm?: (p: Pick | null) => void;
+  /** The user moved the camera away from the fitted view, or it was fitted again. */
+  readonly onView?: (moved: boolean) => void;
   /** Plays the raider attack moment (DOM overlay); the board waits for it. */
   readonly onRaid?: (raid: RaidInfo) => Promise<void>;
 }
@@ -96,7 +105,11 @@ const sprite = (b: Baked): Sprite => {
 export class BoardRenderer {
   readonly app: Application;
   private readonly theme: Theme;
+  private readonly topo: Topology;
   private readonly L: Layout;
+  private readonly sea: SeaLayer | null;
+  /** Hexes that start unexplored and what they turned out to be: redrawn on every reveal. */
+  private zone = new Container();
   private readonly tex: TextureSet;
   private readonly tween: Tweener;
   private readonly opts: RendererOptions;
@@ -132,6 +145,9 @@ export class BoardRenderer {
   private focusRing = new Graphics();
   private dragged = false;
   private userView = false;
+  /** The spot a finger chose, waiting for a second tap or the confirm button. */
+  private armed: Pick | null = null;
+  private armRing = new Graphics();
 
   private constructor(
     app: Application,
@@ -142,10 +158,23 @@ export class BoardRenderer {
     this.app = app;
     this.opts = opts;
     this.theme = opts.theme ?? DEFAULT_THEME;
-    this.L = createLayout(this.theme.hexRadius);
+    this.topo = topologyFor(state.board);
+    this.L = createLayout(this.theme.hexRadius, this.topo);
     this.board = state.board;
     this.tex = tex;
     this.tween = new Tweener(app.ticker, opts.reducedMotion ?? false);
+    this.sea =
+      tex.sea && state.board.map !== undefined
+        ? new SeaLayer(
+            state.board.map,
+            this.L,
+            this.theme,
+            tex.sea,
+            this.tween,
+            this.buildings,
+            this.worldFx,
+          )
+        : null;
     this.buildStage(state);
   }
 
@@ -167,7 +196,10 @@ export class BoardRenderer {
     app.canvas.setAttribute('role', 'application');
     if (opts.label) app.canvas.setAttribute('aria-label', opts.label);
     const theme = opts.theme ?? DEFAULT_THEME;
-    const tex = await buildTextures(app.renderer, theme, state.exp !== undefined);
+    const tex = await buildTextures(app.renderer, theme, {
+      expansion: state.exp !== undefined,
+      sea: state.sea !== undefined,
+    });
     const r = new BoardRenderer(app, state, opts, tex);
     r.onResize = () => r.fit();
     window.addEventListener('resize', r.onResize);
@@ -206,22 +238,31 @@ export class BoardRenderer {
     });
     this.table.addChild(this.waterSprite, this.vignette);
     const sea = this.buildSea();
-    const tiles = this.buildTiles();
+    const tiles = this.buildTiles(this.staticHexes);
     const tokens = this.buildTokens();
     this.tokensLayer = tokens;
     const harbors = this.buildHarbors();
     // static layers are drawn once and cached as textures
     // the sea grid is large and only thin lines, so it is cached at 1x
     sea.cacheAsTexture({ resolution: 1, antialias: true });
-    for (const c of [tiles, tokens, harbors]) c.cacheAsTexture({ resolution: 2, antialias: true });
+    // a sea map is four times the island: its tiles are cached at the art's own resolution, and
+    // the few signs and numbers are cheap enough to draw live
+    if (this.sea) tiles.cacheAsTexture({ resolution: 1.5, antialias: true });
+    else
+      for (const c of [tiles, tokens, harbors])
+        c.cacheAsTexture({ resolution: 2, antialias: true });
+    this.zone = this.buildZone();
     this.buildings.sortableChildren = true;
     this.world.addChild(
       sea,
       tiles,
+      this.zone,
       tokens,
       harbors,
+      ...(this.sea ? [this.sea.markers, this.sea.lanes] : []),
       this.roads,
       this.buildings,
+      ...(this.sea ? [this.sea.pirateLayer] : []),
       this.robberLayer,
       this.highlights,
       this.devLayer,
@@ -253,6 +294,11 @@ export class BoardRenderer {
     const { theme, L } = this;
     const c = new Container();
     const g = new Graphics();
+    if (this.sea) {
+      this.drawOpenSea(g);
+      c.addChild(g);
+      return c;
+    }
     const RING = 7;
     for (let q = -RING; q <= RING; q++) {
       for (let r = -RING; r <= RING; r++) {
@@ -267,21 +313,137 @@ export class BoardRenderer {
     return c;
   }
 
-  private buildTiles(): Container {
+  /** Faint cells that fade away around a sea map, and a line that shows where the map ends. */
+  private drawOpenSea(g: Graphics): void {
+    const { theme, L, topo } = this;
+    const on = new Set(topo.hexes.map((h) => `${h.q},${h.r}`));
+    let ring = topo.hexes.map((h) => ({ q: h.q, r: h.r }));
+    for (let d = 1; d <= 3; d++) {
+      const next: { q: number; r: number }[] = [];
+      for (const h of ring)
+        for (const [dq, dr] of [
+          [1, 0],
+          [0, 1],
+          [-1, 1],
+          [-1, 0],
+          [0, -1],
+          [1, -1],
+        ] as const) {
+          const n = { q: h.q + dq, r: h.r + dr };
+          if (on.has(`${n.q},${n.r}`)) continue;
+          on.add(`${n.q},${n.r}`);
+          next.push(n);
+          const { x, y } = L.axial(n.q, n.r);
+          g.poly(L.hexCorners(1).map((v, i) => v + (i % 2 ? y : x))).stroke({
+            width: 2,
+            color: theme.sea.grid,
+            alpha: 0.34 - d * 0.09,
+          });
+        }
+      ring = next;
+    }
+    for (const e of topo.coastRing) {
+      const { a, b } = L.edge(e);
+      g.moveTo(a.x, a.y).lineTo(b.x, b.y);
+    }
+    g.stroke({ width: 9, color: theme.sea.surf, alpha: 0.5, cap: 'round', join: 'round' });
+  }
+
+  /** Hexes whose picture never changes: all of them, unless the map has unexplored ones. */
+  private get staticHexes(): number[] {
+    const hidden = new Set(this.hiddenAtStart);
+    return this.board.hexes.flatMap((_, h) => (hidden.has(h) ? [] : [h]));
+  }
+
+  private get hiddenAtStart(): readonly number[] {
+    return this.board.map === undefined ? [] : (SEA_MAPS[this.board.map]?.hidden ?? []);
+  }
+
+  /** Every unexplored or explored hex of the fog zone, as it is known now. */
+  private buildZone(): Container {
+    const c =
+      this.hiddenAtStart.length === 0 ? new Container() : this.buildTiles(this.hiddenAtStart);
+    c.eventMode = 'none';
+    return c;
+  }
+
+  private redrawZone(): void {
+    const at = this.world.getChildIndex(this.zone);
+    this.zone.destroy({ children: true });
+    this.zone = this.buildZone();
+    this.world.addChildAt(this.zone, at);
+  }
+
+  /**
+   * Three rare painted hexes on open water: far from land, the fog and the pirate's first spot, and
+   * the same ones in every game on the map.
+   */
+  private decorationAt(): Map<number, Baked> {
+    const out = new Map<number, Baked>();
+    const map = this.board.map === undefined ? undefined : SEA_MAPS[this.board.map];
+    const art = this.tex.sea?.decorations ?? [];
+    if (!map || art.length === 0) return out;
+    const calm = map.tiles.flatMap((t, h) =>
+      t.terrain === 'sea' &&
+      h !== map.pirate &&
+      (this.topo.hexNeighbors[h] as readonly number[]).every((n) => map.tiles[n]?.terrain === 'sea')
+        ? [h]
+        : [],
+    );
+    art.forEach((b, i) => {
+      const h = calm[Math.floor(((i + 0.5) * calm.length) / art.length)];
+      if (h !== undefined) out.set(h, b);
+    });
+    return out;
+  }
+
+  /** Sea and fog cells under everything else; land gets its beach on top of them. */
+  private seaTiles(hexes: readonly number[]): Container {
+    const c = new Container();
+    const grid = new Graphics();
+    const deco = this.decorationAt();
+    for (const h of hexes) {
+      const t = this.board.hexes[h]?.terrain;
+      if (t !== 'sea' && t !== 'unknown') continue;
+      const { x, y } = this.L.hex(h);
+      const art = this.tex.terrain[t];
+      const s = sprite(deco.get(h) ?? (art[h % art.length] as Baked));
+      // mirrored on every other hex, so the waves do not line up in rows
+      if (!deco.has(h) && (h * 7) % 3 === 0) s.scale.x *= -1;
+      // a turned mist tile fits the same hex and hides the repetition of the one picture
+      if (t === 'unknown' && h % 2 === 0) s.scale.y *= -1;
+      if (deco.has(h)) s.alpha = 0.9;
+      s.position.set(x, y);
+      c.addChild(s);
+      grid.poly(this.L.hexCorners(1).map((v, i) => v + (i % 2 ? y : x)));
+    }
+    grid.stroke({ width: 2.5, color: this.theme.sea.grid, alpha: 0.6 });
+    c.addChild(grid);
+    return c;
+  }
+
+  private isLand(h: number): boolean {
+    const t = this.board.hexes[h]?.terrain;
+    return t !== 'sea' && t !== 'unknown';
+  }
+
+  private buildTiles(hexes: readonly number[]): Container {
     const { theme, L } = this;
     const c = new Container();
+    if (this.sea) c.addChild(this.seaTiles(hexes));
+    const land = hexes.filter((h) => this.isLand(h));
     const beach = new Graphics();
-    for (let h = 0; h < TOPOLOGY.hexes.length; h++) {
+    for (const h of land) {
       const { x, y } = L.hex(h);
       beach
         .poly(L.hexCorners(1.3).map((v, i) => v + (i % 2 ? y : x)))
         .fill({ color: theme.sea.surf, alpha: 0.55 });
     }
-    for (let h = 0; h < TOPOLOGY.hexes.length; h++) {
+    for (const h of land) {
       const { x, y } = L.hex(h);
       beach.poly(L.hexCorners(1.16).map((v, i) => v + (i % 2 ? y : x))).fill(theme.sea.beach);
     }
-    for (let h = 0; h < TOPOLOGY.hexes.length; h++) {
+    for (const h of land) {
       const { x, y } = L.hex(h);
       const o = theme.shadow.offset;
       beach
@@ -289,8 +451,8 @@ export class BoardRenderer {
         .fill({ color: theme.shadow.color, alpha: 0.4 });
     }
     c.addChild(beach);
-    this.board.hexes.forEach((hex, h) => {
-      const variants = this.tex.terrain[hex.terrain];
+    land.forEach((h) => {
+      const variants = this.tex.terrain[(this.board.hexes[h] as Board['hexes'][number]).terrain];
       const s = sprite(variants[(h * 7 + 3) % variants.length] as Baked);
       const { x, y } = L.hex(h);
       s.position.set(x, y);
@@ -298,7 +460,7 @@ export class BoardRenderer {
     });
     // sandy rim between neighbouring tiles
     const rim = new Graphics();
-    for (let h = 0; h < TOPOLOGY.hexes.length; h++) {
+    for (const h of land) {
       const { x, y } = L.hex(h);
       rim.poly(L.hexCorners(0.975).map((v, i) => v + (i % 2 ? y : x)));
     }
@@ -327,9 +489,11 @@ export class BoardRenderer {
     c.addChild(g);
     for (const hb of this.board.harbors) {
       const e = L.edge(hb.edge);
+      // out to sea: away from the island's middle, or on a sea map from the harbor's own hex
+      const land = (this.topo.edgeHexes[hb.edge] as readonly number[]).find((h) => this.isLand(h));
       const len = Math.hypot(e.x, e.y);
-      const nx = e.x / len;
-      const ny = e.y / len;
+      const { x: nx, y: ny } =
+        this.sea && land !== undefined ? L.outward(hb.edge, land) : { x: e.x / len, y: e.y / len };
       const bx = e.x + nx * R * 0.7;
       const by = e.y + ny * R * 0.7;
       for (const p of [e.a, e.b]) {
@@ -453,13 +617,16 @@ export class BoardRenderer {
     return out;
   }
 
-  /** The number tokens are cached; rebuild them when two were swapped. */
+  /** Numbers and explored hexes are drawn once; redo them when two were swapped or fog lifted. */
   private syncTokens(board: Board): void {
-    const same = board.hexes.every((h, i) => h.token === this.board.hexes[i]?.token);
+    const old = this.board.hexes;
+    const same = board.hexes.every((h, i) => h.token === old[i]?.token);
+    const known = board.hexes.every((h, i) => h.terrain === old[i]?.terrain);
     this.board = board;
+    if (!known) this.redrawZone();
     if (same) return;
     const fresh = this.buildTokens();
-    fresh.cacheAsTexture({ resolution: 2, antialias: true });
+    if (!this.sea) fresh.cacheAsTexture({ resolution: 2, antialias: true });
     fresh.eventMode = 'none';
     const at = this.world.getChildIndex(this.tokensLayer);
     this.tokensLayer.destroy({ children: true });
@@ -509,30 +676,7 @@ export class BoardRenderer {
     g.moveTo(sx + nx * 3.5, sy + ny * 3.5)
       .lineTo(ex + nx * 3.5, ey + ny * 3.5)
       .stroke({ width: 1.6, color: 0xffffff, alpha: 0.5, cap: 'round' });
-    // seat pattern along the stick
-    const len = Math.hypot(ex - sx, ey - sy);
-    const ink = p.pattern === 'plain' ? p.dark : 0xffffff;
-    for (let d = 8; d < len - 6; d += 8) {
-      const x = sx + ux * d;
-      const y = sy + uy * d;
-      if (p.pattern === 'stripes')
-        g.moveTo(x - ux * 3 - nx * 4, y - uy * 3 - ny * 4).lineTo(
-          x + ux * 3 + nx * 4,
-          y + uy * 3 + ny * 4,
-        );
-      else if (p.pattern === 'hatch') {
-        g.moveTo(x - ux * 3 - nx * 4, y - uy * 3 - ny * 4).lineTo(
-          x + ux * 3 + nx * 4,
-          y + uy * 3 + ny * 4,
-        );
-        g.moveTo(x + ux * 3 - nx * 4, y + uy * 3 - ny * 4).lineTo(
-          x - ux * 3 + nx * 4,
-          y - uy * 3 + ny * 4,
-        );
-      } else if (p.pattern === 'dots') g.circle(x, y, 1.6);
-    }
-    if (p.pattern === 'dots') g.fill({ color: ink, alpha: 0.7 });
-    else if (p.pattern !== 'plain') g.stroke({ width: 1.3, color: ink, alpha: 0.6 });
+    seatMarks(g, p, sx, sy, ex, ey);
   }
 
   private redrawRoads(): void {
@@ -580,6 +724,7 @@ export class BoardRenderer {
     if (state.robber !== this.shownRobber) this.setRobber(state.robber);
     this.syncTokens(state.board);
     this.syncExp(state.exp);
+    if (state.sea) this.sea?.sync(state.sea);
     if (state.exp) this.shownRaiders = state.exp.raiders;
   }
 
@@ -587,12 +732,7 @@ export class BoardRenderer {
 
   /** Screen position of a board spot (used by scripted tests and the demo). */
   spotOnScreen(p: Pick): { x: number; y: number } {
-    const w =
-      p.kind === 'vertex'
-        ? this.L.vertex(p.id)
-        : p.kind === 'edge'
-          ? this.L.edge(p.id)
-          : this.L.hex(p.id);
+    const w = this.at(p);
     return this.screenOf(w.x, w.y);
   }
 
@@ -758,10 +898,37 @@ export class BoardRenderer {
       hex.token === sum &&
       h !== next.robber &&
       TERRAIN_RESOURCE[hex.terrain] === resource &&
-      (TOPOLOGY.hexVertices[h] as readonly number[]).some((v) => next.vertices[v]?.owner === player)
+      (this.topo.hexVertices[h] as readonly number[]).some(
+        (v) => next.vertices[v]?.owner === player,
+      )
         ? [h]
         : [],
     );
+  }
+
+  /** The mist over a hex lifts and shows what is there. */
+  private async reveal(
+    h: number,
+    terrain: Board['hexes'][number]['terrain'],
+    token: number | null,
+  ) {
+    sound.play('reveal');
+    this.syncTokens({
+      ...this.board,
+      hexes: this.board.hexes.map((t, i) => (i === h ? { ...t, terrain, token } : t)),
+    });
+    const fog = this.tex.terrain.unknown[0];
+    if (!fog || this.tween.reduced) return;
+    const { x, y } = this.L.hex(h);
+    const s = sprite(fog);
+    s.position.set(x, y);
+    this.worldFx.addChild(s);
+    await this.tween.run(750, (k) => {
+      s.alpha = 1 - k;
+      s.scale.set(fog.scale * (1 + 0.3 * k));
+      s.position.set(x + 14 * k, y - 26 * k);
+    });
+    s.destroy();
   }
 
   /** Animates `events` (in order) and leaves the scene showing `next`. */
@@ -874,7 +1041,7 @@ export class BoardRenderer {
           break;
         }
         case 'setup_resources_granted': {
-          const hexes = (TOPOLOGY.vertexHexes[lastVertex] as readonly number[] | undefined) ?? [];
+          const hexes = (this.topo.vertexHexes[lastVertex] as readonly number[] | undefined) ?? [];
           for (const h of hexes) {
             const t = next.board.hexes[h];
             const r = t ? TERRAIN_RESOURCE[t.terrain] : null;
@@ -911,6 +1078,32 @@ export class BoardRenderer {
           }
           break;
         }
+        case 'setup_ship_placed':
+        case 'ship_built':
+          sound.play('sail');
+          await this.sea?.shipBuilt(ev.player, ev.edge);
+          break;
+        case 'ship_moved':
+          sound.play('sail');
+          await this.sea?.shipMoved(ev.player, ev.from, ev.to);
+          break;
+        case 'pirate_moved':
+          sound.play('robber');
+          await this.sea?.pirateMoved(ev.hex);
+          break;
+        case 'hex_revealed':
+          await this.reveal(ev.hex, ev.terrain, ev.token);
+          break;
+        case 'island_bonus':
+          sound.play('bonus');
+          if (next.sea) await this.sea?.bonus(next.sea, ev.island, ev.points);
+          break;
+        case 'gold_picked':
+          sound.play('card');
+          flights.push(
+            this.flyCard(ev.resource, this.anchor('bank'), this.anchor(ev.player), stagger++ * 90),
+          );
+          break;
         case 'robber_moved':
           await this.moveRobber(ev.hex);
           break;
@@ -977,15 +1170,21 @@ export class BoardRenderer {
     this.highlighted.clear();
     this.onPick = onPick;
     this.order = [];
+    this.setArmed(null);
     const { theme, L } = this;
     const gold = theme.highlight.color;
+    // on a small map view marks and mouse areas grow in world units, so they keep a usable size
+    const zoom = this.world.scale.x;
+    const k = Math.min(1.7, Math.max(1, 0.42 / zoom));
+    const reach = (units: number) => Math.min(theme.hexRadius * 0.3, Math.max(units, 10 / zoom));
     const add = (g: Graphics, kind: Pick['kind'], id: number) => {
       g.eventMode = 'static';
       g.cursor = 'pointer';
       g.on('pointerover', () => g.scale.set(1.22));
       g.on('pointerout', () => g.scale.set(1));
-      g.on('pointertap', () => {
-        if (!this.dragged) this.onPick?.({ kind, id });
+      // fingers are handled for the whole board at once (see tapNearest)
+      g.on('pointertap', (e: FederatedPointerEvent) => {
+        if (!this.dragged && e.pointerType !== 'touch') this.onPick?.({ kind, id });
       });
       this.highlights.addChild(g);
       this.highlighted.add(`${kind}:${id}`);
@@ -1005,32 +1204,92 @@ export class BoardRenderer {
       const g = new Graphics();
       g.moveTo(-half, 0)
         .lineTo(half, 0)
-        .stroke({ width: 16, color: gold, alpha: 0.35, cap: 'round' });
-      g.moveTo(-half, 0).lineTo(half, 0).stroke({ width: 6, color: gold, alpha: 1, cap: 'round' });
-      g.hitArea = new Polygon([-half - 6, -12, half + 6, -12, half + 6, 12, -half - 6, 12]);
+        .stroke({ width: 16 * k, color: gold, alpha: 0.35, cap: 'round' });
+      g.moveTo(-half, 0)
+        .lineTo(half, 0)
+        .stroke({ width: 6 * k, color: gold, alpha: 1, cap: 'round' });
+      const w = reach(12);
+      g.hitArea = new Polygon([-half - 6, -w, half + 6, -w, half + 6, w, -half - 6, w]);
       g.position.set(x, y);
       g.rotation = angle;
       add(g, 'edge', e);
     }
     for (const v of targets.vertices) {
       const g = new Graphics();
-      g.circle(0, 0, 19).fill({ color: gold, alpha: 0.3 });
-      g.circle(0, 0, 14).stroke({ width: 5, color: gold });
-      g.circle(0, 0, 4.5).fill(theme.highlight.hover);
-      g.hitArea = new Circle(0, 0, 24);
+      g.circle(0, 0, 19 * k).fill({ color: gold, alpha: 0.3 });
+      g.circle(0, 0, 14 * k).stroke({ width: 5 * k, color: gold });
+      g.circle(0, 0, 4.5 * k).fill(theme.highlight.hover);
+      g.hitArea = new Circle(0, 0, reach(24));
       g.position.set(L.vertex(v).x, L.vertex(v).y);
       add(g, 'vertex', v);
     }
     this.highlights.alpha = 1;
     // reading order for keyboard users: top to bottom, then along the row
-    const at = (p: Pick) =>
-      p.kind === 'vertex' ? L.vertex(p.id) : p.kind === 'edge' ? L.edge(p.id) : L.hex(p.id);
-    this.order.sort((a, b) => at(a).y - at(b).y || at(a).x - at(b).x);
+    this.order.sort((a, b) => this.at(a).y - this.at(b).y || this.at(a).x - this.at(b).x);
     this.focusRing = new Graphics();
     this.focusRing.eventMode = 'none';
-    this.highlights.addChild(this.focusRing);
+    this.armRing = new Graphics();
+    this.armRing.eventMode = 'none';
+    this.highlights.addChild(this.focusRing, this.armRing);
     this.focusIdx = this.order.length > 0 && this.canvasFocused ? 0 : -1;
     this.drawFocus();
+  }
+
+  private at(p: Pick): { x: number; y: number } {
+    return p.kind === 'vertex'
+      ? this.L.vertex(p.id)
+      : p.kind === 'edge'
+        ? this.L.edge(p.id)
+        : this.L.hex(p.id);
+  }
+
+  private setArmed(p: Pick | null): void {
+    if (p === null && this.armed === null) return;
+    this.armed = p;
+    this.armRing.clear();
+    if (p) {
+      const { x, y } = this.at(p);
+      const r = Math.max(p.kind === 'hex' ? 70 : 34, 15 / this.world.scale.x);
+      const w = Math.max(6, 3 / this.world.scale.x);
+      this.armRing.circle(x, y, r).stroke({ width: w * 1.9, color: 0x1a120c });
+      this.armRing.circle(x, y, r).stroke({ width: w, color: 0xffffff });
+    }
+    this.opts.onArm?.(p);
+  }
+
+  /** Acts on the armed spot (the confirm button), or drops it. */
+  resolveArmed(go: boolean): void {
+    const p = this.armed;
+    this.setArmed(null);
+    if (p && go) this.onPick?.(p);
+  }
+
+  /**
+   * A finger tap picks the nearest legal spot. Spots under 44 px are only armed by the first tap,
+   * because a finger covers several of them at once.
+   */
+  private tapNearest(x: number, y: number): void {
+    const zoom = this.world.scale.x;
+    const w = this.world.toLocal({ x, y });
+    let best: Pick | null = null;
+    let dist = Infinity;
+    for (const p of this.order) {
+      const q = this.at(p);
+      const d = Math.hypot(q.x - w.x, q.y - w.y);
+      if (d < dist) [best, dist] = [p, d];
+    }
+    if (!best) return;
+    const R = this.theme.hexRadius;
+    const size = zoom * (best.kind === 'hex' ? R * 1.5 : best.kind === 'edge' ? 36 : 48);
+    if (dist * zoom > Math.max(34, best.kind === 'hex' ? R * 0.9 * zoom : 0)) {
+      this.setArmed(null);
+      return;
+    }
+    const again = this.armed?.kind === best.kind && this.armed.id === best.id;
+    if (again || size >= 44) {
+      this.setArmed(null);
+      this.onPick?.(best);
+    } else this.setArmed(best);
   }
 
   private get canvasFocused(): boolean {
@@ -1042,20 +1301,28 @@ export class BoardRenderer {
     g.clear();
     const p = this.order[this.focusIdx];
     if (!p || !this.canvasFocused) return;
-    const w =
-      p.kind === 'vertex'
-        ? this.L.vertex(p.id)
-        : p.kind === 'edge'
-          ? this.L.edge(p.id)
-          : this.L.hex(p.id);
-    const r = p.kind === 'hex' ? 46 : 30;
-    g.circle(w.x, w.y, r).stroke({ width: 7, color: 0x111111 });
-    g.circle(w.x, w.y, r).stroke({ width: 3.5, color: 0xffffff });
+    const w = this.at(p);
+    const k = Math.min(1.7, Math.max(1, 0.42 / this.world.scale.x));
+    const r = (p.kind === 'hex' ? 46 : 30) * k;
+    g.circle(w.x, w.y, r).stroke({ width: 7 * k, color: 0x111111 });
+    g.circle(w.x, w.y, r).stroke({ width: 3.5 * k, color: 0xffffff });
   }
 
   private emitFocus(): void {
     const p = this.order[this.focusIdx];
+    if (p) this.reveals(p);
     this.opts.onFocus?.(p ? { ...p, index: this.focusIdx + 1, total: this.order.length } : null);
+  }
+
+  /** Brings a spot chosen by keyboard back on screen when the board is zoomed in. */
+  private reveals(p: Pick): void {
+    if (!this.userView) return;
+    const s = this.spotOnScreen(p);
+    const v = this.viewport();
+    if (s.x > v.x && s.x < v.x + v.w && s.y > v.y && s.y < v.y + v.h) return;
+    this.world.x += v.x + v.w / 2 - s.x;
+    this.world.y += v.y + v.h / 2 - s.y;
+    this.keepInView();
   }
 
   private setupKeyboard(): void {
@@ -1084,7 +1351,10 @@ export class BoardRenderer {
         e.preventDefault();
         const p = this.order[this.focusIdx];
         if (p) this.onPick?.(p);
-      }
+      } else if (e.key === '+' || e.key === '=' || e.key === '-') {
+        const v = this.viewport();
+        this.zoomAt(v.x + v.w / 2, v.y + v.h / 2, e.key === '-' ? 0.8 : 1.25);
+      } else if (e.key === '0') this.resetView();
     });
   }
 
@@ -1152,7 +1422,8 @@ export class BoardRenderer {
         if (this.dragged) {
           world.x += cur.x - prev.x;
           world.y += cur.y - prev.y;
-          this.userView = true;
+          this.moved(true);
+          this.keepInView();
         }
       } else if (pointers.size === 2) {
         pointers.set(e.pointerId, cur);
@@ -1161,7 +1432,12 @@ export class BoardRenderer {
           { x: number; y: number },
         ];
         const d = Math.hypot(p.x - q.x, p.y - q.y);
-        if (pinch > 0) this.zoomAt((p.x + q.x) / 2, (p.y + q.y) / 2, d / pinch);
+        if (pinch > 0) {
+          // the fingers' midpoint drags the board while their distance zooms it
+          world.x += (cur.x - prev.x) / 2;
+          world.y += (cur.y - prev.y) / 2;
+          this.zoomAt((p.x + q.x) / 2, (p.y + q.y) / 2, d / pinch);
+        }
         pinch = d;
         this.dragged = true;
       }
@@ -1171,6 +1447,9 @@ export class BoardRenderer {
       pointers.delete(e.pointerId);
       pinch = 0;
     };
+    app.stage.on('pointertap', (e: FederatedPointerEvent) => {
+      if (e.pointerType === 'touch' && !this.dragged) this.tapNearest(e.global.x, e.global.y);
+    });
     app.stage.on('pointerup', up);
     app.stage.on('pointerupoutside', up);
     app.canvas.addEventListener(
@@ -1181,29 +1460,77 @@ export class BoardRenderer {
       },
       { passive: false },
     );
+    // a quick second tap confirms a spot, so only a mouse double-click resets the view
+    let touch = false;
+    app.canvas.addEventListener('pointerdown', (e) => (touch = e.pointerType === 'touch'));
     app.canvas.addEventListener('dblclick', () => {
-      this.userView = false;
-      this.fit();
+      if (!touch) this.resetView();
     });
+  }
+
+  private moved(on: boolean): void {
+    if (this.userView === on) return;
+    this.userView = on;
+    this.opts.onView?.(on);
+  }
+
+  /** Back to the whole board. */
+  resetView(): void {
+    this.moved(false);
+    this.fit();
+  }
+
+  /** The part of the canvas the HUD leaves free. */
+  private viewport(): { x: number; y: number; w: number; h: number } {
+    const { width, height } = this.app.screen;
+    const ins = this.opts.insets?.() ?? { top: 0, right: 0, bottom: 0, left: 0 };
+    return {
+      x: ins.left,
+      y: ins.top,
+      w: Math.max(100, width - ins.left - ins.right),
+      h: Math.max(100, height - ins.top - ins.bottom),
+    };
+  }
+
+  /** The middle of the free area always shows some of the board, so it cannot be lost. */
+  private keepInView(): void {
+    const v = this.viewport();
+    const b = this.L.bounds;
+    const w = this.world;
+    const s = w.scale.x;
+    const clamp = (at: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, at));
+    w.x = clamp(w.x, v.x + v.w / 2 - (b.x + b.width) * s, v.x + v.w / 2 - b.x * s);
+    w.y = clamp(w.y, v.y + v.h / 2 - (b.y + b.height) * s, v.y + v.h / 2 - b.y * s);
+  }
+
+  /** Screen box of the board (for layout tests). */
+  boardOnScreen(): { x: number; y: number; width: number; height: number } {
+    const { x, y, width, height } = this.L.bounds;
+    const a = this.screenOf(x, y);
+    const s = this.world.scale.x;
+    return { x: a.x, y: a.y, width: width * s, height: height * s };
   }
 
   private zoomAt(sx: number, sy: number, factor: number): void {
     const w = this.world;
     const base = this.fitScale();
-    const next = Math.min(base * 3, Math.max(base * 0.8, w.scale.x * factor));
+    // a fitted sea map is small: let it grow to the size a 44 px spot needs
+    const next = Math.min(Math.max(base * 3, 1.2), Math.max(base * 0.8, w.scale.x * factor));
     const k = next / w.scale.x;
     w.x = sx - (sx - w.x) * k;
     w.y = sy - (sy - w.y) * k;
     w.scale.set(next);
-    this.userView = true;
+    this.moved(true);
+    this.keepInView();
   }
 
   private fitScale(): number {
-    const { width, height } = this.app.screen;
-    const ins = this.opts.insets?.() ?? { top: 0, right: 0, bottom: 0, left: 0 };
-    const aw = Math.max(100, width - ins.left - ins.right);
-    const ah = Math.max(100, height - ins.top - ins.bottom);
+    const { w: aw, h: ah } = this.viewport();
     const R = this.theme.hexRadius;
+    if (this.sea) {
+      const b = this.L.bounds;
+      return Math.min(aw / (b.width + R * 0.3), ah / (b.height + R * 0.3));
+    }
     // flat-top island: 8R wide, 8.66R tall, plus the harbor signs; portrait crops them a little
     const content = aw / ah < 0.9 ? { w: 8.5 * R, h: 9.4 * R } : { w: 10 * R, h: 10.4 * R };
     return Math.min(aw / content.w, ah / content.h) * 0.97;
@@ -1231,12 +1558,14 @@ export class BoardRenderer {
     });
     this.vignette.clear().rect(0, 0, width, height).fill(vg);
     if (this.userView) return;
-    const ins = this.opts.insets?.() ?? { top: 0, right: 0, bottom: 0, left: 0 };
+    const v = this.viewport();
+    const b = this.L.bounds;
     const s = this.fitScale();
     this.world.scale.set(s);
+    // the base island is centred on the origin; a sea map is centred on its own box
     this.world.position.set(
-      ins.left + (width - ins.left - ins.right) / 2,
-      ins.top + (height - ins.top - ins.bottom) / 2,
+      v.x + v.w / 2 - (b.x + b.width / 2) * s,
+      v.y + v.h / 2 - (b.y + b.height / 2) * s,
     );
   }
 

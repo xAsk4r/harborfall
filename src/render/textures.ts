@@ -13,6 +13,7 @@ import { artRng, createLayout } from './layout';
 import type { Theme } from './theme';
 import { loadAtlas, loadIcon } from './art';
 import { buildExpansionTextures, type ExpansionTextures } from './expansionArt';
+import { buildSeaTextures, type SeaTextures } from './seaArt';
 
 /** A baked texture plus the anchor that puts its logical origin where it belongs. */
 export interface Baked {
@@ -37,6 +38,8 @@ export interface TextureSet {
   water: Texture;
   /** Expansion pieces, dice faces and cards. */
   x: ExpansionTextures;
+  /** Ships, pirate, decorations and island marker; null outside seafaring games. */
+  sea: SeaTextures | null;
   /** The shared atlas textures every other entry is a frame of. */
   atlases?: Texture[];
 }
@@ -49,6 +52,8 @@ const TERRAINS: readonly Terrain[] = [
   'mountains',
   'desert',
 ];
+/** Terrain that exists only on sea maps. */
+const SEA_TERRAINS: readonly Terrain[] = ['sea', 'gold', 'unknown'];
 export const pipsFor = (n: number): number => 6 - Math.abs(7 - n);
 
 /**
@@ -196,7 +201,7 @@ function terrainTexture(pk: Packer, theme: Theme, terrain: Terrain, variant: num
   const R = theme.hexRadius;
   const L = createLayout(R);
   const c = theme.terrain[terrain];
-  const rnd = artRng(TERRAINS.indexOf(terrain) * 977 + variant * 131 + 7);
+  const rnd = artRng([...TERRAINS, ...SEA_TERRAINS].indexOf(terrain) * 977 + variant * 131 + 7);
   const g = new Graphics();
   const pts = L.hexCorners(1);
   g.poly(pts).fill(c.base);
@@ -368,6 +373,40 @@ function drawMotif(
       g.roundRect(x + 6, y - 9, 5, 9, 2.5).fill(c.accent);
       break;
     }
+    case 'sea':
+      for (const [u, v] of spots) {
+        const [x, y] = P(u, v);
+        g.moveTo(x - 14, y).quadraticCurveTo(x - 7, y - 7, x, y);
+        g.quadraticCurveTo(x + 7, y - 7, x + 14, y);
+      }
+      g.stroke({ width: 2.4, color: c.accent, alpha: 0.5, cap: 'round' });
+      break;
+    case 'gold': {
+      // a river with nuggets on its banks
+      const river = () =>
+        g
+          .moveTo(-R * 0.1, -R * 0.85)
+          .bezierCurveTo(-R * 0.7, -R * 0.1, R * 0.6, 0, R * 0.2, R * 0.85);
+      river().stroke({ width: 26, color: c.accent });
+      river().stroke({ width: 19, color: theme.terrain.sea.light });
+      for (const [u, v] of spots) {
+        const [x, y] = P(u, v);
+        g.poly([x - 7, y + 5, x - 3, y - 5, x + 5, y - 6, x + 8, y + 5])
+          .fill(c.light)
+          .stroke({ width: 1.6, color: c.dark });
+      }
+      break;
+    }
+    case 'unknown':
+      // rolling mist
+      for (const v of [-0.6, -0.3, 0, 0.3, 0.6]) {
+        const y = v * R;
+        const half = (R - Math.abs(y) * 0.55) * 0.75;
+        g.ellipse((rnd() - 0.5) * 30, y, half, 15).fill({ color: c.light, alpha: 0.45 });
+        g.moveTo(-half * 0.7, y + 4).quadraticCurveTo(0, y - 12, half * 0.7, y + 2);
+        g.stroke({ width: 3, color: c.accent, alpha: 0.6, cap: 'round' });
+      }
+      break;
   }
 }
 
@@ -566,20 +605,34 @@ function waterTexture(renderer: Renderer, theme: Theme): Texture {
 /** Lets the browser run between baking steps, so start-up never blocks for long. */
 export const yieldTask = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
+/** An SVG hex tile as a board texture, or null when it did not load. */
+async function hexIcon(id: 'tile-sea-plain' | 'tile-gold'): Promise<Baked | null> {
+  const texture = await loadIcon(id, 2);
+  return texture && { texture, anchor: { x: 0.5, y: 0.5 }, scale: 200 / texture.width };
+}
+
 export async function buildTextures(
   renderer: Renderer,
   theme: Theme,
-  expansion: boolean,
+  modules: { readonly expansion: boolean; readonly sea: boolean },
 ): Promise<TextureSet> {
   const pk = new Packer();
   // art files first; code-drawn textures are baked only for what failed to load
-  const [core, exp] = await Promise.all([
+  const [core, exp, seaFiles] = await Promise.all([
     loadAtlas('core'),
-    expansion ? loadAtlas('expansion') : Promise.resolve(null),
+    modules.expansion ? loadAtlas('expansion') : Promise.resolve(null),
+    modules.sea ? loadAtlas('sea') : Promise.resolve(null),
   ]);
   const terrain = {} as Record<Terrain, Baked[]>;
-  for (const t of TERRAINS) {
-    const file = core?.[`tile.${t}`];
+  for (const t of SEA_TERRAINS) terrain[t] = [];
+  const files: Partial<Record<Terrain, Baked | null>> = {};
+  if (modules.sea) {
+    files.unknown = seaFiles?.['sea.fog'] ?? null;
+    files.sea = await hexIcon('tile-sea-plain');
+    files.gold = await hexIcon('tile-gold');
+  }
+  for (const t of modules.sea ? [...TERRAINS, ...SEA_TERRAINS] : TERRAINS) {
+    const file = files[t] ?? core?.[`tile.${t}`];
     if (file) {
       terrain[t] = [file];
       continue;
@@ -607,6 +660,7 @@ export async function buildTextures(
   const dieFaces = [1, 2, 3, 4, 5, 6].map((n) => dieFace(pk, theme, n));
   await yieldTask();
   const x = await buildExpansionTextures(pk, theme, exp);
+  const sea = modules.sea ? await buildSeaTextures(pk, theme, seaFiles) : null;
   const harborIcon: Partial<Record<Resource, Texture>> = {};
   await Promise.all(
     RESOURCES.map(async (r) => {
@@ -625,6 +679,7 @@ export async function buildTextures(
     dieFace: dieFaces,
     harborIcon,
     x,
+    sea,
     // the sea repeats, which an atlas frame cannot do
     water: waterTexture(renderer, theme),
   };

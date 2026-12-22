@@ -63,6 +63,8 @@ export interface ChoiceModel {
   readonly board: boolean;
   readonly finish: boolean;
   readonly cancel: boolean;
+  /** The cancel button goes back one question instead of closing the choice. */
+  readonly back?: boolean;
 }
 
 export interface ExpHandlers {
@@ -335,7 +337,9 @@ export function renderChoice(box: HTMLElement, c: ChoiceModel | null, on: ExpHan
     );
   if (c.cancel)
     foot.append(
-      button(t('choice.cancel'), on.cancel, 'btn', { attrs: { 'data-act': 'opt-cancel' } }),
+      button(t(c.back ? 'choice.back' : 'choice.cancel'), on.cancel, 'btn', {
+        attrs: { 'data-act': 'opt-cancel' },
+      }),
     );
   box.append(
     h('h2', { text: c.title }),
@@ -431,10 +435,13 @@ export function raidOverlay(r: RaidView, ms: number): Promise<void> {
   });
 }
 
-const XTUT = ['xtut.ship', 'xtut.gates', 'xtut.cities', 'xtut.knights', 'xtut.win'] as const;
+const XTUT = ['xtut.ship', 'xtut.gates', 'xtut.cities', 'xtut.knights'] as const;
 
 /** Short Arabic intro to the expansion, shown before the first expansion game. */
-export function expansionTutorial(onDone: () => void): HTMLElement {
+export function expansionTutorial(
+  m: { readonly target: number; readonly sea: boolean },
+  onDone: () => void,
+): HTMLElement {
   const root = h('div', {
     cls: 'raid xtut',
     attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('xtut.title'), id: 'xtut' },
@@ -453,7 +460,13 @@ export function expansionTutorial(onDone: () => void): HTMLElement {
       'div',
       { cls: 'raid-box paper xtut-box' },
       h('h2', { text: t('xtut.title') }),
-      h('ul', {}, ...XTUT.map((k) => h('li', { text: t(k) }))),
+      h(
+        'ul',
+        {},
+        ...XTUT.map((k) => h('li', { text: t(k) })),
+        m.sea ? h('li', { text: t('xtut.sea') }) : null,
+        h('li', { text: t('xtut.win', { n: m.target }) }),
+      ),
       ok,
     ),
   );

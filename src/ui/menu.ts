@@ -1,5 +1,7 @@
+import { COMBINED_VP_BONUS, SEA_MAPS } from '../engine';
 import { button, h } from './dom';
-import { t } from './i18n';
+import { mapDesc, mapName, t } from './i18n';
+import { MAP_IDS, mapPreview } from './mapPreview';
 
 export type Level = 'easy' | 'normal' | 'hard';
 export type Mode = 'base' | 'expansion';
@@ -11,6 +13,8 @@ export interface MenuPrefs {
   readonly mode: Mode;
   /** Levels for the three bot seats (1..3), in seat order. */
   readonly levels: readonly [Level, Level, Level];
+  /** Chosen map; present only when the seafaring module is on. */
+  readonly map?: string;
 }
 
 export interface MenuModel {
@@ -66,6 +70,70 @@ function radios<T extends string>(
   return { el, value };
 }
 
+/** The seafaring switch with its map picker, which stays out of the way until the switch is on. */
+function seafaring(
+  current: string | undefined,
+  onChange: (on: boolean) => void,
+): { el: HTMLElement; value: () => string | undefined; setMode: (m: Mode) => void } {
+  const toggle = h('input', {
+    attrs: {
+      type: 'checkbox',
+      id: 'sea',
+      'aria-describedby': 'sea-d',
+      'aria-controls': 'maps',
+      ...(current === undefined ? {} : { checked: '' }),
+    },
+  });
+  const maps = radios(
+    'map',
+    t('menu.map'),
+    MAP_IDS,
+    current ?? (MAP_IDS[0] as string),
+    mapName,
+    mapDesc,
+  );
+  maps.el.id = 'maps';
+  const targets = new Map<string, HTMLElement>();
+  MAP_IDS.forEach((id) => {
+    const card = maps.el.querySelector(`label[for="map-${id}"]`);
+    const target = h('small', { cls: 'target', attrs: { id: `map-${id}-t` } });
+    targets.set(id, target);
+    card?.prepend(mapPreview(id));
+    card?.append(target);
+    card?.querySelector('input')?.setAttribute('aria-describedby', `map-${id}-d map-${id}-t`);
+  });
+  const show = () => {
+    maps.el.hidden = !toggle.checked;
+    onChange(toggle.checked);
+  };
+  toggle.addEventListener('change', show);
+  const el = h(
+    'div',
+    { cls: 'sea-set' },
+    h(
+      'label',
+      { cls: 'choice', attrs: { for: 'sea' } },
+      toggle,
+      h('b', { text: t('menu.sea') }),
+      h('small', { text: t('menu.seaDesc'), attrs: { id: 'sea-d' } }),
+    ),
+    maps.el,
+  );
+  maps.el.hidden = !toggle.checked;
+  return {
+    el,
+    value: () => (toggle.checked ? maps.value() : undefined),
+    setMode: (m) => {
+      for (const [id, e] of targets) {
+        const base = SEA_MAPS[id]?.target ?? 0;
+        e.textContent = t('menu.mapTarget', {
+          n: base + (m === 'expansion' ? COMBINED_VP_BONUS : 0),
+        });
+      }
+    },
+  };
+}
+
 /** Main menu. Static HTML only, so the first paint never waits for the game code. */
 export function showMenu(host: HTMLElement, m: MenuModel): () => void {
   const seedInput = h('input', {
@@ -106,11 +174,24 @@ export function showMenu(host: HTMLElement, m: MenuModel): () => void {
       (v) => t(`level.${v}.desc`),
     ),
   );
+  // the points to win depend on the map at sea, so the mode texts drop them there
+  const describeModes = (sea: boolean) => {
+    for (const v of MODES) {
+      const d = mode.el.querySelector(`#mode-${v}-d`);
+      if (d) d.textContent = t(sea ? `mode.${v}.descSea` : `mode.${v}.desc`);
+    }
+  };
+  const sea = seafaring(m.prefs.map, describeModes);
+  sea.setMode(m.prefs.mode);
+  describeModes(m.prefs.map !== undefined);
+  mode.el.addEventListener('change', () => sea.setMode(mode.value()));
   const start = () => {
+    const map = sea.value();
     const raw = seedInput.value.trim();
     m.onNew(/^\d+$/.test(raw) ? Number(raw) : null, tutorial.checked, {
       mode: mode.value(),
       levels: seats.map((s) => s.value()) as unknown as [Level, Level, Level],
+      ...(map === undefined ? {} : { map }),
     });
   };
   const form = h(
@@ -129,6 +210,7 @@ export function showMenu(host: HTMLElement, m: MenuModel): () => void {
     seedInput,
     h('p', { cls: 'hint', attrs: { id: 'seed-hint' }, text: t('menu.seedHint') }),
     mode.el,
+    sea.el,
     h(
       'details',
       { cls: 'bots' },

@@ -8,11 +8,15 @@ import {
   playerName,
   resName,
   t,
+  terrainName,
   trackName,
 } from './i18n';
 
-/** One Arabic line for an engine event, or null for events that need no log entry. */
-export function describeEvent(ev: GameEvent): string | null {
+/**
+ * One Arabic line for an engine event, or null for events that need no log entry. In a seafaring
+ * game (`sea`) the longest road is a route of roads and ships.
+ */
+export function describeEvent(ev: GameEvent, sea = false): string | null {
   switch (ev.type) {
     case 'setup_settlement_placed':
       return t('log.setupSettlement', { name: playerName(ev.player) });
@@ -88,14 +92,29 @@ export function describeEvent(ev: GameEvent): string | null {
       return t('log.tradeCancel');
     case 'longest_road_changed':
       return ev.holder === null
-        ? t('log.longestNone')
-        : t('log.longest', { name: playerName(ev.holder) });
+        ? t(sea ? 'log.longestRouteNone' : 'log.longestNone')
+        : t(sea ? 'log.longestRoute' : 'log.longest', { name: playerName(ev.holder) });
     case 'largest_army_changed':
       return ev.holder === null
         ? t('log.largestNone')
         : t('log.largest', { name: playerName(ev.holder) });
     case 'game_won':
       return t('log.won', { name: playerName(ev.player) });
+    // ---- seafaring ----
+    case 'setup_ship_placed':
+      return t('log.setupShip', { name: playerName(ev.player) });
+    case 'ship_built':
+      return t('log.ship', { name: playerName(ev.player) });
+    case 'ship_moved':
+      return t('log.shipMoved', { name: playerName(ev.player) });
+    case 'pirate_moved':
+      return t('log.pirate', { name: playerName(ev.player) });
+    case 'hex_revealed':
+      return t('log.revealed', { name: playerName(ev.player), terrain: terrainName(ev.terrain) });
+    case 'gold_picked':
+      return t('log.gold', { name: playerName(ev.player), res: resName(ev.resource) });
+    case 'island_bonus':
+      return t('log.island', { name: playerName(ev.player), n: ev.points });
     // ---- expansion ----
     case 'omen_rolled':
       return ev.face === 'sail'

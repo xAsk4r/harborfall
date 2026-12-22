@@ -7,6 +7,7 @@ import {
   type Hand,
   type PlayerId,
   type Resource,
+  type Terrain,
   type Track,
 } from '../../engine';
 import { ar, type Key } from './ar';
@@ -30,6 +31,9 @@ export const boonName = (c: BoonId): string => t(`boon.${c}.name`);
 export const boonText = (c: BoonId): string => t(`boon.${c}.text`);
 export const comName = (c: Commodity): string => t(`com.${c}`);
 export const trackName = (k: Track): string => t(`track.${k}`);
+export const mapName = (id: string): string => t(`map.${id}` as 'map.great_isle');
+export const mapDesc = (id: string): string => t(`map.${id}.desc` as 'map.great_isle.desc');
+export const terrainName = (k: Terrain): string => t(`terrain.${k}`);
 /** Resource or commodity name. */
 export const cardName = (c: Card): string =>
   c === 'fabric' || c === 'ingot' || c === 'scroll' ? comName(c) : resName(c);

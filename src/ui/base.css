@@ -516,3 +516,53 @@ table.stats {
   font-style: normal;
   font-weight: 700;
 }
+
+/* seafaring: switch and map cards */
+.sea-set {
+  display: grid;
+  gap: 8px;
+}
+.choice-set[hidden] {
+  display: none;
+}
+#maps {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#maps .choice {
+  align-content: start;
+}
+.map-preview {
+  grid-column: 1 / -1;
+  inline-size: 100%;
+  block-size: auto;
+  max-block-size: 150px;
+  border-radius: 6px;
+  background: #1f5f8b;
+}
+#maps .target {
+  font-weight: 700;
+  color: #7a3f0a;
+}
+@media (max-width: 480px) {
+  /* picture beside the text, so the three descriptions stay readable */
+  #maps {
+    grid-template-columns: 1fr;
+  }
+  #maps .choice {
+    grid-template-columns: 84px auto 1fr;
+  }
+  .map-preview {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    max-block-size: 104px;
+  }
+  #maps .choice input {
+    grid-column: 2;
+  }
+  #maps .choice b {
+    grid-column: 3;
+  }
+  #maps .choice small {
+    grid-column: 2 / -1;
+  }
+}
