@@ -8,11 +8,14 @@ import {
   type Bot,
   type BotRng,
 } from '../../src/bots';
+import { makeCtx, missingCount, pickGoal } from '../../src/bots/heuristic/goal';
+import { DEFAULT_WEIGHTS } from '../../src/bots/heuristic/weights';
 import { determinize } from '../../src/bots/lookahead/determinize';
 import {
   applyAction,
   createGame,
   getLegalActions,
+  topologyFor,
   viewFor,
   MAP_IDS,
   type Action,
@@ -78,6 +81,41 @@ describe('seafaring bots', () => {
         const start = createGame({ seed: 5, map, mode });
         expect(drive(start, () => createBot(level), 800, 250).fallbacks).toBe(0);
       }
+    },
+    60_000,
+  );
+
+  it.each(COMBOS)(
+    'never settles on a piece it can pay for but cannot place (%s, %s)',
+    (map, mode) => {
+      let checked = 0;
+      const stuck: string[] = [];
+      drive(
+        createGame({ seed: 3, map, mode }),
+        () => createBot('normal'),
+        800,
+        600,
+        (s) => {
+          if (s.phase !== 'main' || s.trade !== null) return;
+          const view = viewFor(s, s.current);
+          const goal = pickGoal(makeCtx(view, DEFAULT_WEIGHTS, Infinity));
+          if (goal === null || missingCount(goal.cost, view.me.hand) > 0) return;
+          if (goal.kind === 'city' || goal.kind === 'dev') return;
+          const { kind, target, edge } = goal;
+          // the pirate may hold the water; that route opens again when it moves
+          const hexes = edge === undefined ? [] : topologyFor(view.board).edgeHexes[edge];
+          if (kind === 'ship' && hexes?.includes(view.sea?.pirate as number)) return;
+          checked++;
+          const placeable = getLegalActions(s, s.current).some((a) =>
+            kind === 'settlement'
+              ? a.type === 'build_settlement' && a.vertex === target
+              : a.type === `build_${kind}` && 'edge' in a && a.edge === edge,
+          );
+          if (!placeable) stuck.push(`turn ${s.turnNumber}: ${kind} ${edge ?? target}`);
+        },
+      );
+      expect(checked).toBeGreaterThan(0);
+      expect(stuck).toEqual([]);
     },
     60_000,
   );

@@ -21,10 +21,12 @@ import type { Ctx, Goal } from './goal';
 import type { Weights } from './weights';
 
 export type Piece = 'road' | 'ship';
-export interface Step {
+export interface PieceStep {
   readonly edge: number;
   readonly piece: Piece;
 }
+/** What a plan needs next. Road and ship join only at a building, so that may have to come first. */
+export type Step = PieceStep | { readonly vertex: number; readonly piece: 'settlement' };
 
 /** What route planning needs to know, from one player's point of view. */
 export interface Net {
@@ -37,6 +39,7 @@ export interface Net {
   readonly me: PlayerId;
   readonly roadsLeft: number;
   readonly shipsLeft: number;
+  readonly settlementsLeft: number;
   /** Islands that will not pay the bonus again: home islands and those already paid. */
   readonly done: readonly string[];
   /** No island bonus has been paid to the player yet. */
@@ -55,6 +58,7 @@ export function netOf(view: PlayerView): Net {
     knights: view.exp?.knights ?? [],
     me,
     roadsLeft: view.me.piecesLeft.road,
+    settlementsLeft: view.me.piecesLeft.settlement,
     shipsLeft: SHIPS_PER_PLAYER - sea.ships.filter((o) => o === me).length,
     done: [...(sea.home[me] ?? []), ...(sea.bonus[me] ?? [])],
     landlocked: (sea.bonus[me]?.length ?? 0) === 0,
@@ -103,7 +107,7 @@ export function spotScore(view: PlayerView, v: number, c: Ctx): number {
 export interface Reach {
   /** Cost of the pieces still to be placed before the corner is on the player's network. */
   readonly dist: readonly number[];
-  /** The first of those pieces (null when already connected). */
+  /** What has to be built first on the way (null when already connected). */
   readonly first: readonly (Step | null)[];
 }
 
@@ -162,11 +166,12 @@ export function reach(net: Net, w: Weights): Reach {
       // a settlement built on the way would let the other kind of piece continue
       if (
         kind !== HUB &&
+        net.settlementsLeft > 0 &&
         net.vertices[v] === null &&
         (topo.vertexNeighbors[v] as readonly number[]).every((u) => net.vertices[u] === null) &&
         (topo.vertexHexes[v] as readonly number[]).some((h) => isKnownLand(net.board, h))
       )
-        push(v * 3 + HUB, c + w.sea.switchCost, first[state] as Step | null);
+        push(v * 3 + HUB, c + w.sea.switchCost, first[state] ?? { vertex: v, piece: 'settlement' });
       for (const e of topo.vertexEdges[v] as readonly number[]) {
         const [a, b] = topo.edgeVertices[e] as readonly [number, number];
         const u = a === v ? b : a;
@@ -253,7 +258,7 @@ export function bestFrontier(net: Net, r: Reach, w: Weights): Target | null {
 const asState = (view: PlayerView): GameState => view as unknown as GameState;
 
 /** The view with one more own piece on the board (a copy; for comparing placements). */
-export function withPiece(view: PlayerView, step: Step, lifted?: number): PlayerView {
+export function withPiece(view: PlayerView, step: PieceStep, lifted?: number): PlayerView {
   const sea = view.sea as NonNullable<PlayerView['sea']>;
   const ships = [...sea.ships];
   if (lifted !== undefined) ships[lifted] = null;
@@ -278,7 +283,7 @@ function race(view: PlayerView, w: Weights): { urgent: boolean; mine: number } {
 }
 
 /** The buildable edge that lengthens the own route the most, or null if none does. */
-export function routeStep(view: PlayerView, w: Weights): { step: Step; gain: number } | null {
+export function routeStep(view: PlayerView, w: Weights): { step: PieceStep; gain: number } | null {
   const net = netOf(view);
   const topo = topologyFor(view.board);
   const mine = routeLength(view);
@@ -287,7 +292,7 @@ export function routeStep(view: PlayerView, w: Weights): { step: Step; gain: num
     (topo.vertexEdges[v] as readonly number[]).some(
       (e) => view.edges[e] === view.viewer || net.ships[e] === view.viewer,
     );
-  let best: { step: Step; gain: number; score: number } | null = null;
+  let best: { step: PieceStep; gain: number; score: number } | null = null;
   for (let e = 0; e < view.edges.length; e++) {
     if (view.edges[e] !== null || net.ships[e] !== null) continue;
     if (!(topo.edgeVertices[e] as readonly number[]).some(own)) continue;
@@ -331,16 +336,19 @@ export function seaGoals(c: Ctx): GoalOption[] {
   const out: GoalOption[] = [];
   const net = netOf(view);
   const r = reach(net, w);
-  const toward = (t: Target, step: Step, value: number): GoalOption => ({
-    goal: {
-      kind: step.piece,
-      cost: PIECE_COST[step.piece],
-      target: t.v,
-      roadsLeft: t.d,
-      edge: step.edge,
-    },
-    value,
-  });
+  const toward = (t: Target, step: Step, value: number): GoalOption =>
+    step.piece === 'settlement'
+      ? { goal: { kind: 'settlement', cost: SETTLEMENT, target: step.vertex, roadsLeft: 0 }, value }
+      : {
+          goal: {
+            kind: step.piece,
+            cost: PIECE_COST[step.piece],
+            target: t.v,
+            roadsLeft: t.d,
+            edge: step.edge,
+          },
+          value,
+        };
 
   const spot = view.me.piecesLeft.settlement > 0 ? bestSpot(view, net, r, c) : null;
   if (spot !== null) {
@@ -388,7 +396,7 @@ export function freePiece(c: Ctx, legal: readonly Action[], goal: Goal | null): 
   const net = netOf(view);
   const spot = bestSpot(view, net, reach(net, w), c);
   for (const step of [spot?.step, routeStep(view, w)?.step]) {
-    if (step === null || step === undefined) continue;
+    if (step === null || step === undefined || step.piece === 'settlement') continue;
     const type = step.piece === 'ship' ? 'build_ship' : 'build_road';
     const a = legal.find((x) => x.type === type && x.edge === step.edge);
     if (a !== undefined) return a;
