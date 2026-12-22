@@ -20,9 +20,12 @@ import {
   createGame,
   getLegalActions,
   hashState,
+  ISLAND_BONUS_VP,
   PLAYER_IDS,
   raiderStrength,
   RESOURCES,
+  shipsLeft,
+  victoryTarget,
   redactEvent,
   viewFor,
   type Action,
@@ -30,6 +33,7 @@ import {
   type DevCard,
   type GameEvent,
   type GameState,
+  type CommodityHand,
   type Hand,
   type PlayerId,
   type Resource,
@@ -43,6 +47,7 @@ import {
   toTargets,
   type BuildMode,
   type Pick,
+  type RenderState,
 } from '../render';
 import {
   Hud,
@@ -83,16 +88,30 @@ import {
   markTutorialSeen,
   saveGame,
   saveSettings,
+  markSeaTutorialSeen,
+  seaTutorialSeen,
   type GameConfig,
   type Restored,
 } from './save';
+import { scoreParts } from './score';
 import { buildStats } from './stats';
-import { handKey, intentOf, narrow, stepKey, stepsOf, type IntentId, type Step } from './intent';
+import { handKey, intentOf, nextSteps, stepKey, type IntentId, type Step } from './intent';
 
 const zeroCom = () => ({ fabric: 0, ingot: 0, scroll: 0 });
 
-/** The open multi-step choice: an intent (or the knights sub-menu) and the steps picked so far. */
-type OpenIntent = { readonly id: IntentId | 'knights'; readonly chosen: readonly Step[] };
+/**
+ * The open multi-step choice: an intent (or the knights sub-menu) and the steps picked so far.
+ * `route` asks whether a road or a ship goes on one edge that takes both.
+ */
+type OpenIntent =
+  | { readonly id: IntentId | 'knights'; readonly chosen: readonly Step[] }
+  | { readonly id: 'route'; readonly chosen: readonly Step[]; readonly edge: number };
+type RouteAction = Extract<
+  Action,
+  { type: 'place_setup_road' | 'place_setup_ship' | 'build_road' | 'build_ship' }
+>;
+const pieceOf = (a: RouteAction): 'road' | 'ship' =>
+  a.type === 'place_setup_ship' || a.type === 'build_ship' ? 'ship' : 'road';
 const KNIGHT_INTENTS: readonly IntentId[] = [
   'knight_build',
   'knight_activate',
@@ -111,6 +130,7 @@ const PROMPT_TEXT = {
   take_boon: 'prompt.spy',
   surrender_knight: 'prompt.surrender',
   place_capital: 'prompt.capital',
+  pick_gold: 'prompt.gold',
 } as const;
 
 /** Arabic label for an option step key such as `track:council` or `hand:wood1,fabric2`. */
@@ -131,6 +151,8 @@ function optionLabel(key: string): string {
       return boonName(val as never);
     case 'player':
       return playerName(Number(val) as PlayerId);
+    case 'piece':
+      return t(`piece.${val as 'robber' | 'pirate' | 'road' | 'ship'}`);
     case 'die':
       return t('choice.die', { n: val });
     case 'hand': {
@@ -154,6 +176,8 @@ export interface GameOptions {
   readonly restored: Restored | null;
   readonly config?: GameConfig;
   readonly mode?: 'base' | 'expansion';
+  /** A map id turns the seafaring module on. */
+  readonly map?: string;
   readonly tutorial: boolean;
   readonly settings: Settings;
   /** Human seat; null plays four bots (demo and perf runs). */
@@ -181,11 +205,20 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   const theme = DEFAULT_THEME;
 
   const seed = o.seed;
-  let state: GameState = o.restored?.state ?? createGame({ seed, mode: o.mode ?? 'base' });
+  let state: GameState =
+    o.restored?.state ??
+    createGame({
+      seed,
+      mode: o.mode ?? 'base',
+      ...(o.map === undefined ? {} : { map: o.map }),
+    });
+  const isSea = state.sea !== undefined;
+  /** What the board may show: unexplored hexes stay unknown to the renderer too. */
+  const visible = (): RenderState => (isSea ? viewFor(state, viewer) : state);
   const actions: Action[] = o.restored ? [...o.restored.actions] : [];
   const history: GameEvent[][] = o.restored ? o.restored.events.map((e) => [...e]) : [];
   const log: string[] = history.flatMap((batch) =>
-    batch.flatMap((e) => describeEvent(redactEvent(e, viewer)) ?? []),
+    batch.flatMap((e) => describeEvent(redactEvent(e, viewer), isSea) ?? []),
   );
   const config = o.restored?.config ?? o.config ?? DEFAULT_CONFIG;
   const bots: Bot[] = PLAYER_IDS.map((p) => createBot(config.levels[p]));
@@ -193,7 +226,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
 
   let settings = o.settings;
   let mode: BuildMode = null;
-  let pickable = new Map<string, Action>();
+  let pickable = new Map<string, readonly Action[]>();
   let inflight = 0;
   let stopped = false;
   let running = false;
@@ -206,6 +239,8 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   let utility: Modal | null = null;
   let intent: OpenIntent | null = null;
   let lastInsets = { top: 0, bottom: 0 };
+  /** True while the board exists; the HUD reports its size before and after that too. */
+  let onStage = false;
   const isX = state.exp !== undefined;
 
   const hud = new Hud(host, {
@@ -219,16 +254,24 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     trade: () => openTrade(),
     playDev: () => undefined,
     settings: () => openSettings(),
+    moveShip: () => startIntent('move_ship'),
+    resized: () => {
+      if (onStage) refit();
+    },
+    wholeMap: () => renderer.resetView(),
+    confirmSpot: () => renderer.resolveArmed(true),
   });
   hud.setPlayDev((k) => playDev(k));
 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const renderer = await BoardRenderer.create(host, state, {
+  const renderer = await BoardRenderer.create(host, visible(), {
     theme,
     anchorFor: hud.anchorFor,
     insets: hud.insets,
     reducedMotion: motion.matches || settings.skip,
-    label: t('board.label'),
+    label: t(isSea ? 'board.labelSea' : 'board.label'),
+    onArm: (p) => hud.setArmed(p !== null),
+    onView: (moved) => hud.setMoved(moved),
     onRaid: (raid) =>
       raidOverlay(
         raid,
@@ -236,10 +279,11 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       ),
     onFocus: (f) =>
       hud.announce(
-        f ? t('spot.focus', { kind: t(`spot.${f.kind}`), i: f.index, n: f.total }) : t('spot.none'),
+        f ? t('spot.focus', { kind: spotName(f), i: f.index, n: f.total }) : t('spot.none'),
       ),
   });
   host.prepend(renderer.app.canvas);
+  onStage = true;
   const applySettings = () => {
     renderer.reducedMotion = motion.matches || settings.skip;
     renderer.speed = settings.speed === 'fast' ? 2.2 : 1;
@@ -288,12 +332,12 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     actions.push(action);
     history.push([...r.events]);
     for (const e of r.events) {
-      const line = describeEvent(redactEvent(e, viewer));
+      const line = describeEvent(redactEvent(e, viewer), isSea);
       if (line) log.push(line);
     }
     if (over()) clearSave();
     else saveGame(seed, actions, state, config);
-    const snapshot = state;
+    const snapshot = visible();
     const shown = r.events.map((e) => redactEvent(e, viewer));
     inflight += 1;
     pending = pending
@@ -353,7 +397,33 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
 
   // ---------- expansion choices ----------
   const candidatesOf = (id: IntentId, legal: readonly Action[]) =>
-    legal.filter((a) => intentOf(a, state.phase) === id);
+    legal.filter((a) => intentOf(a, state.phase, isSea) === id);
+
+  /** Road and ship actions for the edge being asked about. */
+  const routesOn = (edge: number, legal: readonly Action[]): RouteAction[] =>
+    legal.flatMap((a) =>
+      (a.type === 'place_setup_road' ||
+        a.type === 'place_setup_ship' ||
+        a.type === 'build_road' ||
+        a.type === 'build_ship') &&
+      a.edge === edge
+        ? [a]
+        : [],
+    );
+
+  /** Spoken name of a board spot, from what it offers. */
+  function spotName(p: Pick): string {
+    const kinds = new Set((pickable.get(pickKey(p)) ?? []).map((a) => a.type));
+    if (p.kind === 'edge') {
+      const ship =
+        intent?.id === 'move_ship' ||
+        ['place_setup_ship', 'build_ship'].some((k) => kinds.has(k as Action['type']));
+      const road = ['place_setup_road', 'build_road'].some((k) => kinds.has(k as Action['type']));
+      return t(ship && road ? 'spot.route' : ship ? 'spot.ship' : 'spot.edge');
+    }
+    if (p.kind === 'hex' && state.board.hexes[p.id]?.terrain === 'sea') return t('spot.sea');
+    return t(`spot.${p.kind}`);
+  }
 
   /** Next steps for the open intent; null when it has nothing left to offer. */
   function intentSteps(legal: readonly Action[]): {
@@ -361,16 +431,9 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     finish: Action | null;
     done: Action | null;
   } | null {
-    if (!intent || intent.id === 'knights') return null;
+    if (!intent || intent.id === 'knights' || intent.id === 'route') return null;
     const cands = candidatesOf(intent.id, legal);
-    if (cands.length === 0) return null;
-    const n = narrow(cands, intent.chosen);
-    // one action left before anything was picked: still show its first target to confirm
-    if (n.done && intent.chosen.length === 0) {
-      const s = stepsOf(n.done);
-      return s.length === 0 ? n : { next: [s[0] as Step], finish: null, done: null };
-    }
-    return n;
+    return cands.length === 0 ? null : nextSteps(cands, intent.chosen);
   }
 
   function advance(): void {
@@ -398,6 +461,15 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         startIntent(step.key.slice(7) as IntentId);
       return;
     }
+    if (intent.id === 'route') {
+      const a = routesOn(intent.edge, legalNow()).find(
+        (x) => step.kind === 'opt' && step.key === `piece:${pieceOf(x)}`,
+      );
+      intent = null;
+      if (a) afterHuman(commit(a));
+      else refresh();
+      return;
+    }
     intent = { id: intent.id, chosen: [...intent.chosen, step] };
     advance();
   }
@@ -407,7 +479,14 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     if (intent.id === 'knights') {
       const options: ChoiceOption[] = KNIGHT_INTENTS.filter(
         (k) => candidatesOf(k, legal).length > 0,
-      ).map((k) => ({ key: `intent:${k}`, label: t(`intent.${k}` as 'intent.improve') }));
+      ).map((k) => ({
+        key: `intent:${k}`,
+        label: t(
+          (k === 'knight_chase' && isSea
+            ? 'intent.knight_chaseSea'
+            : `intent.${k}`) as 'intent.improve',
+        ),
+      }));
       return {
         title: t('intent.knights'),
         help: t('intent.knightsHelp'),
@@ -417,6 +496,18 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         cancel: true,
       };
     }
+    if (intent.id === 'route')
+      return {
+        title: t('intent.route'),
+        help: t('intent.routeHelp'),
+        options: routesOn(intent.edge, legal).map((a) => ({
+          key: `piece:${pieceOf(a)}`,
+          label: t(`piece.${pieceOf(a)}`),
+        })),
+        board: false,
+        finish: false,
+        cancel: true,
+      };
     const n = intentSteps(legal);
     if (!n) return null;
     const id = intent.id;
@@ -426,12 +517,30 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       ? boonName(boon)
       : id === 'prompt'
         ? t('intent.prompt')
-        : t(`intent.${id}` as 'intent.improve');
+        : t(
+            (id === 'knight_chase' && isSea
+              ? 'intent.knight_chaseSea'
+              : `intent.${id}`) as 'intent.improve',
+          );
+    const picked = intent.chosen[0];
+    const owed = state.sea?.gold.filter((p) => p === human).length ?? 0;
     const help = boon
       ? boonText(boon)
-      : id === 'prompt' && first && first.type in PROMPT_TEXT
-        ? t(PROMPT_TEXT[first.type as keyof typeof PROMPT_TEXT])
-        : '';
+      : id === 'move_ship'
+        ? t(picked ? 'intent.move_ship.to' : 'intent.move_ship.from')
+        : id === 'blockade'
+          ? t(
+              picked?.kind === 'opt'
+                ? picked.key === 'piece:pirate'
+                  ? 'intent.blockade.pirate'
+                  : 'intent.blockade.robber'
+                : 'intent.blockade.piece',
+            )
+          : first?.type === 'pick_gold' && owed > 1
+            ? t('prompt.goldMore', { n: owed })
+            : id === 'prompt' && first && first.type in PROMPT_TEXT
+              ? t(PROMPT_TEXT[first.type as keyof typeof PROMPT_TEXT])
+              : '';
     const opts = n.next.flatMap((s) =>
       s.kind === 'opt' ? [{ key: s.key, label: optionLabel(s.key) }] : [],
     );
@@ -443,7 +552,8 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       ),
       board: n.next.some((s) => s.kind !== 'opt'),
       finish: n.finish !== null,
-      cancel: id !== 'prompt',
+      cancel: id === 'blockade' ? picked !== undefined : id !== 'prompt',
+      back: id === 'blockade',
     };
   }
 
@@ -475,11 +585,16 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       if (!busy()) choose({ kind: p.kind, id: p.id });
       return;
     }
-    const a = pickable.get(pickKey(p));
+    const options = pickable.get(pickKey(p)) ?? [];
+    const a = options[0];
     if (!a || busy()) return;
-    const road =
-      a.type === 'build_road' || a.type === 'build_settlement' || a.type === 'build_city';
-    if (road && state.phase !== 'road_building') mode = null;
+    // the edge takes a road or a ship: ask before placing either
+    if (options.length > 1) {
+      intent = { id: 'route', chosen: [], edge: p.id };
+      refresh();
+      return;
+    }
+    if (state.phase !== 'road_building') mode = null;
     afterHuman(commit(a));
   }
 
@@ -583,6 +698,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
             closeAuto();
             afterHuman(commit({ type: 'steal', player: human, victim: id }));
           },
+          state.sea?.robbed === 'pirate',
         ),
       );
     } else if (state.phase === 'main' && state.trade !== null && state.current !== human) {
@@ -594,6 +710,8 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
             from: tr.from,
             give: tr.give,
             want: tr.want,
+            giveCom: tr.giveCom,
+            wantCom: tr.wantCom,
             canAccept: legal.some((a) => a.type === 'accept_trade'),
             counters: counters.map((c) => ({ give: c.give, want: c.want })),
           },
@@ -626,6 +744,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     ) as Record<Resource, number>;
     return {
       hand: me.hand,
+      ...(state.exp === undefined ? {} : { commodities: state.exp.commodities[viewer] }),
       bank: {
         options: legal.flatMap((a) =>
           a.type === 'bank_trade' ? [{ give: a.give, receive: a.receive }] : [],
@@ -637,6 +756,8 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
           ? {
               give: tr.give,
               want: tr.want,
+              giveCom: tr.giveCom,
+              wantCom: tr.wantCom,
               countered: tr.countered,
               answers: PLAYER_IDS.filter((p) => p !== viewer).map((id) => ({
                 id,
@@ -661,8 +782,17 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
             void run();
           }
         },
-        propose: (give: Hand, want: Hand) => {
-          const err = commit({ type: 'propose_trade', player: human, give, want });
+        propose: (give: Hand, want: Hand, giveCom: CommodityHand, wantCom: CommodityHand) => {
+          // empty commodity parts stay out of the action, so base games are unchanged
+          const some = (h: CommodityHand) => Object.values(h).some((n) => n > 0);
+          const err = commit({
+            type: 'propose_trade',
+            player: human,
+            give,
+            want,
+            ...(some(giveCom) ? { giveCom } : {}),
+            ...(some(wantCom) ? { wantCom } : {}),
+          });
           if (err) return errorText(err.code);
           void run();
           return null;
@@ -742,7 +872,13 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
 
   function showTutorial(): void {
     utility?.close();
-    utility = tutorialDialog(() => markTutorialSeen()).show();
+    utility = tutorialDialog(
+      { target: victoryTarget(state), ...(isSea ? { sea: 'with' } : {}) },
+      () => {
+        markTutorialSeen();
+        if (isSea) markSeaTutorialSeen();
+      },
+    ).show();
   }
 
   // ---------- HUD model ----------
@@ -757,7 +893,11 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       case 'setup_backward':
         return state.setup.pendingRoadFrom === null
           ? t('status.setupSettlement')
-          : t('status.setupRoad');
+          : t(
+              legal.some((a) => a.type === 'place_setup_ship')
+                ? 'status.setupRoute'
+                : 'status.setupRoad',
+            );
       case 'roll':
         return t('status.roll');
       case 'move_robber':
@@ -767,10 +907,16 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       case 'steal':
         return t('status.steal');
       case 'road_building':
-        return t('status.roadBuilding');
+        return t(
+          legal.some((a) => a.type === 'build_ship')
+            ? 'status.routeBuilding'
+            : 'status.roadBuilding',
+        );
       default:
         if (state.trade !== null && state.current !== human) return t('status.answer');
-        return mode ? t('status.place', { what: t(`hud.${mode}`) }) : t('status.main');
+        return mode && mode !== 'route'
+          ? t('status.place', { what: t(`hud.${mode}`) })
+          : t('status.main');
     }
   }
 
@@ -778,7 +924,9 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     if (stopped) return;
     const legal = legalNow();
     const has = (ty: Action['type']) => legal.some((a) => a.type === ty);
-    if (state.phase === 'road_building' && legal.length > 0) mode = 'road';
+    if (state.phase === 'road_building' && legal.length > 0) mode = 'route';
+    else if (mode === 'route') mode = null;
+    if (mode === 'ship' && !has('build_ship')) mode = null;
     if (mode === 'road' && !has('build_road')) mode = null;
     if (mode === 'settlement' && !has('build_settlement')) mode = null;
     if (mode === 'city' && !has('build_city')) mode = null;
@@ -786,54 +934,35 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     const cardPick = legal.some((a) => a.type === 'give_cards' || a.type === 'take_cards');
     if (cardPick && intent?.id === 'prompt') intent = null;
     if (
-      isX &&
+      (isX || isSea) &&
       !cardPick &&
       legal.length > 0 &&
       candidatesOf('prompt', legal).length > 0 &&
       intent?.id !== 'prompt'
     )
       intent = { id: 'prompt', chosen: [] };
-    if (intent && intent.id !== 'knights' && legal.length > 0 && !intentSteps(legal)) intent = null;
+    // robber or pirate? asked by itself, like a prompt
+    if (candidatesOf('blockade', legal).length > 0 && intent?.id !== 'blockade')
+      intent = { id: 'blockade', chosen: [] };
+    if (intent?.id === 'route') {
+      if (legal.length > 0 && routesOn(intent.edge, legal).length === 0) intent = null;
+    } else if (intent && intent.id !== 'knights' && legal.length > 0 && !intentSteps(legal))
+      intent = null;
     if (intent && !humanToAct()) intent = null;
     const steps = intentSteps(legal);
     if (intent) {
-      mode = null;
+      if (intent.id !== 'route') mode = null;
       pickable = new Map(
-        (steps?.next ?? []).flatMap((s) =>
-          s.kind === 'opt' ? [] : [[stepKey(s), { type: 'end_turn', player: viewer } as Action]],
-        ),
+        intent.id === 'route'
+          ? [[`edge:${intent.edge}`, routesOn(intent.edge, legal)]]
+          : (steps?.next ?? []).flatMap((s) => (s.kind === 'opt' ? [] : [[stepKey(s), []]])),
       );
     } else pickable = pickableActions(legal, mode);
-    renderer.setHighlights(toTargets(pickable), onPick);
+    renderer.setHighlights(toTargets(pickable), intent?.id === 'route' ? null : onPick);
 
     let dev: string | null = null;
     if (devOn) {
-      const exp = { vertices: [] as number[], edges: [] as number[], hexes: [] as number[] };
-      for (const a of legal) {
-        if (
-          !pickable.has(
-            a.type === 'place_setup_settlement' ||
-              a.type === 'build_settlement' ||
-              a.type === 'build_city'
-              ? `vertex:${a.vertex}`
-              : a.type === 'place_setup_road' || a.type === 'build_road'
-                ? `edge:${a.edge}`
-                : a.type === 'move_robber'
-                  ? `hex:${a.hex}`
-                  : '',
-          )
-        )
-          continue;
-        if (
-          a.type === 'place_setup_settlement' ||
-          a.type === 'build_settlement' ||
-          a.type === 'build_city'
-        )
-          exp.vertices.push(a.vertex);
-        else if (a.type === 'place_setup_road' || a.type === 'build_road') exp.edges.push(a.edge);
-        else if (a.type === 'move_robber') exp.hexes.push(a.hex);
-      }
-      const r = renderer.setDevOverlay(exp);
+      const r = renderer.setDevOverlay(toTargets(pickable));
       if (r) {
         const ok = r.missing.length + r.extra.length === 0;
         dev = t('dev.report', {
@@ -867,6 +996,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
           piecesLeft: mine ? me.piecesLeft : (other?.piecesLeft ?? me.piecesLeft),
           longestRoad: view.awards.longestRoad === p,
           largestArmy: view.awards.largestArmy === p,
+          ...(view.sea ? { islands: ISLAND_BONUS_VP * (view.sea.bonus[p]?.length ?? 0) } : {}),
           active: state.current === p,
           you: mine,
           ...(view.exp
@@ -898,6 +1028,8 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       can: {
         roll: has('roll_dice'),
         road: has('build_road') && state.phase !== 'road_building',
+        ship: has('build_ship') && state.phase !== 'road_building',
+        moveShip: has('move_ship'),
         settlement: has('build_settlement'),
         city: has('build_city'),
         buyDev: has('buy_dev_card'),
@@ -913,17 +1045,30 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       mode,
       log,
       dev,
-      ...(view.exp ? { x: expModel(view, legal), choice: choiceModel(legal) } : {}),
+      ...(view.exp ? { x: expModel(view, legal) } : {}),
+      ...(isSea
+        ? {
+            sea: {
+              shipsLeft: shipsLeft(state, viewer),
+              target: victoryTarget(state),
+              score: scoreParts(state, viewer),
+            },
+          }
+        : {}),
+      ...(view.exp || isSea ? { choice: choiceModel(legal) } : {}),
     };
     hud.update(model);
-    // the choice panel and hand warning change the HUD's height: keep every spot clear of them
-    const ins = hud.insets();
-    if (ins.top !== lastInsets.top || ins.bottom !== lastInsets.bottom) {
-      lastInsets = ins;
-      renderer.fit();
-    }
+    refit();
     tradeDlg?.update(tradeModel(legal));
     syncDialogs(legal);
+  }
+
+  /** The HUD's height changes with its panels: keep every spot clear of them. */
+  function refit(): void {
+    const ins = hud.insets();
+    if (ins.top === lastInsets.top && ins.bottom === lastInsets.bottom) return;
+    lastInsets = ins;
+    renderer.fit();
   }
 
   function expModel(view: ReturnType<typeof viewFor>, legal: readonly Action[]): ExpHudModel {
@@ -969,7 +1114,14 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   window.addEventListener('keydown', onKey);
 
   if (o.tutorial && isX && human !== null && !expansionTutorialSeen())
-    expansionTutorial(() => markExpansionTutorialSeen());
+    expansionTutorial({ target: victoryTarget(state), sea: isSea }, () => {
+      markExpansionTutorialSeen();
+      if (isSea) markSeaTutorialSeen();
+    });
+  else if (o.tutorial && isX && isSea && human !== null && !seaTutorialSeen())
+    utility = tutorialDialog({ target: victoryTarget(state), sea: 'only' }, () =>
+      markSeaTutorialSeen(),
+    ).show();
   else if (o.tutorial && !isX) showTutorial();
   refresh();
   void run();
@@ -977,7 +1129,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   // Test hooks: only with ?dev=1, never part of normal play.
   if (o.dev) {
     // the expansion needs a bot that plays its actions; Normal is the heuristic plus expansion play
-    const heuristic = isX ? createBot('normal') : createHeuristicBot();
+    const heuristic = isX || isSea ? createBot('normal') : createHeuristicBot();
     const hfRng = createBotRng(seed + 99);
     (window as unknown as { __hf: unknown }).__hf = {
       renderer,
@@ -996,13 +1148,27 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
           : decideSync(heuristic, viewFor(state, human), legal, hfRng).action;
       },
       spot: (p: Pick) => renderer.spotOnScreen(p),
+      /** Test hook: highlights every spot of a kind and records which ids get clicked. */
+      probe: (kind: Pick['kind'], count: number) => {
+        const ids = Array.from({ length: count }, (_, i) => i);
+        const picked: number[] = [];
+        renderer.setHighlights(
+          {
+            vertices: kind === 'vertex' ? ids : [],
+            edges: kind === 'edge' ? ids : [],
+            hexes: kind === 'hex' ? ids : [],
+          },
+          (p) => picked.push(p.kind === kind ? p.id : -1),
+        );
+        (window as unknown as { __picked: number[] }).__picked = picked;
+      },
       targets: () => toTargets(pickable),
       intent: () => (intent ? { id: intent.id, chosen: intent.chosen.length } : null),
       actions: () => actions.length,
       /** Test staging: replace the game with `next` (must be a valid GameState). */
       load: (next: GameState) => {
         state = next;
-        renderer.sync(state);
+        renderer.sync(visible());
         refresh();
         void run();
       },
@@ -1014,6 +1180,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   return {
     destroy() {
       stopped = true;
+      onStage = false;
       window.removeEventListener('keydown', onKey);
       motion.removeEventListener('change', onMotion);
       for (const m of [victory, auto?.modal, tradeDlg?.modal, devDlg, utility]) m?.close();

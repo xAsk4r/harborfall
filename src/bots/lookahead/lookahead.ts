@@ -43,7 +43,8 @@ function candidates(
   rng: BotRng,
 ): Action[] {
   if (!PHASES.has(view.phase) || (view.phase === 'main' && view.trade !== null)) return [];
-  const all = legal.filter((a) => !SKIP.has(a.type));
+  // ship moves are many and one ply cannot rank them: only the base bot's choice is considered
+  const all = legal.filter((a) => !SKIP.has(a.type) && a.type !== 'move_ship');
   if (all.length <= max) return all;
   const pool = [...all];
   const out: Action[] = [];
@@ -67,6 +68,10 @@ export function createLookaheadBot(base: Bot, cfg: LookaheadConfig): Bot {
     ...base,
     chooseAction(view, legal, rng) {
       const normal = base.chooseAction(view, legal, rng);
+      if (view.sea !== undefined && view.phase.startsWith('setup')) {
+        const ahead = view.exp === undefined ? cfg.eval.sea.setup : cfg.eval.sea.setupExpansion;
+        if (ahead === 0) return normal;
+      }
       const cands = candidates(view, legal, cfg.maxCandidates, rng);
       if (cands.length < 2) return normal;
       if (!cands.some((a) => same(a, normal)) && legal.some((a) => same(a, normal)))
@@ -78,12 +83,13 @@ export function createLookaheadBot(base: Bot, cfg: LookaheadConfig): Bot {
         .sort((x, y) => y.v - x.v);
       const top = ranked.slice(0, cfg.topK).map((r) => r.a);
       if (!top.some((a) => same(a, normal)) && cands.some((a) => same(a, normal))) top.push(normal);
+      const prior = view.sea === undefined ? cfg.prior : cfg.eval.sea.prior;
       let pick = normal;
       let bestV = -Infinity;
       for (const a of top) {
         let sum = 0;
         for (const st of states) sum += scoreWith(st, a, view.viewer, cfg.eval);
-        const v = sum / states.length + (same(a, normal) ? cfg.prior : 0);
+        const v = sum / states.length + (same(a, normal) ? prior : 0);
         if (v > bestV) {
           bestV = v;
           pick = a;

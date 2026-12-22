@@ -127,11 +127,20 @@ export function buildRampart(s: GameState, a: Of<'build_rampart'>): StepResult {
   };
 }
 
-/** Bank ratio for giving one kind of card: harbors for resources, commerce level 3 for commodities. */
+const onGenericHarbor = (s: GameState, p: PlayerId): boolean =>
+  s.board.harbors.some(
+    (h) => h.type === 'generic' && h.vertices.some((v) => s.vertices[v]?.owner === p),
+  );
+
+/**
+ * Bank ratio for giving one kind of card. Commodities get 2:1 from Merchant Fleet or commerce
+ * level 3, else 3:1 on a generic harbor; there are no commodity harbors.
+ */
 export function exchangeRatio(s: GameState, p: PlayerId, give: Card): number {
   if (!isCommodity(give)) return bankRatio(s, p, give);
   if (X(s).turnFx.winds.includes(give)) return 2;
-  return (X(s).improvements[p]?.commerce ?? 0) >= 3 ? 2 : 4;
+  if ((X(s).improvements[p]?.commerce ?? 0) >= 3) return 2;
+  return onGenericHarbor(s, p) ? 3 : 4;
 }
 
 export function exchange(s: GameState, a: Of<'exchange'>): StepResult {

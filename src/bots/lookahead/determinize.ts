@@ -9,6 +9,7 @@ import {
   type DevCard,
   type GameState,
   type Hand,
+  type HexTile,
   type PlayerState,
   type PlayerView,
   type Track,
@@ -29,13 +30,29 @@ function shuffle<T>(xs: T[], rng: BotRng): T[] {
 const emptyHand = (): Hand => ({ wood: 0, brick: 0, wool: 0, grain: 0, ore: 0 });
 const emptyComm = (): CommodityHand => ({ fabric: 0, ingot: 0, scroll: 0 });
 
+/** Terrain and tokens for the unexplored hexes, shuffled from the public pool. */
+function dealHidden(view: PlayerView, sea: NonNullable<PlayerView['sea']>, rng: BotRng) {
+  const { hiddenPool, ...pub } = sea;
+  const terrains = shuffle([...hiddenPool.terrains], rng);
+  const tokens = shuffle([...hiddenPool.tokens], rng);
+  const hexes: HexTile[] = [...view.board.hexes];
+  let k = 0;
+  sea.hidden.forEach((h, i) => {
+    const terrain = terrains[i] as HexTile['terrain'];
+    const token = terrain === 'sea' || terrain === 'desert' ? null : (tokens[k++] ?? null);
+    hexes[h] = { terrain, token };
+  });
+  return { sea: pub, board: { ...view.board, hexes } };
+}
+
 /**
  * One full game state consistent with what `view` shows: the opponents' hidden cards are dealt at
- * random from the cards nobody can see. Nothing here reads the deck order or the RNG; the stand-in
+ * random from the cards nobody can see, and (sea module) unexplored hexes are dealt from the
+ * publicly known pool of what they may still be. Nothing here reads the deck order or the RNG; the stand-in
  * rng and the placeholder decks exist only so the engine can run one action.
  */
 export function determinize(view: PlayerView, rng: BotRng): GameState {
-  const { viewer, devDeckCount, me, others, exp, myCommodities, myBoons, ...rest } = view;
+  const { viewer, devDeckCount, me, others, exp, myCommodities, myBoons, sea, ...rest } = view;
   void rest.peek;
 
   const pool: Card[] = [];
@@ -79,6 +96,7 @@ export function determinize(view: PlayerView, rng: BotRng): GameState {
 
   const state = {
     ...rest,
+    ...(sea !== undefined ? dealHidden(view, sea, rng) : {}),
     rng: rng.int(0x7fffffff),
     devDeck: Array<DevCard>(devDeckCount).fill('knight'),
     players,

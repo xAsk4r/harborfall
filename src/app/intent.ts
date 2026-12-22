@@ -20,6 +20,8 @@ export type IntentId =
   | 'exchange'
   | 'discard_boon'
   | 'prompt'
+  | 'move_ship'
+  | 'blockade'
   | `boon:${BoonId}`;
 
 const PROMPTS = new Set<Action['type']>([
@@ -32,9 +34,11 @@ const PROMPTS = new Set<Action['type']>([
   'take_boon',
   'surrender_knight',
   'place_capital',
+  'pick_gold',
 ]);
 
-export function intentOf(a: Action, phase: string): IntentId | null {
+/** `sea`: in the seafaring module a robber move is one half of the robber-or-pirate question. */
+export function intentOf(a: Action, phase: string, sea = false): IntentId | null {
   if (PROMPTS.has(a.type)) return 'prompt';
   switch (a.type) {
     case 'improve':
@@ -48,7 +52,14 @@ export function intentOf(a: Action, phase: string): IntentId | null {
     case 'move_knight':
       return 'knight_move';
     case 'chase_robber':
+    case 'chase_pirate':
       return 'knight_chase';
+    case 'move_ship':
+      return 'move_ship';
+    case 'move_robber':
+      return sea ? 'blockade' : null;
+    case 'move_pirate':
+      return 'blockade';
     case 'build_rampart':
       return 'rampart';
     case 'exchange':
@@ -71,7 +82,11 @@ export function handKey(cards: Hand, com: CommodityHand | undefined): string {
   return `hand:${parts.join(',')}`;
 }
 
+const isCommodity = (k: string): boolean => k === 'fabric' || k === 'ingot' || k === 'scroll';
+
 const v = (id: number): Step => ({ kind: 'vertex', id });
+const edge = (id: number): Step => ({ kind: 'edge', id });
+const hex = (id: number): Step => ({ kind: 'hex', id });
 const opt = (key: string): Step => ({ kind: 'opt', key });
 
 export function stepsOf(a: Action): Step[] {
@@ -89,8 +104,18 @@ export function stepsOf(a: Action): Step[] {
       return [v(a.vertex)];
     case 'move_knight':
       return [v(a.from), v(a.to)];
+    // robber hexes are land and pirate hexes are sea, so the hex alone tells which one moves
     case 'chase_robber':
-      return [v(a.from), { kind: 'hex', id: a.hex }];
+    case 'chase_pirate':
+      return [v(a.from), hex(a.hex)];
+    case 'move_ship':
+      return [edge(a.from), edge(a.to)];
+    case 'move_robber':
+      return [opt('piece:robber'), hex(a.hex)];
+    case 'move_pirate':
+      return [opt('piece:pirate'), hex(a.hex)];
+    case 'pick_gold':
+      return [opt(`res:${a.resource}`)];
     case 'exchange':
       return [opt(`give:${a.give}`), opt(`get:${a.receive}`)];
     case 'academy_pick':
@@ -121,6 +146,8 @@ export function stepsOf(a: Action): Step[] {
           return [opt(`res:${a.resource}`)];
         case 'guild_claim':
           return [opt(`com:${a.commodity}`)];
+        case 'trade_winds':
+          return [opt(isCommodity(a.kind) ? `com:${a.kind}` : `res:${a.kind}`)];
         case 'grand_broker':
         case 'informant':
         case 'turncoat':
@@ -168,4 +195,19 @@ export function narrow(candidates: readonly Action[], chosen: readonly Step[]): 
   // a single remaining action needs no more questions
   if (left.length === 1) return { done: left[0] as Action, next: [], finish: null };
   return { done: null, next: [...seen.values()], finish: complete[0] ?? null };
+}
+
+/** Board moves whose last pick is always the player's, even when only one spot is left. */
+const PICK_ALL = new Set<Action['type']>(['move_ship', 'move_robber', 'move_pirate']);
+
+/**
+ * `narrow`, except that it never acts for the player: a lone action still shows its first target,
+ * and a move still asks for its destination.
+ */
+export function nextSteps(candidates: readonly Action[], chosen: readonly Step[]): Narrowed {
+  const n = narrow(candidates, chosen);
+  if (n.done === null) return n;
+  const step = stepsOf(n.done)[chosen.length];
+  if (step === undefined || (chosen.length > 0 && !PICK_ALL.has(n.done.type))) return n;
+  return { done: null, next: [step], finish: null };
 }

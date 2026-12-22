@@ -10,12 +10,13 @@ export type CommodityKey = 'fabric' | 'ingot' | 'scroll';
 export interface ExpansionTextures {
   /** [seat][level - 1] */
   knight: Baked[][];
+  /** Inactive variants; empty when knights are code-drawn (then they lie down, greyed). */
+  knightOff: Baked[][];
   glow: Baked;
   rampart: Baked;
   capital: Record<TrackKey, Baked>;
   caravan: Baked;
   disc: Baked;
-  ship: Baked;
   omen: Record<OmenKey, Baked>;
   boonCard: Record<TrackKey, Baked>;
   commodityCard: Record<CommodityKey, Baked>;
@@ -70,14 +71,14 @@ function knight(pk: Packer, theme: Theme, seat: number, level: number): Baked {
   g.moveTo(-7 * s, -4 * s)
     .lineTo(-4 * s, -23 * s)
     .stroke({ width: 1.4, color: 0xffffff, alpha: 0.45 });
-  return pk.add(g, 3);
+  return pk.add(g, 3, 1.85);
 }
 
 function glow(pk: Packer, theme: Theme): Baked {
   const g = new Graphics();
   for (let i = 0; i < 5; i++)
     g.ellipse(0, 0, 22 - i * 2.5, 8 - i).fill({ color: theme.highlight.color, alpha: 0.16 });
-  return pk.add(g);
+  return pk.add(g, 2, 1.9);
 }
 
 /** A low ring of stones that sits under a city. */
@@ -95,7 +96,7 @@ function rampart(pk: Packer, theme: Theme): Baked {
   }
   g.stroke({ width: 0.8, color: 0x4b463f, alpha: 0.9 });
   g.ellipse(-4, -9, 20, 4).stroke({ width: 1.4, color: 0xffffff, alpha: 0.35 });
-  return pk.add(g, 3);
+  return pk.add(g, 3, 1.25);
 }
 
 /** A tall tower in the track's color with a pennant: the capital (metropolis) of a track. */
@@ -113,7 +114,7 @@ function capital(pk: Packer, theme: Theme, track: TrackKey): Baked {
   g.poly([0, -76, 13, -72, 0, -68]).fill(c.color).stroke({ width: 1, color: 0x1a120c });
   g.roundRect(-5, -10, 6, 10, 1).fill({ color: 0x2a1a10, alpha: 0.85 });
   g.moveTo(-8, -46).lineTo(-8, -2).stroke({ width: 1.4, color: 0xffffff, alpha: 0.45 });
-  return pk.add(g, 3);
+  return pk.add(g, 3, 1.05);
 }
 
 /** The caravan (merchant): a robed trader with a pack, neutral colors; the base shows the holder. */
@@ -131,45 +132,14 @@ function caravan(pk: Packer, theme: Theme): Baked {
   // staff
   g.moveTo(-11, 2).lineTo(-8, -38).stroke({ width: 2, color: 0x5a3a22, cap: 'round' });
   g.moveTo(-6, -3).lineTo(-3, -23).stroke({ width: 1.3, color: 0xffffff, alpha: 0.4 });
-  return pk.add(g, 3);
+  return pk.add(g, 3, 1.5);
 }
 
 /** White disc; tinted at runtime to show who holds a piece. */
 function disc(pk: Packer): Baked {
   const g = new Graphics();
   g.ellipse(0, 0, 16, 6).fill(0xffffff).stroke({ width: 1.4, color: 0x1a120c, alpha: 0.8 });
-  return pk.add(g, 3);
-}
-
-/** The raiders' longship: dark hull, striped red sail, a row of shields. */
-function ship(pk: Packer, theme: Theme): Baked {
-  const g = new Graphics();
-  g.ellipse(6, 6, 34, 6).fill({ color: theme.shadow.color, alpha: 0.35 });
-  g.moveTo(-34, -10)
-    .quadraticCurveTo(-30, 4, -18, 4)
-    .lineTo(18, 4)
-    .quadraticCurveTo(30, 4, 34, -10)
-    .lineTo(26, -6)
-    .lineTo(-26, -6)
-    .closePath()
-    .fill(0x4a2c18)
-    .stroke(OUTLINE);
-  // curled prow and stern
-  g.moveTo(-26, -6)
-    .quadraticCurveTo(-38, -16, -32, -24)
-    .stroke({ width: 3, color: 0x4a2c18, cap: 'round' });
-  g.moveTo(26, -6)
-    .quadraticCurveTo(38, -16, 32, -24)
-    .stroke({ width: 3, color: 0x4a2c18, cap: 'round' });
-  for (let x = -20; x <= 20; x += 8)
-    g.circle(x, -3, 3.4)
-      .fill(x % 16 === 0 ? 0xb3261e : 0xe7d8b0)
-      .stroke({ width: 0.8, color: 0x1a120c });
-  g.moveTo(0, -6).lineTo(0, -46).stroke({ width: 2.4, color: 0x3e2414 });
-  g.poly([-18, -42, 18, -42, 15, -14, -15, -14]).fill(0xb3261e).stroke(OUTLINE);
-  for (const y of [-34, -24]) g.rect(-16.5, y, 33, 4).fill({ color: 0xf3ead2, alpha: 0.85 });
-  g.moveTo(-17, -41).lineTo(-14, -15).stroke({ width: 1.2, color: 0xffffff, alpha: 0.4 });
-  return pk.add(g, 3);
+  return pk.add(g, 3, 1.3);
 }
 
 /** Event (omen) die faces: a ship, or a city gate in a track's color. */
@@ -219,23 +189,30 @@ function commodityCard(pk: Packer, theme: Theme, k: CommodityKey): Baked {
   return pk.add(g, 3);
 }
 
-export async function buildExpansionTextures(pk: Packer, theme: Theme): Promise<ExpansionTextures> {
+export async function buildExpansionTextures(
+  pk: Packer,
+  theme: Theme,
+  art: Readonly<Record<string, Baked>> | null,
+): Promise<ExpansionTextures> {
   const tracks: TrackKey[] = ['commerce', 'council', 'academy'];
   const rec = <K extends string>(keys: readonly K[], f: (k: K) => Baked): Record<K, Baked> =>
     Object.fromEntries(keys.map((k) => [k, f(k)])) as Record<K, Baked>;
   const knights: Baked[][] = [];
+  const knightOff: Baked[][] = [];
   for (const [seat] of theme.players.entries()) {
-    knights.push([1, 2, 3].map((l) => knight(pk, theme, seat, l)));
+    const file = (l: number, off = '') => art?.[`knight.${seat}.${l}${off}`];
+    knights.push([1, 2, 3].map((l) => file(l) ?? knight(pk, theme, seat, l)));
+    if (art) knightOff.push([1, 2, 3].map((l) => file(l, '.off') as Baked));
     await yieldTask();
   }
   return {
     knight: knights,
+    knightOff,
     glow: glow(pk, theme),
     rampart: rampart(pk, theme),
     capital: rec(tracks, (t) => capital(pk, theme, t)),
-    caravan: caravan(pk, theme),
+    caravan: art?.['merchant'] ?? caravan(pk, theme),
     disc: disc(pk),
-    ship: ship(pk, theme),
     omen: rec(['sail', ...tracks] as OmenKey[], (f) => omenFace(pk, theme, f)),
     boonCard: rec(tracks, (t) => boonCard(pk, theme, t)),
     commodityCard: rec(['fabric', 'ingot', 'scroll'] as CommodityKey[], (k) =>

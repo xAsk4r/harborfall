@@ -237,3 +237,40 @@ describe('HeuristicBot', () => {
     expect(TOPOLOGY.hexes.length).toBe(19);
   });
 });
+
+describe('offers with commodities', () => {
+  const none = hand({});
+  const com = (h: Partial<{ fabric: number; ingot: number; scroll: number }>) => ({
+    fabric: 0,
+    ingot: 0,
+    scroll: 0,
+    ...h,
+  });
+  /** Seat 1 owns a city (so commodities matter to it) and has wood to spare. */
+  const view = () => {
+    const base = createGame({ seed: 1, mode: 'expansion' });
+    const s = build({ ...base, phase: 'main', current: 0 }, 4, 1, 'city');
+    return viewFor(give(s, 1, { wood: 5 }), 1);
+  };
+  const reply = (terms: object) =>
+    createHeuristicBot().respondToTrade(
+      view(),
+      {
+        from: 0,
+        give: none,
+        want: none,
+        responses: [null, null, null, null],
+        countered: false,
+        ...terms,
+      },
+      createBotRng(1),
+    );
+
+  it('takes a commodity for a spare resource', () => {
+    expect(reply({ giveCom: com({ scroll: 1 }), want: hand({ wood: 1 }) })).toBe('accept');
+  });
+
+  it('refuses to give a commodity it does not hold, or one for nothing useful', () => {
+    expect(reply({ give: hand({ wood: 1 }), wantCom: com({ scroll: 1 }) })).toBe('reject');
+  });
+});

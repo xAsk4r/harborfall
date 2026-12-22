@@ -82,9 +82,10 @@ export function discardDialog(m: DiscardModel): Modal {
 export function stealDialog(
   victims: readonly { id: PlayerId; cards: number }[],
   onPick: (id: PlayerId) => void,
+  byPirate = false,
 ): Modal {
   const modal = new Modal(t('steal.title'));
-  modal.body.append(h('p', { text: t('steal.help') }));
+  modal.body.append(h('p', { text: t(byPirate ? 'steal.helpPirate' : 'steal.help') }));
   for (const v of victims) {
     modal.body.append(
       button(
@@ -171,8 +172,13 @@ export function plentyDialog(
 }
 
 // ---------- trade ----------
+const COMS = ['fabric', 'ingot', 'scroll'] as const;
+const zeroCom = (): CommodityHand => ({ fabric: 0, ingot: 0, scroll: 0 });
+
 export interface TradeModel {
   readonly hand: Hand;
+  /** The viewer's commodity cards; absent in a base game. */
+  readonly commodities?: CommodityHand;
   /** Bank/harbor swaps the engine lists as legal, with the price for each give. */
   readonly bank: {
     readonly options: readonly { give: Resource; receive: Resource }[];
@@ -182,6 +188,8 @@ export interface TradeModel {
   readonly offer: null | {
     readonly give: Hand;
     readonly want: Hand;
+    readonly giveCom?: CommodityHand | undefined;
+    readonly wantCom?: CommodityHand | undefined;
     readonly countered: boolean;
     readonly answers: readonly { id: PlayerId; answer: 'accept' | 'reject' | null }[];
     readonly confirmable: readonly PlayerId[];
@@ -191,7 +199,7 @@ export interface TradeModel {
 export interface TradeHandlers {
   bank(give: Resource, receive: Resource): void;
   /** Returns an Arabic error message when the engine refused the offer. */
-  propose(give: Hand, want: Hand): string | null;
+  propose(give: Hand, want: Hand, giveCom: CommodityHand, wantCom: CommodityHand): string | null;
   confirm(partner: PlayerId): void;
   cancel(): void;
 }
@@ -204,6 +212,8 @@ export class TradeDialog {
   private bankGet: Resource | null = null;
   private give = zeroHand();
   private want = zeroHand();
+  private giveCom = zeroCom();
+  private wantCom = zeroCom();
   private error = '';
 
   constructor(
@@ -368,7 +378,36 @@ export class TradeDialog {
         ),
       );
     }
+    const com = model.commodities;
+    if (com !== undefined) {
+      for (const c of COMS)
+        modal.body.append(
+          h(
+            'div',
+            { cls: 'give' },
+            stepper(c, this.giveCom[c], com[c], (n) => {
+              this.giveCom = { ...this.giveCom, [c]: n };
+              if (n > 0) this.wantCom = { ...this.wantCom, [c]: 0 };
+              this.render();
+            }),
+          ),
+        );
+    }
     modal.body.append(h('h3', { text: t('trade.get') }));
+    if (com !== undefined) {
+      for (const c of COMS)
+        modal.body.append(
+          h(
+            'div',
+            { cls: 'want' },
+            stepper(c, this.wantCom[c], 9, (n) => {
+              this.wantCom = { ...this.wantCom, [c]: n };
+              if (n > 0) this.giveCom = { ...this.giveCom, [c]: 0 };
+              this.render();
+            }),
+          ),
+        );
+    }
     for (const r of RESOURCES) {
       modal.body.append(
         h(
@@ -386,7 +425,7 @@ export class TradeDialog {
       button(
         t('trade.propose'),
         () => {
-          this.error = this.cb.propose(this.give, this.want) ?? '';
+          this.error = this.cb.propose(this.give, this.want, this.giveCom, this.wantCom) ?? '';
           if (this.error) this.render();
         },
         'btn primary',
@@ -404,10 +443,13 @@ export class TradeDialog {
         text: counter
           ? t('trade.counterTitle', {
               name: playerName(counter.id),
-              give: fmtHand(o.give),
-              want: fmtHand(o.want),
+              give: fmtHand(o.give, o.giveCom),
+              want: fmtHand(o.want, o.wantCom),
             })
-          : t('trade.statusTitle', { give: fmtHand(o.give), want: fmtHand(o.want) }),
+          : t('trade.statusTitle', {
+              give: fmtHand(o.give, o.giveCom),
+              want: fmtHand(o.want, o.wantCom),
+            }),
       }),
       h('h3', { text: t('trade.responses') }),
     );
@@ -446,6 +488,8 @@ export interface IncomingModel {
   readonly from: PlayerId;
   readonly give: Hand;
   readonly want: Hand;
+  readonly giveCom?: CommodityHand | undefined;
+  readonly wantCom?: CommodityHand | undefined;
   readonly canAccept: boolean;
   readonly counters: readonly { give: Hand; want: Hand }[];
 }
@@ -459,7 +503,10 @@ export function incomingTradeDialog(
   modal.body.append(
     h('p', {
       cls: 'offer',
-      text: t('trade.incoming', { give: fmtHand(m.give), want: fmtHand(m.want) }),
+      text: t('trade.incoming', {
+        give: fmtHand(m.give, m.giveCom),
+        want: fmtHand(m.want, m.wantCom),
+      }),
     }),
   );
   const ok = button(t('trade.accept'), () => cb.accept(), 'btn primary', {
@@ -495,6 +542,9 @@ export interface VictoryModel {
     readonly settlements: number;
     readonly cities: number;
     readonly roads: number;
+    /** Seafaring only: ships on the board and points from new islands. */
+    readonly ships?: number;
+    readonly islands?: number;
     readonly longest: number;
     readonly knights: number;
     readonly produced: number;
@@ -512,13 +562,15 @@ export function victoryDialog(m: VictoryModel, cb: { again(): void; menu(): void
     h('h3', { text: t('victory.stats') }),
     h('p', { text: t('victory.turns', { n: m.turns }) }),
   );
+  const sea = m.rows.some((r) => r.ships !== undefined);
   const head = [
     t('victory.player'),
     t('victory.points'),
     t('victory.settlements'),
     t('victory.cities'),
     t('victory.roads'),
-    t('victory.longest'),
+    ...(sea ? [t('victory.ships'), t('victory.islands')] : []),
+    t(sea ? 'victory.longestRoute' : 'victory.longest'),
     t('victory.knights'),
     t('victory.produced'),
   ];
@@ -534,9 +586,16 @@ export function victoryDialog(m: VictoryModel, cb: { again(): void; menu(): void
           'tr',
           { cls: r.id === m.winner ? 'win' : '' },
           h('th', { text: playerName(r.id), attrs: { scope: 'row' } }),
-          ...[r.vp, r.settlements, r.cities, r.roads, r.longest, r.knights, r.produced].map((v) =>
-            h('td', { text: String(v) }),
-          ),
+          ...[
+            r.vp,
+            r.settlements,
+            r.cities,
+            r.roads,
+            ...(sea ? [r.ships ?? 0, r.islands ?? 0] : []),
+            r.longest,
+            r.knights,
+            r.produced,
+          ].map((v) => h('td', { text: String(v) })),
         ),
       ),
     ),
@@ -569,15 +628,27 @@ export function victoryDialog(m: VictoryModel, cb: { again(): void; menu(): void
 }
 
 // ---------- tutorial & settings ----------
-export function tutorialDialog(onDone: () => void): Modal {
+export interface TutorialModel {
+  readonly target: number;
+  /** Seafaring pages: `only` shows them alone, after an expansion guide already seen. */
+  readonly sea?: 'with' | 'only';
+}
+
+export function tutorialDialog(m: TutorialModel, onDone: () => void): Modal {
+  const basics = [
+    t(m.sea ? 'tut.1sea' : 'tut.1', { n: m.target }),
+    ...([2, 3, 4, 5, 6] as const).map((k) => t(`tut.${k}`)),
+  ];
+  const sea = ([1, 2, 3, 4, 5] as const).map((k) => t(`tut.sea${k}`));
+  const pages = m.sea === 'only' ? sea : m.sea ? [...basics, ...sea] : basics;
   let i = 1;
-  const N = 6;
-  const modal = new Modal(t('tut.title'), { cls: 'tutorial' });
+  const N = pages.length;
+  const modal = new Modal(t(m.sea === 'only' ? 'tut.seaTitle' : 'tut.title'), { cls: 'tutorial' });
   const render = () => {
     clear(modal.body);
     clear(modal.footer);
     modal.body.append(
-      h('p', { cls: 'lead', text: t(`tut.${i}` as 'tut.1') }),
+      h('p', { cls: 'lead', text: pages[i - 1] ?? '' }),
       h('p', { cls: 'step', text: t('tut.step', { i, n: N }) }),
     );
     modal.footer.append(

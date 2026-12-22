@@ -1,6 +1,7 @@
-import { TOPOLOGY } from '../topology';
+import { topologyFor } from '../topology';
 import { nextInt } from '../rng';
 import { handTotal } from '../state';
+import { touchesRoute } from '../sea/rules';
 import {
   RESOURCES,
   type GameEvent,
@@ -78,21 +79,34 @@ const foreignPiece = (s: GameState, v: number, p: PlayerId): boolean => {
  */
 export function reachable(s: GameState, owner: PlayerId, from: number): Set<number> {
   const seen = new Set<number>([from]);
-  const queue = [from];
+  // with the sea module ships carry knights too; `last` keeps roads and ships apart
+  const walked = new Set<string>();
+  const queue: { v: number; last: 'road' | 'ship' | null }[] = [{ v: from, last: null }];
   while (queue.length > 0) {
-    const v = queue.shift() as number;
-    for (const e of TOPOLOGY.vertexEdges[v] as readonly number[]) {
-      if (s.edges[e] !== owner) continue;
-      const [a, b] = TOPOLOGY.edgeVertices[e] as readonly [number, number];
+    const { v, last } = queue.shift() as (typeof queue)[number];
+    for (const e of topologyFor(s.board).vertexEdges[v] as readonly number[]) {
+      const type = s.edges[e] === owner ? 'road' : s.sea?.ships[e] === owner ? 'ship' : null;
+      if (type === null) continue;
+      if (last !== null && type !== last && s.vertices[v]?.owner !== owner) continue;
+      const [a, b] = topologyFor(s.board).edgeVertices[e] as readonly [number, number];
       const w = a === v ? b : a;
-      if (seen.has(w)) continue;
+      if (walked.has(`${w},${type}`)) continue;
+      walked.add(`${w},${type}`);
       seen.add(w);
-      if (!foreignPiece(s, w, owner)) queue.push(w);
+      if (!foreignPiece(s, w, owner)) queue.push({ v: w, last: type });
     }
   }
   seen.delete(from);
   return seen;
 }
+
+/** A knight may be recruited here: next to an own road or ship, on a corner with land. */
+export const knightSpot = (s: GameState, p: PlayerId, v: number): boolean =>
+  touchesRoute(s, p, v) &&
+  (s.sea === undefined ||
+    (topologyFor(s.board).vertexHexes[v] as readonly number[]).some(
+      (h) => s.board.hexes[h]?.terrain !== 'sea',
+    ));
 
 export const handOf = (s: GameState, p: PlayerId): Hand =>
   (s.players[p] as GameState['players'][number]).hand;

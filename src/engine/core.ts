@@ -1,5 +1,13 @@
-import { TOPOLOGY } from './topology';
-import { TERRAIN_RESOURCE, handTotal, setAt } from './state';
+import { topologyFor } from './topology';
+import { shipVictims } from './sea/rules';
+import {
+  PLAYER_COUNT,
+  TERRAIN_RESOURCE,
+  handTotal,
+  setAt,
+  setupPhaseFor,
+  setupSeat,
+} from './state';
 import {
   RESOURCES,
   type ErrorCode,
@@ -23,6 +31,7 @@ export const COST = {
   road: { wood: 1, brick: 1, wool: 0, grain: 0, ore: 0 },
   settlement: { wood: 1, brick: 1, wool: 1, grain: 1, ore: 0 },
   city: { wood: 0, brick: 0, wool: 0, grain: 2, ore: 3 },
+  ship: { wood: 1, brick: 0, wool: 1, grain: 0, ore: 0 },
   dev: { wood: 0, brick: 0, wool: 1, grain: 1, ore: 1 },
 } as const satisfies Record<string, Hand>;
 
@@ -50,6 +59,22 @@ export function changePhase(state: GameState, to: Phase, events: GameEvent[]): G
   return { ...state, phase: to };
 }
 
+/** Closes one setup step (after its road or ship): the next seat, or the first roll. */
+export function advanceSetup(state: GameState, events: GameEvent[]): GameState {
+  const step = state.setup.step + 1;
+  const last = step >= PLAYER_COUNT * 2;
+  const seat = last ? 0 : setupSeat(step);
+  let next: GameState = {
+    ...state,
+    setup: { step, pendingRoadFrom: null },
+    current: seat,
+    ...(last ? { turnNumber: 1 } : {}),
+  };
+  next = changePhase(next, last ? 'roll' : setupPhaseFor(step), events);
+  events.push({ type: 'turn_started', player: seat });
+  return next;
+}
+
 /** Moves `cost` from the player's hand to the bank. */
 export function payBank(state: GameState, id: PlayerId, cost: Hand): GameState {
   const p = player(state, id);
@@ -62,7 +87,7 @@ export function payBank(state: GameState, id: PlayerId, cost: Hand): GameState {
 /** A settlement may be placed on an empty vertex with no building on a neighbouring vertex. */
 export function vertexFreeForSettlement(state: GameState, v: number): boolean {
   if (state.vertices[v] !== null) return false;
-  return (TOPOLOGY.vertexNeighbors[v] as readonly number[]).every(
+  return (topologyFor(state.board).vertexNeighbors[v] as readonly number[]).every(
     (n) => state.vertices[n] === null,
   );
 }
@@ -70,7 +95,7 @@ export function vertexFreeForSettlement(state: GameState, v: number): boolean {
 /** Opponents with a building on the hex and at least one card. */
 export function stealVictims(state: GameState, hex: number, thief: PlayerId): PlayerId[] {
   const found: PlayerId[] = [];
-  for (const v of TOPOLOGY.hexVertices[hex] as readonly number[]) {
+  for (const v of topologyFor(state.board).hexVertices[hex] as readonly number[]) {
     const b = state.vertices[v];
     if (b === null || b === undefined || b.owner === thief || found.includes(b.owner)) continue;
     const comm = state.exp?.commodities[b.owner];
@@ -79,6 +104,12 @@ export function stealVictims(state: GameState, hex: number, thief: PlayerId): Pl
   }
   return found.sort((a, b) => a - b);
 }
+
+/** Whom the mover may rob: buildings by the robber, or ships by the pirate if it moved last. */
+export const stealTargets = (state: GameState, thief: PlayerId): PlayerId[] =>
+  state.sea?.robbed === 'pirate'
+    ? shipVictims(state, state.sea.pirate, thief)
+    : stealVictims(state, state.robber, thief);
 
 /** Best bank ratio for giving `give`: 4, 3 with a generic harbor, 2 with the matching harbor. */
 export function bankRatio(state: GameState, id: PlayerId, give: Resource): number {

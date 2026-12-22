@@ -1,16 +1,18 @@
-import { anyRoadSpot, checkCity, checkRoad, checkSettlement } from './build';
+import { anyFreeSpot, checkCity, checkRoad, checkSettlement } from './build';
+import { seaLegal } from './sea/legal';
+import { edgeTouchesLand, isStartVertex, robberTargets } from './sea/rules';
 import {
   COST,
   bankRatio,
   canPay,
   player as pstate,
-  stealVictims,
+  stealTargets,
   vertexFreeForSettlement,
 } from './core';
 import { PLAYER_COUNT, emptyHand } from './state';
-import { EDGE_COUNT, HEX_COUNT, TOPOLOGY, VERTEX_COUNT } from './topology';
+import { topologyFor } from './topology';
 import { expansionLegal } from './expansion/legal';
-import { validTerms } from './trade';
+import { holds, validTerms } from './trade';
 import {
   RESOURCES,
   type Action,
@@ -44,7 +46,10 @@ function discardChoices(hand: Hand, count: number): Hand[] {
 /** Every action `player` may legally take right now. */
 export function getLegalActions(state: GameState, player: PlayerId): Action[] {
   const base = baseLegalActions(state, player);
-  return state.mode === 'expansion' ? expansionLegal(state, player, base) : base;
+  const all = state.mode === 'expansion' ? expansionLegal(state, player, base) : base;
+  return state.sea === undefined || state.phase === 'game_over'
+    ? all
+    : seaLegal(state, player, all);
 }
 
 function baseLegalActions(state: GameState, player: PlayerId): Action[] {
@@ -71,13 +76,21 @@ function baseLegalActions(state: GameState, player: PlayerId): Action[] {
     case 'setup_backward': {
       const from = state.setup.pendingRoadFrom;
       if (from === null) {
-        for (let v = 0; v < VERTEX_COUNT; v++) {
-          if (vertexFreeForSettlement(state, v))
+        for (let v = 0; v < state.vertices.length; v++) {
+          if (
+            vertexFreeForSettlement(state, v) &&
+            (state.sea === undefined || isStartVertex(state, v))
+          )
             out.push({ type: 'place_setup_settlement', player, vertex: v });
         }
       } else {
-        for (const edge of TOPOLOGY.vertexEdges[from] as readonly number[]) {
-          if (state.edges[edge] === null) out.push({ type: 'place_setup_road', player, edge });
+        for (const edge of topologyFor(state.board).vertexEdges[from] as readonly number[]) {
+          if (
+            state.edges[edge] === null &&
+            (state.sea === undefined ||
+              (state.sea.ships[edge] === null && edgeTouchesLand(state, edge)))
+          )
+            out.push({ type: 'place_setup_road', player, edge });
         }
       }
       return out;
@@ -85,17 +98,15 @@ function baseLegalActions(state: GameState, player: PlayerId): Action[] {
     case 'roll':
       return [{ type: 'roll_dice', player }, ...devPlays(state, player, ['knight'])];
     case 'road_building':
-      for (let edge = 0; edge < EDGE_COUNT; edge++) {
+      for (let edge = 0; edge < state.edges.length; edge++) {
         if (checkRoad(state, player, edge) === null) out.push({ type: 'build_road', player, edge });
       }
       return out;
     case 'move_robber':
-      for (let hex = 0; hex < HEX_COUNT; hex++) {
-        if (hex !== state.robber) out.push({ type: 'move_robber', player, hex });
-      }
+      for (const hex of robberTargets(state)) out.push({ type: 'move_robber', player, hex });
       return out;
     case 'steal':
-      return stealVictims(state, state.robber, player).map((victim) => ({
+      return stealTargets(state, player).map((victim) => ({
         type: 'steal' as const,
         player,
         victim,
@@ -128,7 +139,7 @@ function devPlays(state: GameState, player: PlayerId, kinds: readonly DevCard[])
   for (const kind of kinds) {
     if (!me.devCards.includes(kind)) continue;
     if (kind === 'knight') out.push({ type: 'play_knight', player });
-    if (kind === 'road_building' && me.piecesLeft.road > 0 && anyRoadSpot(state, player))
+    if (kind === 'road_building' && anyFreeSpot(state, player))
       out.push({ type: 'play_road_building', player });
     if (kind === 'monopoly')
       for (const resource of RESOURCES) out.push({ type: 'play_monopoly', player, resource });
@@ -150,12 +161,15 @@ function responses(state: GameState, player: PlayerId): Action[] {
   const t = state.trade;
   if (t === null || t.responses[player] !== null) return [];
   const out: Action[] = [];
-  if (canPay(pstate(state, player).hand, t.want)) out.push({ type: 'accept_trade', player });
+  if (holds(state, player, t.want, t.wantCom)) out.push({ type: 'accept_trade', player });
   out.push({ type: 'reject_trade', player });
   if (!t.countered) {
     const mine = pstate(state, player).hand;
     for (const [give, want] of simpleOffers(pstate(state, t.from).hand, mine)) {
-      const same = RESOURCES.every((r) => give[r] === t.give[r] && want[r] === t.want[r]);
+      const same =
+        t.giveCom === undefined &&
+        t.wantCom === undefined &&
+        RESOURCES.every((r) => give[r] === t.give[r] && want[r] === t.want[r]);
       if (!same && validTerms(give, want)) out.push({ type: 'counter_trade', player, give, want });
     }
   }
@@ -166,18 +180,18 @@ function mainActions(state: GameState, player: PlayerId): Action[] {
   const me = pstate(state, player);
   const out: Action[] = [{ type: 'end_turn', player }];
   if (canPay(me.hand, COST.road)) {
-    for (let edge = 0; edge < EDGE_COUNT; edge++) {
+    for (let edge = 0; edge < state.edges.length; edge++) {
       if (checkRoad(state, player, edge) === null) out.push({ type: 'build_road', player, edge });
     }
   }
   if (canPay(me.hand, COST.settlement)) {
-    for (let vertex = 0; vertex < VERTEX_COUNT; vertex++) {
+    for (let vertex = 0; vertex < state.vertices.length; vertex++) {
       if (checkSettlement(state, player, vertex) === null)
         out.push({ type: 'build_settlement', player, vertex });
     }
   }
   if (canPay(me.hand, COST.city)) {
-    for (let vertex = 0; vertex < VERTEX_COUNT; vertex++) {
+    for (let vertex = 0; vertex < state.vertices.length; vertex++) {
       if (checkCity(state, player, vertex) === null)
         out.push({ type: 'build_city', player, vertex });
     }
@@ -201,8 +215,8 @@ function mainActions(state: GameState, player: PlayerId): Action[] {
     for (let partner = 0; partner < PLAYER_COUNT; partner++) {
       if (
         t.responses[partner] === 'accept' &&
-        canPay(me.hand, t.give) &&
-        canPay(pstate(state, partner as PlayerId).hand, t.want)
+        holds(state, player, t.give, t.giveCom) &&
+        holds(state, partner as PlayerId, t.want, t.wantCom)
       )
         out.push({ type: 'confirm_trade', player, partner: partner as PlayerId });
     }

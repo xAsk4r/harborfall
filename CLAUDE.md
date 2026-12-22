@@ -16,6 +16,11 @@ TypeScript strict, Vite, PixiJS v8 (render, later phases), plain HTML/CSS HUD, V
 `app → ui → render → engine`; `app → bots → engine`. `src/engine` imports nothing outside itself.
 Other layers import the engine only through `src/engine/index.ts`.
 
+## Art
+
+- Image art is built from `art/source/` with `node scripts/art/build.mjs`; never edit `src/assets/art/` outputs or `src/render/artManifest.ts` by hand.
+- Every image has a code or CSS fallback; numbers and text stay live, never baked into images.
+
 ## Engine rules
 
 - No DOM, Pixi, timers, `Date.now`, `Math.random` in `src/engine`.

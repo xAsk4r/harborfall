@@ -1,8 +1,16 @@
 # ART.md — Harborfall visual direction
 
-Goal: the board should read as a premium physical board game sitting on a warm wooden table, seen from slightly above.
-Everything is drawn in code (Pixi `Graphics` baked into textures) from the data in `src/render/theme.ts`.
-No downloaded artwork, no external image URLs, no web fonts (system font stacks only).
+Goal: a painted board game on open sea, with ink outlines and watercolour texture.
+
+## 0. Image art and code art (Phase 10)
+
+- **Image files** come from the owner's designs in `art/source/` (see `ART-INVENTORY.md`). `node scripts/art/build.mjs` cuts them into WebP atlases and HUD images in `src/assets/art/` and writes the typed manifest `src/render/artManifest.ts` (element id, file, anchor, scale, fallback). Never edit the outputs by hand. No external image URLs, no web fonts.
+- **Atlases:** `core` (land tiles, settlements, cities, robber) loads with the board; `expansion` (knights, merchant) only in expansion games; `sea` (ships, pirate, shipwreck, serpent, lighthouse, fog) only in seafaring games. No 2x files: the sources do not have the pixels.
+- **Code art:** tokens, roads, harbor signs, dice, city wall, metropolis towers, open sea, and the SVG icons in `src/assets/art/svg/` (resources, commodities, gold hex, plain sea hex, island marker).
+- **Fallback:** everything loaded from a file also has a code-drawn version (Sections 4, 7, 8), baked only when its file fails to load. The HUD keeps the dot track and coloured level cells under its images.
+- **Board:** flat-top hexes. The engine lattice stays pointy-top; `render/layout.ts` turns it 90°. The wooden table and hex frame of Sections 2 and 3 are replaced by open water with faint hex cells.
+- **Seats:** blue ●, yellow ▲, green ■, red ◆. Each seat also keeps a road pattern. Pieces have a light rim and contact shadow; inactive knights are greyed and carry a crescent.
+- **Raider sea:** a HUD panel with 7 stone discs; spot 0 is where the longship waits, spots 1-7 are the discs (positions in `ui/expansion.ts`).
 
 ## 1. Light and depth
 
@@ -10,20 +18,9 @@ No downloaded artwork, no external image URLs, no web fonts (system font stacks 
 - Every raised object casts a **soft shadow down-right**: an offset, semi-transparent dark shape (no blur filters, for speed).
 - Depth order (back to front): table → sea frame → beach → tiles → tokens → harbors → roads → buildings → robber → highlights → effects (cards, dice).
 
-## 2. Table
-
-- Warm walnut planks running horizontally: base `#6b4428`, grain lines in darker and lighter browns, plank seams every ~180 px, a soft vignette toward the edges so the board pops.
-
-## 3. Sea frame
-
-- The island sits in a flat-topped hexagonal sea frame with rounded corners.
-- Sea: deep teal at the rim (`#1f5f73`) to lighter turquoise near the island (`#3f8fa0`).
-- **Painted-wave border**: a band of cream scalloped wave crests along the inside of the frame, plus a wooden rim with a light top-left edge.
-- A warm sand beach ring (`#e8d29a`) hugs the island under the tiles.
-
 ## 4. Hex tiles
 
-- Pointy-top hexes, drawn at 96% size so a thin beach gap shows between tiles, like real cardboard tiles.
+- Fallback art: flat-top hexes, drawn at 97% size so a thin beach gap shows between tiles, like real cardboard tiles.
 - Hand-painted look: flat base color, then many small translucent brush dabs in lighter and darker tones (seeded, so the board looks the same every run), then a **soft inner bevel** (light top-left edges, dark bottom-right edges), then a thin darker outline.
 - One small illustrative motif per terrain, placed around the token so the token never covers it:
   | Terrain         | Base                   | Motif                                             |
@@ -107,3 +104,13 @@ down-right shadow and dark outline as the base pieces.
 - **Raider attack**: a DOM overlay (cheap to composite at 60 fps): the ship sails in, the two
   strengths pop in, then the result; a skip button and Esc end it, and it ends by itself.
   Reduced motion or the skip setting shows the result at once.
+
+## Seafaring pieces and maps (Phase 13)
+
+- **Hexes:** open sea and gold are SVG (`tile-sea-plain`, `tile-gold`), fog is painted (`sea.fog`, flipped on alternate hexes). Land keeps the beach rim of the base island. Beyond the map only a faint grid continues.
+- **Decorations:** shipwreck, serpent and lighthouse sit on three calm sea hexes per map, never next to land, fog or the pirate's start, so they cannot be read as rules.
+- **Ships** stand on their edge with the seat's color and shape badge, joined by a dashed lane; the **pirate** is dark and larger.
+- **Island medallion** (`marker-island`): on the top hex of each island that can pay a bonus. The fog zone carries one because that rule is public; it says nothing about the land below.
+- **Small views:** whole maps are drawn at a quarter of the art's size, so sea games mipmap their textures and draw tiles, numbers and signs live. Numbers and harbor signs grow up to 1.5 times as the view shrinks.
+- **Motion:** a ship drops in or glides with a wake, fog fades off a hex before its number appears, the pirate sails, "+2" rises from the new settlement. Reduced motion and "skip" show the end state at once.
+- Every one of these has a code-drawn fallback (`docs/screenshots/qa-sea/blocked-images.png`).

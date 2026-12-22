@@ -1,7 +1,7 @@
 import { changePhase, fail, type StepResult } from '../core';
 import { nextInt, rollDie } from '../rng';
 import { TERRAIN_RESOURCE } from '../state';
-import { TOPOLOGY } from '../topology';
+import { topologyFor } from '../topology';
 import {
   PLAYER_IDS,
   RESOURCES,
@@ -13,6 +13,8 @@ import {
   type Terrain,
 } from '../types';
 import { resolveAttack } from './raiders';
+import { goldOwed } from '../sea/hooks';
+import { withSea } from '../sea/rules';
 import {
   COMMODITIES,
   RAIDER_TRACK,
@@ -33,6 +35,9 @@ const CITY_YIELD: Record<Terrain, { res: Resource; resN: number; com: Commodity 
   hills: { res: 'brick', resN: 2, com: null },
   fields: { res: 'grain', resN: 2, com: null },
   desert: null,
+  sea: null,
+  gold: null,
+  unknown: null,
 };
 
 const CARDS: readonly Card[] = [...RESOURCES, ...COMMODITIES];
@@ -50,7 +55,7 @@ function produce(
     if (hex.token !== total || h === state.robber) return;
     const base = TERRAIN_RESOURCE[hex.terrain];
     if (base === null) return;
-    for (const v of TOPOLOGY.hexVertices[h] as readonly number[]) {
+    for (const v of topologyFor(state.board).hexVertices[h] as readonly number[]) {
       const b = state.vertices[v];
       if (b === null || b === undefined) continue;
       if (b.kind === 'settlement') {
@@ -126,9 +131,16 @@ function finishRoll(s: GameState, events: GameEvent[]): GameState {
   const { state: produced, income } = produce(s, total, events);
   // academy level 3: a player who received nothing may take a resource of their choice
   const queue: PlayerId[] = [];
+  const gold = produced.sea === undefined ? [] : goldOwed(produced, total);
+  for (const p of gold) income[p] = true;
   for (let i = 0; i < PLAYER_IDS.length; i++) {
     const p = ((produced.current + i) % PLAYER_IDS.length) as PlayerId;
     if (!income[p] && (X(produced).improvements[p]?.academy ?? 0) >= 3) queue.push(p);
+  }
+  if (gold.length > 0 && RESOURCES.some((r) => produced.bank[r] > 0)) {
+    // gold is picked first; any academy bonus waits behind it (the reducer opens the gold phase)
+    const next = withSea(produced, { gold, academy: queue });
+    return changePhase(withExp(next, { resume: 'main' }), 'main', events);
   }
   if (queue.length > 0 && RESOURCES.some((r) => produced.bank[r] > 0)) {
     const next = withExp(produced, { choice: { kind: 'academy', queue }, resume: 'main' });

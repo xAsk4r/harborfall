@@ -6,7 +6,7 @@ import {
   type CommodityHand,
   type Track,
 } from './expansion/types';
-import { EDGE_COUNT, HEX_COUNT, VERTEX_COUNT } from './topology';
+import { TOPOLOGY, type Topology } from './topology';
 import { isBoonId } from './expansion/deck';
 import {
   RESOURCES,
@@ -70,20 +70,21 @@ function parseHand(x: unknown): Hand | null {
   return out;
 }
 
-/** Validates untrusted input (e.g. from a network) into a typed Action. */
-export function parseAction(raw: unknown): ParseResult {
+/** Validates untrusted input (e.g. from a network) into a typed Action, for a board of `topo`. */
+export function parseAction(raw: unknown, topo: Topology = TOPOLOGY): ParseResult {
+  const size = sizeOf(topo);
   if (!isRecord(raw)) return bad('action must be an object');
   const player = raw['player'];
   if (!isPlayer(player)) return bad('player must be an integer 0-3');
   switch (raw['type']) {
     case 'place_setup_settlement': {
       const vertex = raw['vertex'];
-      if (!isIntIn(vertex, VERTEX_COUNT)) return bad('vertex out of range');
+      if (!isIntIn(vertex, size.vertex)) return bad('vertex out of range');
       return { ok: true, action: { type: 'place_setup_settlement', player, vertex } };
     }
     case 'place_setup_road': {
       const edge = raw['edge'];
-      if (!isIntIn(edge, EDGE_COUNT)) return bad('edge out of range');
+      if (!isIntIn(edge, size.edge)) return bad('edge out of range');
       return { ok: true, action: { type: 'place_setup_road', player, edge } };
     }
     case 'roll_dice':
@@ -101,7 +102,7 @@ export function parseAction(raw: unknown): ParseResult {
     }
     case 'move_robber': {
       const hex = raw['hex'];
-      if (!isIntIn(hex, HEX_COUNT)) return bad('hex out of range');
+      if (!isIntIn(hex, size.hex)) return bad('hex out of range');
       return { ok: true, action: { type: 'move_robber', player, hex } };
     }
     case 'steal': {
@@ -111,13 +112,13 @@ export function parseAction(raw: unknown): ParseResult {
     }
     case 'build_road': {
       const edge = raw['edge'];
-      if (!isIntIn(edge, EDGE_COUNT)) return bad('edge out of range');
+      if (!isIntIn(edge, size.edge)) return bad('edge out of range');
       return { ok: true, action: { type: 'build_road', player, edge } };
     }
     case 'build_settlement':
     case 'build_city': {
       const vertex = raw['vertex'];
-      if (!isIntIn(vertex, VERTEX_COUNT)) return bad('vertex out of range');
+      if (!isIntIn(vertex, size.vertex)) return bad('vertex out of range');
       return { ok: true, action: { type: raw['type'], player, vertex } };
     }
     case 'bank_trade': {
@@ -148,7 +149,14 @@ export function parseAction(raw: unknown): ParseResult {
       const give = parseHand(raw['give']);
       const want = parseHand(raw['want']);
       if (give === null || want === null) return bad('give/want must be hands');
-      return { ok: true, action: { type: raw['type'], player, give, want } };
+      const extra: { giveCom?: CommodityHand; wantCom?: CommodityHand } = {};
+      for (const key of ['giveCom', 'wantCom'] as const) {
+        if (raw[key] === undefined) continue;
+        const h = parseCommodities(raw[key]);
+        if (h === null) return bad('commodities must be non-negative integers');
+        if (COMMODITIES.some((c) => h[c as Commodity] > 0)) extra[key] = h;
+      }
+      return { ok: true, action: { type: raw['type'], player, give, want, ...extra } };
     }
     case 'confirm_trade': {
       const partner = raw['partner'];
@@ -167,19 +175,19 @@ export function parseAction(raw: unknown): ParseResult {
     case 'pillage_city':
     case 'relocate_knight': {
       const vertex = raw['vertex'];
-      if (!isIntIn(vertex, VERTEX_COUNT)) return bad('vertex out of range');
+      if (!isIntIn(vertex, size.vertex)) return bad('vertex out of range');
       return { ok: true, action: { type: raw['type'], player, vertex } };
     }
     case 'move_knight': {
       const { from, to } = raw;
-      if (!isIntIn(from, VERTEX_COUNT) || !isIntIn(to, VERTEX_COUNT))
+      if (!isIntIn(from, size.vertex) || !isIntIn(to, size.vertex))
         return bad('vertex out of range');
       return { ok: true, action: { type: 'move_knight', player, from, to } };
     }
     case 'chase_robber': {
       const { from, hex } = raw;
-      if (!isIntIn(from, VERTEX_COUNT)) return bad('vertex out of range');
-      if (!isIntIn(hex, HEX_COUNT)) return bad('hex out of range');
+      if (!isIntIn(from, size.vertex)) return bad('vertex out of range');
+      if (!isIntIn(hex, size.hex)) return bad('hex out of range');
       return { ok: true, action: { type: 'chase_robber', player, from, hex } };
     }
     case 'exchange': {
@@ -193,7 +201,7 @@ export function parseAction(raw: unknown): ParseResult {
       return { ok: true, action: { type: 'academy_pick', player, resource } };
     }
     case 'play_boon': {
-      const play = parseBoonPlay(raw);
+      const play = parseBoonPlay(raw, size);
       if (typeof play === 'string') return bad(play);
       return { ok: true, action: { type: 'play_boon', player, ...play } };
     }
@@ -220,8 +228,35 @@ export function parseAction(raw: unknown): ParseResult {
     case 'surrender_knight':
     case 'place_capital': {
       const vertex = raw['vertex'];
-      if (!isIntIn(vertex, VERTEX_COUNT)) return bad('vertex out of range');
+      if (!isIntIn(vertex, size.vertex)) return bad('vertex out of range');
       return { ok: true, action: { type: raw['type'], player, vertex } };
+    }
+    case 'place_setup_ship':
+    case 'build_ship': {
+      const edge = raw['edge'];
+      if (!isIntIn(edge, size.edge)) return bad('edge out of range');
+      return { ok: true, action: { type: raw['type'], player, edge } };
+    }
+    case 'move_ship': {
+      const { from, to } = raw;
+      if (!isIntIn(from, size.edge) || !isIntIn(to, size.edge)) return bad('edge out of range');
+      return { ok: true, action: { type: 'move_ship', player, from, to } };
+    }
+    case 'move_pirate': {
+      const hex = raw['hex'];
+      if (!isIntIn(hex, size.hex)) return bad('hex out of range');
+      return { ok: true, action: { type: 'move_pirate', player, hex } };
+    }
+    case 'chase_pirate': {
+      const { from, hex } = raw;
+      if (!isIntIn(from, size.vertex)) return bad('vertex out of range');
+      if (!isIntIn(hex, size.hex)) return bad('hex out of range');
+      return { ok: true, action: { type: 'chase_pirate', player, from, hex } };
+    }
+    case 'pick_gold': {
+      const resource = raw['resource'];
+      if (!isResource(resource)) return bad('resource expected');
+      return { ok: true, action: { type: 'pick_gold', player, resource } };
     }
     default:
       return bad('unknown action type');
@@ -230,14 +265,27 @@ export function parseAction(raw: unknown): ParseResult {
 
 const isDie = (x: unknown): x is number => isIntIn(x, 7) && x >= 1;
 
+const sizeOf = (t: Topology) => ({
+  vertex: t.vertexPos.length,
+  edge: t.edgeVertices.length,
+  hex: t.hexes.length,
+});
+
 /** The card-specific part of a play_boon action, or an error message. */
-function parseBoonPlay(raw: Record<string, unknown>): BoonPlay | string {
+function parseBoonPlay(
+  raw: Record<string, unknown>,
+  size: ReturnType<typeof sizeOf>,
+): BoonPlay | string {
   const card = raw['card'];
   if (!isBoonId(card)) return 'unknown progress card';
   switch (card) {
     case 'great_codex':
     case 'royal_charter':
       return 'victory-point cards are not played';
+    case 'trade_winds': {
+      const kind = raw['kind'];
+      return isCard(kind) ? { card, kind } : 'kind must be a resource or commodity';
+    }
     case 'fate_weaver': {
       const d = raw['dice'];
       if (!Array.isArray(d) || d.length !== 2 || !isDie(d[0]) || !isDie(d[1]))
@@ -245,7 +293,6 @@ function parseBoonPlay(raw: Record<string, unknown>): BoonPlay | string {
       return { card, dice: [d[0], d[1]] };
     }
     case 'scaffold':
-    case 'trade_winds':
     case 'canal_works':
     case 'deep_shaft':
     case 'paved_way':
@@ -257,15 +304,15 @@ function parseBoonPlay(raw: Record<string, unknown>): BoonPlay | string {
     case 'healers_hall':
     case 'palace_plot': {
       const vertex = raw['vertex'];
-      return isIntIn(vertex, VERTEX_COUNT) ? { card, vertex } : 'vertex out of range';
+      return isIntIn(vertex, size.vertex) ? { card, vertex } : 'vertex out of range';
     }
     case 'star_chart': {
       const h = raw['hexes'];
       if (
         !Array.isArray(h) ||
         h.length !== 2 ||
-        !isIntIn(h[0], HEX_COUNT) ||
-        !isIntIn(h[1], HEX_COUNT)
+        !isIntIn(h[0], size.hex) ||
+        !isIntIn(h[1], size.hex)
       )
         return 'hexes must be two hex indices';
       return { card, hexes: [h[0], h[1]] };
@@ -276,7 +323,7 @@ function parseBoonPlay(raw: Record<string, unknown>): BoonPlay | string {
         !Array.isArray(v) ||
         v.length < 1 ||
         v.length > 2 ||
-        !v.every((x) => isIntIn(x, VERTEX_COUNT))
+        !v.every((x) => isIntIn(x, size.vertex))
       )
         return 'vertices must be one or two vertex indices';
       return { card, vertices: v as number[] };
@@ -306,11 +353,11 @@ function parseBoonPlay(raw: Record<string, unknown>): BoonPlay | string {
     case 'caravan':
     case 'tax_collector': {
       const hex = raw['hex'];
-      return isIntIn(hex, HEX_COUNT) ? { card, hex } : 'hex out of range';
+      return isIntIn(hex, size.hex) ? { card, hex } : 'hex out of range';
     }
     case 'envoy': {
       const edge = raw['edge'];
-      return isIntIn(edge, EDGE_COUNT) ? { card, edge } : 'edge out of range';
+      return isIntIn(edge, size.edge) ? { card, edge } : 'edge out of range';
     }
   }
 }

@@ -31,7 +31,11 @@ export const LEVELS: Readonly<Record<Difficulty, LevelConfig>> = {
   },
   normal: { weights: DEFAULT_WEIGHTS, blunderRate: 0, proposeTrades: true, lookahead: null },
   hard: {
-    weights: DEFAULT_WEIGHTS,
+    // seafaring with expansion: hard chases an island bonus less eagerly than normal
+    weights: {
+      ...DEFAULT_WEIGHTS,
+      sea: { ...DEFAULT_WEIGHTS.sea, islandExp: 4, firstIslandExp: 8 },
+    },
     blunderRate: 0,
     proposeTrades: true,
     lookahead: {

@@ -1,4 +1,5 @@
 import { AXIAL_DIRECTIONS, buildHexList, hexCorner, type Axial } from './hex';
+import { LAYOUTS } from './layouts';
 
 export interface Topology {
   readonly hexes: readonly Axial[];
@@ -12,12 +13,12 @@ export interface Topology {
   readonly edgeVertices: readonly (readonly [number, number])[];
   readonly edgeHexes: readonly (readonly number[])[];
   readonly edgeNeighbors: readonly (readonly number[])[];
-  /** The 30 coastal edges in walking order around the island. */
+  /** Outer edges of the layout in walking order (30 around the base island). */
   readonly coastRing: readonly number[];
 }
 
-function build(): Topology {
-  const hexes = buildHexList();
+/** Every id and adjacency table of a board, derived from its list of hexes (one connected shape). */
+export function buildTopology(hexes: readonly Axial[]): Topology {
   const key = (p: readonly [number, number]): string => `${p[0]},${p[1]}`;
 
   // Vertices: dedupe lattice points, rank by (y, x).
@@ -125,8 +126,21 @@ function build(): Topology {
   };
 }
 
-/** Computed once at module load; shared by every game. */
-export const TOPOLOGY: Topology = build();
+/** The base board: computed once at module load; shared by every base game. */
+export const TOPOLOGY: Topology = buildTopology(buildHexList());
 export const VERTEX_COUNT = TOPOLOGY.vertexPos.length;
 export const EDGE_COUNT = TOPOLOGY.edgeVertices.length;
 export const HEX_COUNT = TOPOLOGY.hexes.length;
+
+const cache: Record<string, Topology> = {};
+
+/** The topology of the board a state or view is played on: cached per map id, never stored in state. */
+export function topologyFor(board: { readonly map?: string }): Topology {
+  const id = board.map;
+  if (id === undefined) return TOPOLOGY;
+  const known = cache[id];
+  if (known !== undefined) return known;
+  const hexes = LAYOUTS[id];
+  if (hexes === undefined) throw new Error(`unknown map ${id}`);
+  return (cache[id] = buildTopology(hexes));
+}

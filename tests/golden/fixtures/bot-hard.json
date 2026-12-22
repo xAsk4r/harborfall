@@ -1,0 +1,30 @@
+[
+ {
+  "mode": "base",
+  "seed": 1,
+  "actions": 160,
+  "log": "0f072f99fc59b0",
+  "state": "126d113b012c0f"
+ },
+ {
+  "mode": "base",
+  "seed": 2,
+  "actions": 160,
+  "log": "1014b627182970",
+  "state": "1844c27d8a2abd"
+ },
+ {
+  "mode": "expansion",
+  "seed": 1,
+  "actions": 160,
+  "log": "1b3c29b7317f29",
+  "state": "0b52e7658ef68e"
+ },
+ {
+  "mode": "expansion",
+  "seed": 2,
+  "actions": 160,
+  "log": "0ca85579e9dc58",
+  "state": "1b9d4ffaefaf32"
+ }
+]

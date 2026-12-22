@@ -11,7 +11,16 @@ import {
   type StepResult,
 } from './core';
 import { setAt } from './state';
-import { TOPOLOGY } from './topology';
+import { topologyFor } from './topology';
+import { islandBonus, reveal } from './sea/hooks';
+import {
+  anyShipSpot,
+  edgeHidden,
+  edgeTouchesLand,
+  landVertex,
+  touchesRoute,
+  withSea,
+} from './sea/rules';
 import type { Action, ErrorCode, GameEvent, GameState, PlayerId } from './types';
 
 type Check = { code: ErrorCode; message: string } | null;
@@ -23,13 +32,21 @@ function connects(state: GameState, p: PlayerId, v: number): boolean {
   if (b !== null && b !== undefined) return b.owner === p;
   const k = state.exp?.knights.find((x) => x.vertex === v);
   if (k !== undefined && k.owner !== p) return false; // an enemy knight blocks the way
-  return (TOPOLOGY.vertexEdges[v] as readonly number[]).some((e) => state.edges[e] === p);
+  return (topologyFor(state.board).vertexEdges[v] as readonly number[]).some(
+    (e) => state.edges[e] === p,
+  );
 }
 
 export function checkRoad(state: GameState, p: PlayerId, edge: number): Check {
   if (state.edges[edge] !== null) return err('OCCUPIED', 'edge occupied');
+  if (state.sea !== undefined && state.sea.ships[edge] !== null)
+    return err('OCCUPIED', 'a ship is there');
+  if (state.sea !== undefined && edgeHidden(state, edge))
+    return err('NOT_CONNECTED', 'road must connect to your network');
+  if (state.sea !== undefined && !edgeTouchesLand(state, edge))
+    return err('NOT_CONNECTED', 'a road needs land');
   if (player(state, p).piecesLeft.road <= 0) return err('NO_PIECES', 'no roads left');
-  const ends = TOPOLOGY.edgeVertices[edge] as readonly [number, number];
+  const ends = topologyFor(state.board).edgeVertices[edge] as readonly [number, number];
   if (!ends.some((v) => connects(state, p, v)))
     return err('NOT_CONNECTED', 'road must connect to your network');
   return null;
@@ -42,8 +59,9 @@ export function checkSettlement(state: GameState, p: PlayerId, v: number): Check
   if (!vertexFreeForSettlement(state, v))
     return err('DISTANCE_RULE', 'too close to another settlement');
   if (player(state, p).piecesLeft.settlement <= 0) return err('NO_PIECES', 'no settlements left');
-  if (!(TOPOLOGY.vertexEdges[v] as readonly number[]).some((e) => state.edges[e] === p))
-    return err('NOT_CONNECTED', 'settlement must touch your road');
+  if (!touchesRoute(state, p, v)) return err('NOT_CONNECTED', 'settlement must touch your road');
+  if (state.sea !== undefined && !landVertex(state, v))
+    return err('NOT_CONNECTED', 'no land there');
   return null;
 }
 
@@ -76,14 +94,27 @@ export function buildRoad(
   });
   if (!free) next = payBank(next, a.player, COST.road);
   next = updateLongestRoad(next, events);
-  if (free) {
-    const left = next.freeRoads - 1;
-    next = { ...next, freeRoads: left };
-    const more =
-      left > 0 && player(next, a.player).piecesLeft.road > 0 && anyRoadSpot(next, a.player);
-    if (!more) next = changePhase({ ...next, freeRoads: 0 }, 'main', events);
-  }
+  if (free) next = afterFreePiece(next, events);
   return { state: next, events };
+}
+
+/** Road Building and similar: counts a free road or ship, and ends the phase when none is left. */
+export function afterFreePiece(state: GameState, events: GameEvent[]): GameState {
+  const left = state.freeRoads - 1;
+  const next = { ...state, freeRoads: left };
+  // the piece just placed may uncover hexes (applied after dispatch), which opens edges beside them
+  const seen = next.sea === undefined ? next : reveal(next, next.current, []);
+  if (left > 0 && anyFreeSpot(seen, seen.current)) return next;
+  const done = next.sea === undefined ? next : withSea(next, { roadsOnly: false });
+  return changePhase({ ...done, freeRoads: 0 }, 'main', events);
+}
+
+/** Somewhere to put a free piece: a road, or with the sea module a ship. */
+export function anyFreeSpot(state: GameState, p: PlayerId): boolean {
+  return (
+    anyRoadSpot(state, p) ||
+    (state.sea !== undefined && !state.sea.roadsOnly && anyShipSpot(state, p))
+  );
 }
 
 export function anyRoadSpot(state: GameState, p: PlayerId): boolean {
@@ -114,6 +145,7 @@ export function buildSettlement(
     piecesLeft: { ...me.piecesLeft, settlement: me.piecesLeft.settlement - 1 },
   });
   next = payBank(next, a.player, COST.settlement);
+  if (next.sea !== undefined) next = islandBonus(next, a.player, a.vertex, events);
   return { state: updateLongestRoad(next, events), events };
 }
 

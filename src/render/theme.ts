@@ -9,12 +9,6 @@ export interface Theme {
   readonly shadow: { readonly color: number; readonly alpha: number; readonly offset: number };
   readonly fontSerif: string;
   readonly fontSans: string;
-  readonly table: {
-    readonly base: number;
-    readonly grainDark: number;
-    readonly grainLight: number;
-    readonly plank: number;
-  };
   readonly sea: {
     readonly deep: number;
     readonly shallow: number;
@@ -22,8 +16,10 @@ export interface Theme {
     readonly rim: number;
     readonly rimLight: number;
     readonly beach: number;
-    /** Frame circumradius in hex radii. */
-    readonly frameRadius: number;
+    /** Open-water colour, grid lines and surf around the island. */
+    readonly water: number;
+    readonly grid: number;
+    readonly surf: number;
   };
   readonly terrain: Readonly<
     Record<
@@ -85,7 +81,6 @@ export const DEFAULT_THEME: Theme = {
   // lining figures matter for token legibility; Georgia's old-style numerals bob up and down
   fontSerif: "'Palatino Linotype', 'Book Antiqua', Palatino, 'Times New Roman', serif",
   fontSans: "system-ui, 'Segoe UI', Roboto, sans-serif",
-  table: { base: 0x6b4428, grainDark: 0x4e2f1a, grainLight: 0x8a5a36, plank: 0x3e2414 },
   sea: {
     deep: 0x1f5f73,
     shallow: 0x3f8fa0,
@@ -93,7 +88,9 @@ export const DEFAULT_THEME: Theme = {
     rim: 0x5a3a22,
     rimLight: 0x9a6a40,
     beach: 0xe8d29a,
-    frameRadius: 5.75,
+    water: 0x4787a6,
+    grid: 0x17384f,
+    surf: 0x8fc9cc,
   },
   terrain: {
     forest: { base: 0x3f7a3a, light: 0x5f9a4c, dark: 0x2a5427, accent: 0x6b4a2a },
@@ -101,6 +98,10 @@ export const DEFAULT_THEME: Theme = {
     fields: { base: 0xe3b745, light: 0xf2d27a, dark: 0xb98d2a, accent: 0x9c6f1c },
     hills: { base: 0xc0643a, light: 0xdc8a5c, dark: 0x8f4526, accent: 0xe9c8a8 },
     mountains: { base: 0x8a8f99, light: 0xb3b7bf, dark: 0x5d626b, accent: 0xf7f9fb },
+    // sea module (drawn properly in Phase 13)
+    sea: { base: 0x1f5f8b, light: 0x3a7fae, dark: 0x154563, accent: 0x9ad0ec },
+    gold: { base: 0xd9a520, light: 0xf2c94c, dark: 0x9c7412, accent: 0xfff0b3 },
+    unknown: { base: 0x7d8a93, light: 0x9aa7b0, dark: 0x5b6770, accent: 0xd5dde2 },
     desert: { base: 0xdcc48e, light: 0xeedcae, dark: 0xb89d63, accent: 0x5f8a4a },
   },
   token: { face: 0xf4ead2, rim: 0xb9a57c, ink: 0x2b2118, hot: 0xb3261e, radius: 0.3 },
@@ -125,10 +126,11 @@ export const DEFAULT_THEME: Theme = {
     },
   },
   players: [
-    { color: 0x0072b2, dark: 0x004d78, light: 0x4a9fd0, pattern: 'plain', name: 'Blue' },
-    { color: 0xe69f00, dark: 0xa86f00, light: 0xf5c04d, pattern: 'stripes', name: 'Orange' },
-    { color: 0x009e73, dark: 0x006b4e, light: 0x47c19d, pattern: 'dots', name: 'Green' },
-    { color: 0xcc79a7, dark: 0x92527a, light: 0xe2a5c6, pattern: 'hatch', name: 'Purple' },
+    // matched to the piece art; each seat also has a pattern and an emblem (● ▲ ■ ◆)
+    { color: 0x3b6ea5, dark: 0x274b73, light: 0x6f9bcb, pattern: 'plain', name: 'Blue' },
+    { color: 0xe0a82e, dark: 0x9c7014, light: 0xf2c96a, pattern: 'stripes', name: 'Yellow' },
+    { color: 0x4c8c3b, dark: 0x316127, light: 0x7eb66a, pattern: 'dots', name: 'Green' },
+    { color: 0xc4453b, dark: 0x8a2b24, light: 0xe07b70, pattern: 'hatch', name: 'Red' },
   ],
   robber: { body: 0x2e2a2a, light: 0x6a6262 },
   tracks: {

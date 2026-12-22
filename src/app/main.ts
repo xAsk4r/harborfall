@@ -5,7 +5,7 @@ import '@fontsource/tajawal/latin-400.css';
 import '@fontsource/tajawal/latin-700.css';
 import '../ui/base.css';
 
-import { victoryPoints } from '../engine';
+import { SEA_MAPS, victoryPoints } from '../engine';
 import { showMenu, t } from '../ui';
 import type { GameHandle } from './game';
 import {
@@ -28,14 +28,24 @@ let game: GameHandle | null = null;
 const randomSeed = (): number => Math.floor(Math.random() * 1_000_000_000);
 
 type GameMode = 'base' | 'expansion';
+/** What the game is played with: the rules mode and, at sea, the map. */
+interface Setup {
+  readonly mode: GameMode;
+  readonly map?: string;
+}
 
 async function begin(
   seed: number,
   restored: Restored | null,
   tutorial: boolean,
   config?: GameConfig,
-  mode: GameMode = 'base',
+  chosen: Setup = { mode: 'base' },
 ): Promise<void> {
+  const map = restored ? restored.state.board.map : chosen.map;
+  const setup: Setup = {
+    mode: restored?.state.mode ?? chosen.mode,
+    ...(map === undefined ? {} : { map }),
+  };
   root.replaceChildren(
     Object.assign(document.createElement('p'), {
       className: 'loading',
@@ -51,23 +61,17 @@ async function begin(
       host: root,
       seed,
       restored,
-      mode: restored?.state.mode ?? mode,
+      ...setup,
       ...(config ? { config } : {}),
       tutorial,
       settings: params.has('still') ? { ...settings, skip: true } : settings,
       human: params.has('demo') ? null : 0,
       dev,
       onMenu: showMainMenu,
-      onAgain: () =>
-        void begin(
-          randomSeed(),
-          null,
-          false,
-          restored?.config ?? config,
-          restored?.state.mode ?? mode,
-        ),
+      onAgain: () => void begin(randomSeed(), null, false, restored?.config ?? config, setup),
     });
-  } catch {
+  } catch (e) {
+    console.error(e);
     showMainMenu();
     root.querySelector('.error')?.replaceChildren(t('menu.failed'));
   }
@@ -91,15 +95,19 @@ function showMainMenu(): void {
         null,
         tutorial,
         { levels: ['normal', ...prefs.levels] },
-        prefs.mode,
+        prefs,
       );
     },
     onContinue: () => restored && void begin(restored.seed, restored, false),
   });
 }
 
-// ?demo plays four bots; ?mode=expansion picks the mode
+// ?demo plays four bots; ?mode=expansion picks the mode and ?map=<id> a seafaring map
 const demoMode: GameMode = params.get('mode') === 'expansion' ? 'expansion' : 'base';
+const demoMap = params.get('map');
 if (params.has('demo'))
-  void begin(Number(params.get('seed') ?? 1) || 1, null, false, undefined, demoMode);
+  void begin(Number(params.get('seed') ?? 1) || 1, null, false, undefined, {
+    mode: demoMode,
+    ...(demoMap !== null && Object.hasOwn(SEA_MAPS, demoMap) ? { map: demoMap } : {}),
+  });
 else showMainMenu();

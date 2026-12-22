@@ -7,6 +7,7 @@ import {
   type Hand,
   type PlayerId,
   type Resource,
+  type Terrain,
   type Track,
 } from '../../engine';
 import { ar, type Key } from './ar';
@@ -30,14 +31,20 @@ export const boonName = (c: BoonId): string => t(`boon.${c}.name`);
 export const boonText = (c: BoonId): string => t(`boon.${c}.text`);
 export const comName = (c: Commodity): string => t(`com.${c}`);
 export const trackName = (k: Track): string => t(`track.${k}`);
+export const mapName = (id: string): string => t(`map.${id}` as 'map.great_isle');
+export const mapDesc = (id: string): string => t(`map.${id}.desc` as 'map.great_isle.desc');
+export const terrainName = (k: Terrain): string => t(`terrain.${k}`);
 /** Resource or commodity name. */
 export const cardName = (c: Card): string =>
   c === 'fabric' || c === 'ingot' || c === 'scroll' ? comName(c) : resName(c);
 
 /** "2 خشب، 1 طوب" for the non-zero entries of a hand. */
-export function fmtHand(h: Hand): string {
-  return RESOURCES.filter((r) => h[r] > 0)
-    .map((r) => `${h[r]} ${resName(r)}`)
+export function fmtHand(h: Hand, com?: Readonly<Partial<Record<Commodity, number>>>): string {
+  const cards: [number, string][] = RESOURCES.map((r) => [h[r], resName(r)]);
+  for (const c of ['fabric', 'ingot', 'scroll'] as const) cards.push([com?.[c] ?? 0, comName(c)]);
+  return cards
+    .filter(([n]) => n > 0)
+    .map(([n, name]) => `${n} ${name}`)
     .join(t('log.sep'));
 }
 

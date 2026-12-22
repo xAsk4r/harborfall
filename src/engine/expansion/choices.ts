@@ -1,5 +1,5 @@
 import { updateLongestRoad } from '../awards';
-import { changePhase, fail, stealVictims, type StepResult } from '../core';
+import { changePhase, fail, stealTargets, type StepResult } from '../core';
 import { setAt } from '../state';
 import {
   RESOURCES,
@@ -9,7 +9,6 @@ import {
   type Hand,
   type PlayerId,
 } from '../types';
-import { TOPOLOGY, VERTEX_COUNT } from '../topology';
 import { afterSeven, continueAfterChoice } from './dice';
 import { pillageAction } from './raiders';
 import { BOON_HAND_LIMIT } from './progressCards';
@@ -28,6 +27,7 @@ import {
   bankCount,
   commodityTotal,
   knightAt,
+  knightSpot,
   knightsOf,
   moveCard,
   stealOne,
@@ -199,10 +199,8 @@ export function surrenderKnight(s: GameState, a: Of<'surrender_knight'>): StepRe
   const free = (lv: number) =>
     knightsOf(next, c.by).filter((x) => x.level === lv).length < KNIGHTS_PER_LEVEL;
   const level = free(k.level) ? k.level : free(1) ? 1 : null;
-  const options = [...Array(VERTEX_COUNT).keys()].filter(
-    (v) =>
-      vertexEmpty(next, v) &&
-      (TOPOLOGY.vertexEdges[v] as readonly number[]).some((e) => next.edges[e] === c.by),
+  const options = [...Array(s.vertices.length).keys()].filter(
+    (v) => vertexEmpty(next, v) && knightSpot(next, c.by, v),
   );
   if (level === null || options.length === 0) return { state: settle(next, null, events), events };
   const knight: Knight = {
@@ -247,7 +245,7 @@ export function discardExpansion(s: GameState, a: Of<'discard'>): StepResult {
 export function stealExpansion(s: GameState, a: Of<'steal'>): StepResult {
   if (s.phase !== 'steal') return fail('WRONG_PHASE', 'cannot steal now');
   if (a.player !== s.current) return fail('NOT_YOUR_TURN', 'not your turn');
-  if (!stealVictims(s, s.robber, a.player).includes(a.victim))
+  if (!stealTargets(s, a.player).includes(a.victim))
     return fail('BAD_VICTIM', 'that player cannot be stolen from');
   const events: GameEvent[] = [];
   const next = stealOne(s, a.player, a.victim, events);

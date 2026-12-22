@@ -150,7 +150,8 @@ describe('playing progress cards: gate and parse', () => {
     expect(p({ card: 'forge_master', vertices: [1, 2, 3] }).ok).toBe(false);
     expect(p({ card: 'guild_claim', commodity: 'wood' }).ok).toBe(false);
     expect(p({ card: 'guild_claim', commodity: 'ingot' }).ok).toBe(true);
-    expect(p({ card: 'trade_winds' }).ok).toBe(true);
+    expect(p({ card: 'trade_winds', kind: 'fabric' }).ok).toBe(true);
+    expect(p({ card: 'trade_winds' }).ok).toBe(false);
     expect(p({ card: 'turncoat', target: 7 }).ok).toBe(false);
     expect(p({ card: 'envoy', edge: -1 }).ok).toBe(false);
     expect(p({ card: 'caravan', hex: 99 }).ok).toBe(false);
@@ -270,14 +271,14 @@ describe('commerce cards', () => {
     ).toBe('CANNOT_AFFORD');
   });
 
-  it('dock_levy: a different resource per opponent; trade_winds covers every card at once', () => {
+  it('dock_levy: a different resource per opponent; trade_winds covers the chosen card', () => {
     let s = hold(give(xmain(), 0, { wool: 1, ore: 1 }), 0, ['dock_levy']);
     s = comm(comm(s, 1, { fabric: 1 }), 2, { ingot: 1 });
     s = xpatch(s, { commodityBank: { fabric: 11, ingot: 11, scroll: 12 } });
     s = play(s, 'dock_levy', { offers: ['wool', 'ore', 'wool'] });
     expect([s.players[1]?.hand.wool, s.players[2]?.hand.ore]).toEqual([1, 1]);
-    const w = play(hold(xmain(), 0, ['trade_winds']), 'trade_winds', {});
-    expect(X(w).turnFx.winds.length).toBeGreaterThanOrEqual(8);
+    const w = play(hold(xmain(), 0, ['trade_winds']), 'trade_winds', { kind: 'ore' });
+    expect(X(w).turnFx.winds).toEqual(['ore']);
   });
 
   it('grand_broker: look at a leader’s hand and take 2; only the chooser sees it', () => {
@@ -322,13 +323,14 @@ describe('commerce cards', () => {
     expect(playCode(d, 'caravan', { hex: 17 })).toBe('EXPANSION_RULE'); // not next to you
   });
 
-  it('trade_winds: every resource and commodity trades 2:1 for the rest of the turn', () => {
+  it('trade_winds: one chosen card trades 2:1 for the rest of the turn; a second picks another', () => {
     let s = hold(comm(give(xmain(), 0, { wool: 2 }), 0, { fabric: 2 }), 0, [
       'trade_winds',
       'trade_winds',
     ]);
-    s = play(s, 'trade_winds', {});
-    expect(playCode(s, 'trade_winds', {})).toBe('EXPANSION_RULE');
+    s = play(s, 'trade_winds', { kind: 'wool' });
+    expect(playCode(s, 'trade_winds', { kind: 'wool' })).toBe('EXPANSION_RULE');
+    s = play(s, 'trade_winds', { kind: 'fabric' });
     s = act(s, { type: 'bank_trade', player: 0, give: 'wool', receive: 'ore' });
     s = act(s, { type: 'exchange', player: 0, give: 'fabric', receive: 'grain' });
     expect([s.players[0]?.hand.ore, s.players[0]?.hand.grain]).toEqual([1, 1]);
