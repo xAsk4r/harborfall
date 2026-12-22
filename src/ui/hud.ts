@@ -84,6 +84,7 @@ export class Hud {
     attrs: { role: 'group', id: 'hud-choice' },
   });
   private chartToggle: HTMLButtonElement | null = null;
+  private chartEdge: HTMLButtonElement | null = null;
   private xOn: ExpHandlers | null = null;
   private readonly turnBox = h('div', { cls: 'hud-turn' });
   private readonly logList = h('ol', { cls: 'log-list' });
@@ -172,6 +173,36 @@ export class Hud {
       attrs: { type: 'button', title: t('hud.settings') },
       on: { click: () => on.settings() },
     });
+    // on wide screens the chart folds to a tab at the screen edge, and stays as it was left
+    const edge = h('button', {
+      cls: 'btn small chart-edge',
+      attrs: { type: 'button', 'aria-controls': this.chart.id },
+    });
+    const fold = (folded: boolean) => {
+      this.chart.classList.toggle('folded', folded);
+      edge.textContent = folded ? '◂' : '▸';
+      edge.setAttribute('aria-expanded', String(!folded));
+      edge.setAttribute('aria-label', t(folded ? 'x.chartShow' : 'x.chartHide'));
+      edge.title = t(folded ? 'x.chartShow' : 'x.chartHide');
+    };
+    const KEY = 'harborfall.chartFolded';
+    let folded = false;
+    try {
+      folded = localStorage.getItem(KEY) === '1';
+    } catch {
+      // no storage: start open
+    }
+    fold(folded);
+    edge.addEventListener('click', () => {
+      folded = !folded;
+      fold(folded);
+      try {
+        localStorage.setItem(KEY, folded ? '1' : '0');
+      } catch {
+        // not remembered
+      }
+    });
+    this.chartEdge = edge;
     this.chartToggle = toggle(this.chart, t('x.chartToggle'));
     // the chart folds away below 1200px, earlier than the log and costs
     this.chartToggle.className = 'btn small chart-toggle';
@@ -230,6 +261,7 @@ export class Hud {
       this.costsBox,
       this.logBox,
       this.chart,
+      this.chartEdge as HTMLButtonElement,
       this.bank,
       bottom,
       this.live,
@@ -489,6 +521,7 @@ export class Hud {
     this.root.classList.toggle('x-mode', x !== undefined);
     for (const e of [this.meter, this.chart, this.comFan, this.boonFan]) e.hidden = x === undefined;
     if (this.chartToggle) this.chartToggle.hidden = x === undefined;
+    if (this.chartEdge) this.chartEdge.hidden = x === undefined;
     if (!x || !this.xOn) {
       this.boonWarn.hidden = true;
       // the base game at sea has choices too: move ship, robber or pirate, gold

@@ -25,6 +25,7 @@ export interface MenuModel {
   readonly prefs: MenuPrefs;
   onNew(seed: number | null, tutorial: boolean, prefs: MenuPrefs): void;
   onContinue(): void;
+  onTable(): void;
 }
 
 /** A radio group as a fieldset: arrow keys move between options, as native radios do. */
@@ -245,6 +246,7 @@ export function showMenu(host: HTMLElement, m: MenuModel): () => void {
       h('span', { cls: 'title-line', text: t('app.titleLine2') }),
     ),
     h('p', { cls: 'tagline', text: t('app.tagline') }),
+    button(t('table.menuButton'), () => m.onTable(), 'btn big', { attrs: { id: 'btn-table' } }),
     m.saved
       ? h(
           'div',

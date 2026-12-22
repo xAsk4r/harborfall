@@ -1,0 +1,288 @@
+/**
+ * Tabletop mode: the pieces and resource cards are physical. The device only shows the board,
+ * rolls the dice and keeps each player's private cards, so none of the game engine's rules apply.
+ */
+import { BOONS, type BoonId, type DevCard, type Resource, type Track } from '../../engine';
+
+export type Rng = () => number;
+export type TableMode = 'base' | 'expansion';
+export type Terrain = Resource | 'desert';
+export const TRACKS: readonly Track[] = ['commerce', 'council', 'academy'];
+export const MIN_SEATS = 2;
+export const MAX_SEATS = 6;
+/** The raiders land after this many sail faces. */
+export const RAID_AT = 7;
+
+export interface TableHex {
+  /** Centre, in hex widths. */
+  readonly x: number;
+  readonly y: number;
+  readonly terrain: Terrain;
+  /** 0 on the desert. */
+  readonly token: number;
+}
+export interface Harbor {
+  readonly x: number;
+  readonly y: number;
+  /** Which side of the hex faces the sea, 0 = east, counting clockwise. */
+  readonly side: number;
+  /** Null is the 3:1 harbor. */
+  readonly res: Resource | null;
+}
+export interface Board {
+  readonly hexes: readonly TableHex[];
+  readonly harbors: readonly Harbor[];
+}
+export interface Seat {
+  readonly name: string;
+  readonly vp: number;
+  readonly dev: readonly { readonly card: DevCard; readonly used: boolean }[];
+  readonly levels: Readonly<Record<Track, number>>;
+  readonly boons: readonly BoonId[];
+}
+export interface Dice {
+  readonly a: number;
+  readonly b: number;
+  /** Expansion only: a track colour, or a sail. */
+  readonly event: Track | 'sail' | null;
+}
+export interface Table {
+  readonly mode: TableMode;
+  readonly board: Board;
+  readonly seats: readonly Seat[];
+  readonly current: number;
+  readonly turn: number;
+  readonly dice: Dice | null;
+  readonly raiders: number;
+  readonly devDeck: readonly DevCard[];
+  readonly boonDecks: Readonly<Record<Track, readonly BoonId[]>>;
+}
+
+export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j] as T, a[i] as T];
+  }
+  return a;
+}
+
+const many = <T>(pairs: readonly (readonly [T, number])[]): T[] =>
+  pairs.flatMap(([v, n]) => Array<T>(n).fill(v));
+
+const SMALL = {
+  rows: [3, 4, 5, 4, 3],
+  terrain: many<Terrain>([
+    ['wood', 4],
+    ['wool', 4],
+    ['grain', 4],
+    ['brick', 3],
+    ['ore', 3],
+    ['desert', 1],
+  ]),
+  tokens: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12],
+  harbors: [null, null, null, null, 'wood', 'brick', 'wool', 'grain', 'ore'] as (Resource | null)[],
+};
+const LARGE: typeof SMALL = {
+  rows: [3, 4, 5, 6, 5, 4, 3],
+  terrain: many<Terrain>([
+    ['wood', 6],
+    ['wool', 6],
+    ['grain', 6],
+    ['brick', 5],
+    ['ore', 5],
+    ['desert', 2],
+  ]),
+  tokens: many<number>([
+    [2, 2],
+    [3, 3],
+    [4, 3],
+    [5, 3],
+    [6, 3],
+    [8, 3],
+    [9, 3],
+    [10, 3],
+    [11, 3],
+    [12, 2],
+  ]),
+  harbors: [null, null, null, null, null, 'wood', 'brick', 'wool', 'wool', 'grain', 'ore'],
+};
+
+/** Row height in hex widths for pointy-topped hexes. */
+export const ROW = Math.sqrt(3) / 2;
+const near = (a: { x: number; y: number }, x: number, y: number): boolean =>
+  Math.hypot(a.x - x, a.y - y) < 0.2;
+
+export function buildBoard(players: number, rng: Rng): Board {
+  const set = players > 4 ? LARGE : SMALL;
+  const spots = set.rows.flatMap((n, row) =>
+    Array.from({ length: n }, (_, col) => ({
+      x: col - (n - 1) / 2,
+      y: (row - (set.rows.length - 1) / 2) * ROW,
+    })),
+  );
+  const terrain = shuffle(set.terrain, rng);
+  let hexes: TableHex[] = [];
+  // reshuffle the numbers until no two 6s/8s touch
+  for (let tries = 0; tries < 1000; tries++) {
+    const tokens = shuffle(set.tokens, rng);
+    hexes = spots.map((p, i) => {
+      const t = terrain[i] as Terrain;
+      return { ...p, terrain: t, token: t === 'desert' ? 0 : (tokens.pop() as number) };
+    });
+    const red = hexes.filter((h) => h.token === 6 || h.token === 8);
+    if (red.every((a) => red.every((b) => a === b || Math.hypot(a.x - b.x, a.y - b.y) > 1.1)))
+      break;
+  }
+  const coast = hexes.flatMap((h) =>
+    Array.from({ length: 6 }, (_, side) => {
+      const angle = (side * Math.PI) / 3;
+      const open = !hexes.some((o) => near(o, h.x + Math.cos(angle), h.y + Math.sin(angle)));
+      return open ? [{ x: h.x, y: h.y, side }] : [];
+    }).flat(),
+  );
+  const around = (e: (typeof coast)[number]) => {
+    const a = (e.side * Math.PI) / 3;
+    return Math.atan2(e.y + Math.sin(a) / 2, e.x + Math.cos(a) / 2);
+  };
+  coast.sort((a, b) => around(a) - around(b));
+  const kinds = shuffle(set.harbors, rng);
+  const harbors = kinds.map((res, i) => ({
+    ...(coast[Math.floor((i * coast.length) / kinds.length)] as (typeof coast)[number]),
+    res,
+  }));
+  return { hexes, harbors };
+}
+
+function devDeck(players: number, rng: Rng): DevCard[] {
+  const big = players > 4;
+  return shuffle(
+    many<DevCard>([
+      ['knight', big ? 20 : 14],
+      ['victory_point', 5],
+      ['road_building', big ? 3 : 2],
+      ['year_of_plenty', big ? 3 : 2],
+      ['monopoly', big ? 3 : 2],
+    ]),
+    rng,
+  );
+}
+
+const boonDeck = (track: Track, rng: Rng): BoonId[] =>
+  shuffle(
+    BOONS.filter((b) => b.deck === track).flatMap((b) => Array<BoonId>(b.count).fill(b.id)),
+    rng,
+  );
+
+export function newTable(names: readonly string[], mode: TableMode, rng: Rng): Table {
+  const base = mode === 'base';
+  return {
+    mode,
+    board: buildBoard(names.length, rng),
+    seats: names.map((name) => ({
+      name,
+      vp: 0,
+      dev: [],
+      levels: { commerce: 0, council: 0, academy: 0 },
+      boons: [],
+    })),
+    current: 0,
+    turn: 1,
+    dice: null,
+    raiders: 0,
+    devDeck: base ? devDeck(names.length, rng) : [],
+    boonDecks: {
+      commerce: base ? [] : boonDeck('commerce', rng),
+      council: base ? [] : boonDeck('council', rng),
+      academy: base ? [] : boonDeck('academy', rng),
+    },
+  };
+}
+
+export const setSeat = (t: Table, i: number, patch: Partial<Seat>): Table => ({
+  ...t,
+  seats: t.seats.map((s, k) => (k === i ? { ...s, ...patch } : s)),
+});
+
+/** Who draws from `track` when the red die shows `red`, starting with the current player. */
+export function eligible(t: Table, track: Track, red: number): number[] {
+  return t.seats
+    .map((_, k) => (t.current + k) % t.seats.length)
+    .filter((i) => {
+      const level = t.seats[i]?.levels[track] ?? 0;
+      return level > 0 && red <= level + 1;
+    });
+}
+
+export function drawBoon(t: Table, seat: number, track: Track): Table {
+  const [card, ...rest] = t.boonDecks[track];
+  const s = t.seats[seat];
+  if (card === undefined || s === undefined) return t;
+  return {
+    ...setSeat(t, seat, { boons: [...s.boons, card] }),
+    boonDecks: { ...t.boonDecks, [track]: rest },
+  };
+}
+
+/** A used or discarded progress card goes to the bottom of its deck. */
+export function dropBoon(t: Table, seat: number, index: number): Table {
+  const s = t.seats[seat];
+  const card = s?.boons[index];
+  if (s === undefined || card === undefined) return t;
+  const deck = BOONS.find((b) => b.id === card)?.deck as Track;
+  return {
+    ...setSeat(t, seat, { boons: s.boons.filter((_, k) => k !== index) }),
+    boonDecks: { ...t.boonDecks, [deck]: [...t.boonDecks[deck], card] },
+  };
+}
+
+export function buyDev(t: Table, seat: number): Table {
+  const [card, ...rest] = t.devDeck;
+  const s = t.seats[seat];
+  if (card === undefined || s === undefined) return t;
+  return { ...setSeat(t, seat, { dev: [...s.dev, { card, used: false }] }), devDeck: rest };
+}
+
+/** One roll per turn. In the expansion the event die moves the raiders or hands out cards. */
+export function roll(t: Table, rng: Rng): Table {
+  if (t.dice !== null) return t;
+  const d6 = () => 1 + Math.floor(rng() * 6);
+  const a = d6();
+  const b = d6();
+  if (t.mode === 'base') return { ...t, dice: { a, b, event: null } };
+  const face = d6();
+  const event = face <= 3 ? 'sail' : (TRACKS[face - 4] as Track);
+  let next: Table = { ...t, dice: { a, b, event } };
+  if (event === 'sail') next = { ...next, raiders: t.raiders >= RAID_AT ? 1 : t.raiders + 1 };
+  else for (const i of eligible(next, event, a)) next = drawBoon(next, i, event);
+  return next;
+}
+
+export const nextTurn = (t: Table): Table => ({
+  ...t,
+  current: (t.current + 1) % t.seats.length,
+  turn: t.turn + 1,
+  dice: null,
+  raiders: t.raiders >= RAID_AT ? 0 : t.raiders,
+});
+
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null;
+
+/** A stored table, or null when it is not one. */
+export function parseTable(json: string): Table | null {
+  try {
+    const x: unknown = JSON.parse(json);
+    if (!isObj(x) || (x['mode'] !== 'base' && x['mode'] !== 'expansion')) return null;
+    const { seats, board, devDeck: dev, boonDecks } = x;
+    if (!Array.isArray(seats) || seats.length < MIN_SEATS || seats.length > MAX_SEATS) return null;
+    const whole = seats.every(
+      (s) => isObj(s) && Array.isArray(s['dev']) && Array.isArray(s['boons']) && isObj(s['levels']),
+    );
+    if (!whole || !isObj(board) || !Array.isArray(board['hexes']) || !Array.isArray(dev))
+      return null;
+    if (!isObj(boonDecks) || typeof x['current'] !== 'number') return null;
+    return x as unknown as Table;
+  } catch {
+    return null;
+  }
+}

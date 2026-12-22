@@ -6,7 +6,7 @@ import '@fontsource/tajawal/latin-700.css';
 import '../ui/base.css';
 
 import { SEA_MAPS, victoryPoints } from '../engine';
-import { showMenu, t } from '../ui';
+import { parseTable, showMenu, showTable, t, type Table } from '../ui';
 import type { GameHandle } from './game';
 import {
   loadGame,
@@ -77,6 +77,31 @@ async function begin(
   }
 }
 
+const TABLE_KEY = 'harborfall.table.v1';
+
+/** The tabletop session survives a reload; storage that refuses is not an error. */
+function openTable(): void {
+  showTable(root, {
+    rng: Math.random,
+    load: () => {
+      try {
+        return parseTable(localStorage.getItem(TABLE_KEY) ?? '');
+      } catch {
+        return null;
+      }
+    },
+    save: (table: Table | null) => {
+      try {
+        if (table === null) localStorage.removeItem(TABLE_KEY);
+        else localStorage.setItem(TABLE_KEY, JSON.stringify(table));
+      } catch {
+        // private browsing: the session just does not persist
+      }
+    },
+    exit: showMainMenu,
+  });
+}
+
 function showMainMenu(): void {
   game?.destroy();
   game = null;
@@ -99,6 +124,7 @@ function showMainMenu(): void {
       );
     },
     onContinue: () => restored && void begin(restored.seed, restored, false),
+    onTable: openTable,
   });
 }
 

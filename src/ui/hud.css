@@ -1146,3 +1146,25 @@
     max-block-size: calc(100vh - 394px);
   }
 }
+
+.chart-edge {
+  position: absolute;
+  inset-block-start: 100px;
+  inset-inline-end: 206px;
+  min-inline-size: 36px;
+  min-block-size: 56px;
+  z-index: 3;
+}
+.chart-edge[aria-expanded='true'] {
+  inset-inline-end: 462px;
+}
+@media (min-width: 1201px) {
+  .hud-chart.folded {
+    display: none;
+  }
+}
+@media (max-width: 1200px) {
+  .chart-edge {
+    display: none;
+  }
+}

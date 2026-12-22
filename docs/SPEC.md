@@ -678,3 +678,9 @@ choice closed (or, for robber, pirate and gold, asked again).
 With the module on, "longest road" reads "longest route" (ships count), the target follows the map
 and mode (12, or 15 with the expansion), and the costs panel gains a breakdown of the player's points
 with a line for island bonuses.
+
+## Trade manners and tabletop mode
+
+- A bot proposes at most one player trade per turn and always honours an acceptance of its own terms. Bots counter only the human's offers. The human may write any counter offer.
+- A knight blocks its corner for bot planning, as it does for building.
+- Tabletop mode (`src/ui/table`) is separate from the engine: pieces and resource cards are physical. It shows a random 19-hex board (30 for 5-6 players), rolls the dice (event die and raider track in the expansion), and keeps each player's development or progress cards, track levels and points behind a hand-over screen. It does not enforce rules. The online mode is not built.
