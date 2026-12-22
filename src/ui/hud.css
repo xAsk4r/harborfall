@@ -1097,6 +1097,15 @@
   min-block-size: 44px;
   min-inline-size: 44px;
 }
+@media (max-width: 700px) {
+  .sea-mode .btn {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+  .sea-mode .hud-meter {
+    margin-block-start: 52px;
+  }
+}
 /* on phones the confirm button takes the status line's place, so the board stays put */
 @media (max-width: 700px) {
   .status-row:has(.arm-btn:not([hidden])) .hud-status {
