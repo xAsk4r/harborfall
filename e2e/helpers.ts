@@ -32,6 +32,8 @@ export const FAST = JSON.stringify({ speed: 'fast', skip: true });
 
 export interface StartOptions {
   readonly mode?: 'base' | 'expansion';
+  /** A map id switches the seafaring module on. */
+  readonly map?: string;
   /** Difficulty for the three bot seats, picked in the menu. */
   readonly levels?: readonly ('easy' | 'normal' | 'hard')[];
   /** False keeps full animations (for screenshots of the dice and the raid). */
@@ -44,6 +46,10 @@ export async function startGame(page: Page, seed: number, o: StartOptions = {}):
   await page.goto('/?dev=1');
   await page.fill('#seed', String(seed));
   if (o.mode) await page.check(`#mode-${o.mode}`);
+  if (o.map) {
+    await page.check('#sea');
+    await page.check(`#map-${o.map}`);
+  }
   if (o.levels) {
     await page.locator('details.bots > summary').click();
     for (const [i, l] of o.levels.entries()) await page.check(`#lvl${i + 1}-${l}`);
@@ -90,10 +96,23 @@ export async function perform(page: Page, a: Act): Promise<void> {
     case 'place_setup_settlement':
       return clickSpot(page, 'vertex', a['vertex'] as number);
     case 'place_setup_road':
-      return clickSpot(page, 'edge', a['edge'] as number);
+    case 'place_setup_ship':
     case 'build_road':
-      if (phase !== 'road_building') await act('road').click();
-      return clickSpot(page, 'edge', a['edge'] as number);
+    case 'build_ship': {
+      const setup = a.type.startsWith('place');
+      const piece = a.type.endsWith('ship') ? 'ship' : 'road';
+      if (!setup && phase !== 'road_building') await act(piece).click();
+      const types = await page.evaluate(
+        (edge) => window.__hf.legal().flatMap((l) => (l['edge'] === edge ? [l.type] : [])),
+        a['edge'],
+      );
+      await clickSpot(page, 'edge', a['edge'] as number);
+      // a free edge that takes either piece asks which one
+      const other = a.type.replace(piece, piece === 'ship' ? 'road' : 'ship');
+      if ((setup || phase === 'road_building') && types.includes(other))
+        await act(`opt-piece:${piece}`).click();
+      return;
+    }
     case 'build_settlement':
       await act('settlement').click();
       return clickSpot(page, 'vertex', a['vertex'] as number);
@@ -101,6 +120,8 @@ export async function perform(page: Page, a: Act): Promise<void> {
       await act('city').click();
       return clickSpot(page, 'vertex', a['vertex'] as number);
     case 'move_robber':
+      if (await page.evaluate(() => 'sea' in window.__hf.state()))
+        await act('opt-piece:robber').click();
       return clickSpot(page, 'hex', a['hex'] as number);
     case 'steal':
       return void (await act(`steal-${a['victim']}`).click());
@@ -175,7 +196,8 @@ async function performIntent(page: Page, a: Act, id: IntentId): Promise<void> {
   } else if (id.startsWith('knight_')) {
     await act('x-knights').click();
     await act(`opt-intent:${id}`).click();
-  } else if (id === 'rampart') await act('x-rampart').click();
+  } else if (id === 'move_ship') await act('moveShip').click();
+  else if (id === 'rampart') await act('x-rampart').click();
   else if (id === 'exchange') await act('x-exchange').click();
   else if (id === 'discard_boon') await act('x-discardBoon').click();
   else if (id.startsWith('boon:')) await page.locator(`[data-boon="${a['card']}"]`).first().click();
