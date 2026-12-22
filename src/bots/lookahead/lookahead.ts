@@ -68,8 +68,10 @@ export function createLookaheadBot(base: Bot, cfg: LookaheadConfig): Bot {
     ...base,
     chooseAction(view, legal, rng) {
       const normal = base.chooseAction(view, legal, rng);
-      if (view.sea !== undefined && cfg.eval.sea.setup === 0 && view.phase.startsWith('setup'))
-        return normal;
+      if (view.sea !== undefined && view.phase.startsWith('setup')) {
+        const ahead = view.exp === undefined ? cfg.eval.sea.setup : cfg.eval.sea.setupExpansion;
+        if (ahead === 0) return normal;
+      }
       const cands = candidates(view, legal, cfg.maxCandidates, rng);
       if (cands.length < 2) return normal;
       if (!cands.some((a) => same(a, normal)) && legal.some((a) => same(a, normal)))

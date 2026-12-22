@@ -211,6 +211,13 @@ export const bonusAt = (net: Net, v: number): boolean => {
   return island !== null && !net.done.includes(island);
 };
 
+/** What a paying island adds to a spot; expansion games have their own numbers. */
+function islandValue(view: PlayerView, w: Weights, first: boolean): number {
+  const exp = view.exp !== undefined;
+  const extra = exp ? w.sea.firstIslandExp : w.sea.firstIsland;
+  return (exp ? w.sea.islandExp : w.sea.island) + (first ? extra : 0);
+}
+
 /** Best settlement spot reachable from the network, or null. */
 export function bestSpot(view: PlayerView, net: Net, r: Reach, c: Ctx): Target | null {
   const { w } = c;
@@ -220,7 +227,7 @@ export function bestSpot(view: PlayerView, net: Net, r: Reach, c: Ctx): Target |
     if (d > w.sea.maxDist || !isFree(view, v) || islandAt(net.board, v) === null) continue;
     const value =
       spotScore(view, v, c) * w.settleScore +
-      (bonusAt(net, v) ? w.sea.island + (net.landlocked ? w.sea.firstIsland : 0) : 0) -
+      (bonusAt(net, v) ? islandValue(view, w, net.landlocked) : 0) -
       d * w.sea.dist;
     if (best === null || value > best.value)
       best = { v, d, value, step: r.first[v] as Step | null };
@@ -446,7 +453,7 @@ export function setupValue(view: PlayerView, v: number, c: Ctx): number {
     const d = r.dist[u] as number;
     if (d > w.sea.maxDist) continue;
     const prize =
-      (isFree(next, u) && bonusAt(net, u) ? w.sea.island : 0) +
+      (isFree(next, u) && bonusAt(net, u) ? islandValue(view, w, false) : 0) +
       hiddenAt(view.board, u) * w.sea.explore;
     if (prize > 0) best = Math.max(best, prize / (1 + d));
   }

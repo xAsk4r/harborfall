@@ -36,6 +36,9 @@ export interface SeaWeights {
   island: number;
   /** More on top while the player has not been paid any bonus. */
   firstIsland: number;
+  /** Replace `island` and `firstIsland` in expansion games. */
+  islandExp: number;
+  firstIslandExp: number;
   /** Setup: cost of putting the second building on a different island. */
   spread: number;
   /** Spot value lost per road or ship needed to reach it. */
@@ -174,6 +177,8 @@ export const DEFAULT_WEIGHTS: Weights = {
     gold: 1.2,
     island: 9,
     firstIsland: 12,
+    islandExp: 9,
+    firstIslandExp: 12,
     spread: 6,
     dist: 1.2,
     maxDist: 7,
