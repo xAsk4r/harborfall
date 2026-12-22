@@ -30,7 +30,7 @@ const ident = (f) =>
 for (const f of Object.keys(out.files)) ts += `import ${ident(f)} from '../assets/art/${f}?url';\n`;
 ts += `
 /** What draws an element when its file is missing. */
-export type ArtFallback = 'code' | 'none';
+export type ArtFallback = 'code';
 
 export interface ArtFrame {
   readonly x: number;
@@ -50,7 +50,7 @@ export interface ArtAtlas {
   readonly frames: Readonly<Record<string, ArtFrame>>;
 }
 
-/** \`core\` loads with the board, \`expansion\` with expansion games, \`sea\` with Phase 13. */
+/** \`core\` loads with the board, \`expansion\` with expansion games, \`sea\` with seafaring games. */
 export const ART_ATLASES = {
 `;
 for (const a of atlasNames) {
