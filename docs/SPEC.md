@@ -466,3 +466,90 @@ Checked card by card: Alchemist, Crane, Mining/Irrigation, Inventor, Engineer, M
   full-screen overlay (`onRaid`), which the board waits for.
 - **Expansion tutorial**: a one-screen Arabic overlay before the first expansion game when
   "show the quick guide" is ticked (`harborfall.tutorial.expansion.v1`).
+
+## 15. Phase 11: Seafaring module (engine)
+
+A separate setting, independent of `mode`: `createGame({ seed, mode, map })`. A `map` id turns the module
+on, giving four combinations (base / expansion, with / without sea). With the module off no field is added to
+`GameState`, no extra RNG value is drawn, and the golden games in `tests/golden` must not change.
+Mechanics are generic genre mechanics; maps and names are Harborfall originals.
+
+### 15.1 Audit: assumptions of a fixed board (before Phase 11)
+
+Engine (converted in the topology refactor):
+
+| Location | Assumption |
+| --- | --- |
+| `hex.ts` `buildHexList`, `BOARD_RADIUS` | radius-2 board, 19 hexes |
+| `topology.ts` `TOPOLOGY`, `VERTEX/EDGE/HEX_COUNT` | one static board: 54 vertices, 72 edges |
+| `topology.ts` `coastRing` | a single coast: `edgeHexes[e].length === 1`, 30 edges in one loop |
+| `boardGen.ts` terrain/token/harbor bags, `HARBOR_OFFSETS`, `validateBoard`, `desertIndex` | 19 terrains, 9 harbors at gaps 3-3-4 round the coast, one desert |
+| `state.ts` `createGame` | vertex/edge array sizes; robber starts on the desert |
+| `actions.ts` `parseAction` | range checks against the fixed counts |
+| `legal.ts` | loops over `VERTEX/EDGE/HEX_COUNT`; every hex is a robber target |
+| `build.ts`, `core.ts`, `awards.ts`, `reducer.ts` | adjacency from `TOPOLOGY`; every edge takes a road; every vertex takes a settlement |
+| `expansion/{cards,knights,legal,choices,dice,util}.ts` | adjacency from `TOPOLOGY`, `HEX_COUNT`, `VERTEX_COUNT` |
+| `invariants.ts` | robber on any hex |
+
+Outside the engine (left for Phases 12-13; the app cannot start a sea game yet):
+
+| Location | Assumption |
+| --- | --- |
+| `bots/heuristic/board.ts`, `expansion.ts`, `lookahead/evaluate.ts` | `TOPOLOGY`; no ships, sea, gold or hidden hexes |
+| `bots/lookahead/determinize.ts` | hidden hexes stay unknown; supply constants |
+| `render/layout.ts`, `scene.ts`, `targets.ts` | 19 hexes from `TOPOLOGY`; `cacheAsTexture` static board |
+| `app/game.ts`, `ui/log.ts`, i18n | no ship, pirate, gold or reveal actions/events |
+| `tests/render/layout.test.ts`, `e2e/art.spec.ts`, `tests/engine/topology.test.ts` | 19 / 54 / 72 (correct for the base map) |
+
+### 15.2 Plan
+
+1. Golden games and saves (done first). 2. This section. 3. `buildTopology(hexes)` and `topologyFor(state)`;
+`TOPOLOGY` stays the base instance with identical ids; commit alone. 4. `src/engine/sea/`: map format and
+validator, state, ships, pirate, gold, reveals, island bonus, longest route. 5. Three maps. 6. Save v4.
+7. Simulation per map and mode.
+
+### 15.3 Interactions with `expansion`
+
+| Expansion feature | With the sea module |
+| --- | --- |
+| Target | map target + `COMBINED_VP_BONUS` (3) instead of 13 |
+| Gold hex | gives resources chosen by the owner, never commodities (city: 2 resources) |
+| Academy level 3 | gold owed counts as income; gold is picked before the academy bonus |
+| Knights | move along own roads and ships (joined only at own buildings); recruited next to an own road or ship on a land corner |
+| Opposing knights | break longest route and block ship extension, like roads |
+| Chase | `chase_robber` for a knight next to the robber, `chase_pirate` for a knight next to the pirate |
+| Robber lock | the pirate is locked too until the first attack |
+| Progress-card hand limit, raiders, walls, capitals | unchanged |
+| Fate Weaver, Scaffolding, Mason Guild, Healers Hall, Great Codex, Royal Charter | unchanged |
+| Star Chart | only revealed numbered hexes (6/8 stay fixed, so gold never gets one) |
+| Canal Works, Deep Shaft | fields / mountains only; gold does not count |
+| Paved Way | like Road Building: roads, ships or one of each |
+| Forge Master, Rally | unchanged |
+| Dock Levy, Grand Broker, Informant, Royal Feast, Agitator, Harvest Claim, Guild Claim, Trade Winds | cards only, unchanged |
+| Caravan | only on a revealed producing land hex (not sea, desert or gold) |
+| Tax Collector | a land hex moves the robber; a sea hex moves the pirate and takes a card from every ship owner there |
+| Turncoat | the new knight goes next to an own road or ship |
+| Palace Plot | the foe knight must stand next to an own road or ship |
+| Envoy | removes open **roads** only; the free replacement of your own road is a road, not a ship |
+| Raiders pillaging a settlement-less city | longest route is recounted (a junction may be lost) |
+
+### 15.4 Rule decisions
+
+| # | Decision | Why |
+| --- | --- | --- |
+| S1 | Roads need an edge touching land; ships an edge touching sea; a coast edge takes either, never both. | Rule bullet; without the land test a road could cross open water. |
+| S2 | Road and ship join only at the player's own building, for building, longest route and knight travel. | One definition of "connected". |
+| S3 | A ship route is a set of own ships connected through corners without an own building. It is closed when it touches two or more own buildings. | Makes "a route that does not link two settlements" exact. |
+| S4 | An open end is a corner with no own building, no own knight and no other own ship. A road there does not close it. | Roads do not join ships without a building. |
+| S5 | Loops have no open end, so no loop ship moves. A spur off a closed route belongs to that route and stays. | Follows S3/S4. |
+| S6 | The moved ship is lifted first, then the destination must be a legal placement other than where it was. | Rule bullet. |
+| S7 | The pirate moves with `move_pirate`; the robber with `move_robber`. Both are offered wherever the robber would move (7, warden card, Tax Collector). Each must move to a different hex. | One choice, two action shapes the UI can highlight. |
+| S8 | The mover steals from the piece just moved: buildings (robber) or ships (pirate) on that hex. | State records the piece. |
+| S9 | Gold is picked one card at a time, in turn order from the active player, in phase `gold`; an empty bank drops the rest. A win ends the queue. | Simple legal list, bank limit per card. |
+| S10 | Revealing producing land pays 1 of its resource (gold: a pick), in setup too. | Rule bullet. |
+| S11 | Start corners touch a start island, no gold and no hidden hex, and no neighbour of a start corner touches a hidden hex. | Gold excluded from starts; nothing is revealed by a settlement. |
+| S12 | The whole unexplored zone is one island id; land in it is never adjacent to known land. | Island bonus cannot leak what is land, and cannot be granted twice. |
+| S13 | Hidden contents are shuffled by seed from a pool without 6 or 8. | A fixed layout in the map file would be readable; also avoids the gold and adjacency limits. |
+| S14 | Hidden hexes are never robber, pirate, star-chart or caravan targets. | No leaks through the legal list. |
+| S15 | Home islands are those of the two setup buildings. Only `build_settlement` on another island pays the bonus, once per player and island. | Rule bullet. |
+| S16 | Road Building places up to 2 pieces, each a road or a ship. | Rule bullet. |
