@@ -31,6 +31,16 @@ import {
   type Goal,
 } from './goal';
 import { expansionMain, expansionPrompt, expansionRoll } from './expansion';
+import {
+  findBuild,
+  freePiece,
+  goldPick,
+  pirateScore,
+  robberStays,
+  setupPiece,
+  setupValue,
+  shipMove,
+} from './sea';
 import { DEFAULT_WEIGHTS, type Weights } from './weights';
 
 export interface HeuristicOptions {
@@ -97,6 +107,18 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
     return maxBy(roads, (a) => value(a.edge)) as Action;
   }
 
+  /** Sea module: the robber or the pirate, whichever hurts the others more. */
+  function raider(view: PlayerView, legal: readonly Action[]): Action {
+    const stays = robberStays(view, w);
+    return maxBy(legal, (a) =>
+      a.type === 'move_robber'
+        ? robberScore(view, a.hex, w)
+        : a.type === 'move_pirate'
+          ? pirateScore(view, a.hex, w) - stays
+          : -Infinity,
+    ) as Action;
+  }
+
   function robberHex(view: PlayerView, legal: readonly Action[]): Action {
     return maxBy(of(legal, 'move_robber'), (a) => robberScore(view, a.hex, w)) as Action;
   }
@@ -123,6 +145,10 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
       return best ?? of(legal, 'cancel_trade')[0] ?? end;
     }
 
+    if (view.sea !== undefined) {
+      const sail = shipMove(c, legal);
+      if (sail !== undefined) return sail;
+    }
     if (view.exp !== undefined) {
       const x = expansionMain(view, legal, c);
       if (x !== undefined) return x;
@@ -131,7 +157,8 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
     const knight = of(legal, 'play_knight')[0];
     if (knight !== undefined) return knight;
     const rb = of(legal, 'play_road_building')[0];
-    if (rb !== undefined && goal !== null && goal.kind === 'road') return rb;
+    if (rb !== undefined && goal !== null && (goal.kind === 'road' || goal.kind === 'ship'))
+      return rb;
 
     const need = goal?.cost ?? zero();
     const lack = missing(need, hand);
@@ -202,9 +229,15 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
       if (s !== undefined) return s;
       const dev = of(legal, 'buy_dev_card')[0];
       if (dev !== undefined) return dev;
-      const road = roadToward(view, of(legal, 'build_road'), goal?.target ?? null);
-      if (road !== undefined && goal?.kind === 'road')
-        return { type: 'build_road', player: me, edge: road };
+      if (view.sea !== undefined) {
+        const piece =
+          goal?.kind === 'road' || goal?.kind === 'ship' ? findBuild(legal, goal) : undefined;
+        if (piece !== undefined) return piece;
+      } else {
+        const road = roadToward(view, of(legal, 'build_road'), goal?.target ?? null);
+        if (road !== undefined && goal?.kind === 'road')
+          return { type: 'build_road', player: me, edge: road };
+      }
     }
     return end;
   }
@@ -230,7 +263,10 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
         );
       case 'dev':
         return of(legal, 'buy_dev_card')[0];
+      case 'ship':
+        return findBuild(legal, goal);
       case 'road': {
+        if (view.sea !== undefined) return findBuild(legal, goal);
         const edges = of(legal, 'build_road');
         const edge = roadToward(view, edges, goal.target);
         return edge === undefined ? undefined : { type: 'build_road', player: view.viewer, edge };
@@ -247,6 +283,10 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
         case 'setup_forward':
         case 'setup_backward': {
           const spots = of(legal, 'place_setup_settlement');
+          if (view.sea !== undefined)
+            return spots.length > 0
+              ? (maxBy(spots, (a) => setupValue(view, a.vertex, c)) as Action)
+              : setupPiece(c, legal);
           if (spots.length > 0)
             return maxBy(spots, (a) => vertexScore(view, a.vertex, w, c.mine, c.pips)) as Action;
           return setupRoad(view, legal, c);
@@ -259,9 +299,14 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
           return of(legal, 'roll_dice')[0] as Action;
         }
         case 'move_robber':
-          return robberHex(view, legal);
+          return view.sea !== undefined ? raider(view, legal) : robberHex(view, legal);
+        case 'gold': {
+          const goal = pickGoal(c);
+          return goldPick(c, legal, goal === null ? zero() : missing(goal.cost, view.me.hand));
+        }
         case 'road_building': {
           const goal = pickGoal(c);
+          if (view.sea !== undefined) return freePiece(c, legal, goal);
           const edge = roadToward(view, of(legal, 'build_road'), goal?.target ?? null);
           return { type: 'build_road', player: view.viewer, edge: edge as number };
         }
@@ -274,7 +319,9 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
 
     respondToTrade(view, offer: TradeOffer): TradeResponse {
       const hand = view.me.hand;
-      if (!paid(hand, offer.want) || publicVp(view, offer.from) >= w.tradeLeaderVp) return 'reject';
+      const leader =
+        view.sea === undefined ? w.tradeLeaderVp : view.sea.target - w.sea.leaderMargin;
+      if (!paid(hand, offer.want) || publicVp(view, offer.from) >= leader) return 'reject';
       const goal = pickGoal(makeCtx(view, w, performance.now() + budget));
       if (goal === null) return 'reject';
       const after: Hand = { ...hand };

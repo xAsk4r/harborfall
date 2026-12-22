@@ -16,6 +16,7 @@ import {
 } from '../../engine';
 import { PIPS, publicVp, robberScore, verts, vertexPips, vertexScore, zero } from './board';
 import { missing, pickGoal, type Ctx } from './goal';
+import { pirateScore } from './sea';
 import type { Weights } from './weights';
 
 type Of<T extends Action['type']> = Extract<Action, { type: T }>;
@@ -172,7 +173,7 @@ function boonValue(view: PlayerView, c: Ctx, a: Play, lack: Hand): number {
       return 7;
     case 'paved_way': {
       const g = pickGoal(c);
-      return g !== null && (g.kind === 'road' || g.roadsLeft > 0) ? 4 : 1.5;
+      return g !== null && (g.kind === 'road' || g.kind === 'ship' || g.roadsLeft > 0) ? 4 : 1.5;
     }
     case 'forge_master':
       return 3 * a.vertices.length + (danger(view, w) ? 2 : 0);
@@ -217,7 +218,12 @@ function boonValue(view: PlayerView, c: Ctx, a: Play, lack: Hand): number {
       return opp >= 6 ? 2 + 0.2 * trackScore(view, t, w) : 0;
     }
     case 'tax_collector':
-      return Math.max(0, robberTargetScore(view, a.hex, w) * 0.4);
+      return Math.max(
+        0,
+        (view.board.hexes[a.hex]?.terrain === 'sea'
+          ? pirateScore(view, a.hex, w)
+          : robberTargetScore(view, a.hex, w)) * 0.4,
+      );
     case 'turncoat': {
       const ks = knightsOf(view, a.target);
       return ks.length === 0
@@ -353,6 +359,12 @@ export function expansionMain(
   if (onMine) {
     const chase = best(of(legal, 'chase_robber'), (a) => robberScore(view, a.hex, w));
     if (chase !== undefined && chase.v > 0) return chase.x;
+  }
+
+  // the pirate sits on our ships and a knight can send it elsewhere
+  if (view.sea !== undefined && pirateScore(view, view.sea.pirate, w) < 0) {
+    const chase = best(of(legal, 'chase_pirate'), (a) => pirateScore(view, a.hex, w));
+    if (chase !== undefined && chase.v >= 0) return chase.x;
   }
 
   // a rampart protects a big hand from a 7

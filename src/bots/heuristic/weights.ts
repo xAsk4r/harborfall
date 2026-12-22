@@ -28,6 +28,41 @@ export interface ExpansionWeights {
   deckOrder: readonly ('commerce' | 'council' | 'academy')[];
 }
 
+/** Seafaring numbers. Read only when the module is on, so they never change other games. */
+export interface SeaWeights {
+  /** Value of a gold pip next to a pip of grain. */
+  gold: number;
+  /** Extra value of a spot that pays the island bonus. */
+  island: number;
+  /** Spot value lost per road or ship needed to reach it. */
+  dist: number;
+  /** Spots further than this many pieces are ignored. */
+  maxDist: number;
+  /** Path cost of building a settlement just to change between road and ship. */
+  switchCost: number;
+  /** Extra path cost of a ship edge the pirate holds. */
+  pirateCost: number;
+  /** Value of a hidden hex a corner would turn up. */
+  explore: number;
+  /** Goal value of heading into unexplored water (before the hidden hexes are added). */
+  frontier: number;
+  /** Setup: weight of the island or frontier that can be reached from a corner. */
+  coast: number;
+  /** Goal value of extending the route during a longest-route race. */
+  route: number;
+  /** The race starts this many pieces short of taking the award. */
+  routeReach: number;
+  /** A ship move must gain more than this; per route segment gained while racing. */
+  moveGain: number;
+  moveRoute: number;
+  /** Pirate: per opposing ship beside it, for a steal, and per own ship beside it. */
+  pirate: number;
+  steal: number;
+  pirateSelf: number;
+  /** Do not help a player this close to the target. */
+  leaderMargin: number;
+}
+
 /** Every tunable number of HeuristicBot. A difficulty level is just another Weights object. */
 export interface Weights {
   /** Base value of one pip of each resource. */
@@ -65,6 +100,7 @@ export interface Weights {
   /** Spend cards on anything useful when holding at least this many (robber risk). */
   dumpHand: number;
   exp: ExpansionWeights;
+  sea: SeaWeights;
 }
 
 export const DEFAULT_WEIGHTS: Weights = {
@@ -129,5 +165,24 @@ export const DEFAULT_WEIGHTS: Weights = {
       rally: 3,
       royal_feast: 5,
     },
+  },
+  sea: {
+    gold: 1.2,
+    island: 9,
+    dist: 1.6,
+    maxDist: 7,
+    switchCost: 3,
+    pirateCost: 3,
+    explore: 2.5,
+    frontier: 3,
+    coast: 1,
+    route: 8,
+    routeReach: 2,
+    moveGain: 0.5,
+    moveRoute: 1,
+    pirate: 1.5,
+    steal: 2,
+    pirateSelf: 4,
+    leaderMargin: 3,
   },
 };

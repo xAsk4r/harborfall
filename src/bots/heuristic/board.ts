@@ -1,4 +1,5 @@
 import {
+  ISLAND_BONUS_VP,
   RESOURCES,
   TERRAIN_RESOURCE,
   topologyFor,
@@ -79,6 +80,7 @@ export function publicVp(view: PlayerView, p: PlayerId): number {
     for (const v of Object.values(x.metropolis))
       if (v !== null && view.vertices[v]?.owner === p) vp += 2;
   }
+  if (view.sea !== undefined) vp += ISLAND_BONUS_VP * (view.sea.bonus[p]?.length ?? 0);
   return vp;
 }
 

@@ -10,6 +10,7 @@ import {
   vertexScore,
   zero,
 } from './board';
+import { goldPips, seaGoals } from './sea';
 import type { Weights } from './weights';
 
 const h = (o: Partial<Hand>): Hand => ({ ...zero(), ...o });
@@ -21,12 +22,14 @@ export const COSTS = {
 } as const;
 
 export interface Goal {
-  readonly kind: 'city' | 'settlement' | 'dev' | 'road';
+  readonly kind: 'city' | 'settlement' | 'dev' | 'road' | 'ship';
   readonly cost: Hand;
   /** Vertex to build on (or to build roads toward); null for dev cards. */
   readonly target: number | null;
   /** Roads still needed to reach `target` (0 when connected). */
   readonly roadsLeft: number;
+  /** Sea module: the road or ship to place next. */
+  readonly edge?: number;
 }
 
 export const missing = (cost: Hand, have: Hand): Hand => {
@@ -55,19 +58,32 @@ export function bestCityVertex(c: Ctx): { v: number; gain: number } | null {
   c.view.vertices.forEach((b, v) => {
     if (b === null || b.owner !== c.view.viewer || b.kind !== 'settlement') return;
     const p = vertexPips(c.view, v);
-    const gain = RESOURCES.reduce((n, r) => n + p[r] * c.w.resource[r], 0);
+    let gain = RESOURCES.reduce((n, r) => n + p[r] * c.w.resource[r], 0);
+    if (c.view.sea !== undefined)
+      gain += goldPips(c.view.board, v) * c.w.sea.gold * c.w.resource.grain;
     if (best === null || gain > best.gain) best = { v, gain };
   });
   return best;
 }
 
+const picked = new WeakMap<Ctx, Goal | null>();
+
 /** Picks what to save up for this turn: the best expected value after discounting missing cards. */
 export function pickGoal(c: Ctx): Goal | null {
+  // route planning on the big boards is worth doing only once per decision
+  if (c.view.sea === undefined) return chooseGoal(c);
+  let goal = picked.get(c);
+  if (goal === undefined) picked.set(c, (goal = chooseGoal(c)));
+  return goal;
+}
+
+function chooseGoal(c: Ctx): Goal | null {
   const { view, w } = c;
   const me = view.me;
   const options: { goal: Goal; value: number }[] = [];
 
-  if (me.piecesLeft.settlement > 0) {
+  if (view.sea !== undefined) options.push(...seaGoals(c));
+  else if (me.piecesLeft.settlement > 0) {
     const dist = roadDistances(view, myNetwork(view));
     let best: { v: number; val: number; d: number } | null = null;
     for (let v = 0; v < view.vertices.length; v++) {
