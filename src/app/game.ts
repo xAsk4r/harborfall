@@ -996,6 +996,20 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
           : decideSync(heuristic, viewFor(state, human), legal, hfRng).action;
       },
       spot: (p: Pick) => renderer.spotOnScreen(p),
+      /** Test hook: highlights every spot of a kind and records which ids get clicked. */
+      probe: (kind: Pick['kind'], count: number) => {
+        const ids = Array.from({ length: count }, (_, i) => i);
+        const picked: number[] = [];
+        renderer.setHighlights(
+          {
+            vertices: kind === 'vertex' ? ids : [],
+            edges: kind === 'edge' ? ids : [],
+            hexes: kind === 'hex' ? ids : [],
+          },
+          (p) => picked.push(p.kind === kind ? p.id : -1),
+        );
+        (window as unknown as { __picked: number[] }).__picked = picked;
+      },
       targets: () => toTargets(pickable),
       intent: () => (intent ? { id: intent.id, chosen: intent.chosen.length } : null),
       actions: () => actions.length,

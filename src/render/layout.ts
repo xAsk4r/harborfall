@@ -1,6 +1,9 @@
 import { TOPOLOGY } from '../engine';
 
-/** Converts the topology's integer lattice into world pixels for a hex radius R (pointy-top). */
+/**
+ * Converts the topology's integer lattice into world pixels for a hex radius R. The engine lattice
+ * is pointy-top; drawing turns it 90° clockwise, which gives a flat-top board without mirroring it.
+ */
 export interface Layout {
   readonly R: number;
   hex(h: number): { x: number; y: number };
@@ -13,23 +16,27 @@ export interface Layout {
     a: { x: number; y: number };
     b: { x: number; y: number };
   };
-  /** Corner points of a pointy-top hex centred at the origin, scaled by `k`. */
+  /** Corner points of a flat-top hex centred at the origin, scaled by `k`. */
   hexCorners(k?: number): number[];
+  /** Centre of any axial hex, on or off the island (for the surrounding sea). */
+  axial(q: number, r: number): { x: number; y: number };
 }
 
 export function createLayout(R: number): Layout {
   const sx = (R * Math.sqrt(3)) / 2;
   const sy = R / 2;
-  const fromLattice = (x: number, y: number) => ({ x: x * sx, y: y * sy });
+  const fromLattice = (x: number, y: number) => ({ x: -y * sy, y: x * sx });
+  const axial = (q: number, r: number) => fromLattice(2 * q + r, 3 * r);
   const vertex = (v: number) => {
     const [x, y] = TOPOLOGY.vertexPos[v] as readonly [number, number];
     return fromLattice(x, y);
   };
   return {
     R,
+    axial,
     hex(h) {
       const { q, r } = TOPOLOGY.hexes[h] as { q: number; r: number };
-      return fromLattice(2 * q + r, 3 * r);
+      return axial(q, r);
     },
     vertex,
     edge(e) {
@@ -47,7 +54,7 @@ export function createLayout(R: number): Layout {
     hexCorners(k = 1) {
       const pts: number[] = [];
       for (let i = 0; i < 6; i++) {
-        const ang = -Math.PI / 2 + (i * Math.PI) / 3;
+        const ang = (i * Math.PI) / 3;
         pts.push(Math.cos(ang) * R * k, Math.sin(ang) * R * k);
       }
       return pts;

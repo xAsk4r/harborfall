@@ -88,6 +88,7 @@ export interface DevReport {
 const sprite = (b: Baked): Sprite => {
   const s = new Sprite(b.texture);
   s.anchor.set(b.anchor.x, b.anchor.y);
+  s.scale.set(b.scale);
   return s;
 };
 
@@ -108,14 +109,12 @@ export class BoardRenderer {
   private readonly highlights = new Container();
   private readonly devLayer = new Container();
   private readonly worldFx = new Container();
-  private readonly raiderLayer = new Container();
   private tokensLayer = new Container();
   private xSprites: Container[] = [];
-  private shipSprite: Sprite | null = null;
   private shownRaiders = 0;
   private shownExp: ExpView | null = null;
   private readonly screenFx = new Container();
-  private woodSprite!: TilingSprite;
+  private waterSprite!: TilingSprite;
   private vignette = new Graphics();
   private robberSprite!: Sprite;
   private robberShadow!: Sprite;
@@ -161,13 +160,14 @@ export class BoardRenderer {
       antialias: true,
       autoDensity: true,
       resolution: Math.min(window.devicePixelRatio || 1, 2),
-      background: (opts.theme ?? DEFAULT_THEME).table.base,
+      background: (opts.theme ?? DEFAULT_THEME).sea.water,
     });
     host.appendChild(app.canvas);
     app.canvas.tabIndex = 0;
     app.canvas.setAttribute('role', 'application');
     if (opts.label) app.canvas.setAttribute('aria-label', opts.label);
-    const tex = await buildTextures(app.renderer, opts.theme ?? DEFAULT_THEME);
+    const theme = opts.theme ?? DEFAULT_THEME;
+    const tex = await buildTextures(app.renderer, theme, state.exp !== undefined);
     const r = new BoardRenderer(app, state, opts, tex);
     r.onResize = () => r.fit();
     window.addEventListener('resize', r.onResize);
@@ -199,28 +199,27 @@ export class BoardRenderer {
 
   private buildStage(state: RenderState): void {
     const { app } = this;
-    this.woodSprite = new TilingSprite({
-      texture: this.tex.wood,
+    this.waterSprite = new TilingSprite({
+      texture: this.tex.water,
       width: app.screen.width,
       height: app.screen.height,
     });
-    this.table.addChild(this.woodSprite, this.vignette);
+    this.table.addChild(this.waterSprite, this.vignette);
     const sea = this.buildSea();
     const tiles = this.buildTiles();
     const tokens = this.buildTokens();
     this.tokensLayer = tokens;
     const harbors = this.buildHarbors();
     // static layers are drawn once and cached as textures
-    for (const c of [sea, tiles, tokens, harbors])
-      c.cacheAsTexture({ resolution: 2, antialias: true });
-    if (state.exp) this.buildRaiderTrack();
+    // the sea grid is large and only thin lines, so it is cached at 1x
+    sea.cacheAsTexture({ resolution: 1, antialias: true });
+    for (const c of [tiles, tokens, harbors]) c.cacheAsTexture({ resolution: 2, antialias: true });
     this.buildings.sortableChildren = true;
     this.world.addChild(
       sea,
       tiles,
       tokens,
       harbors,
-      this.raiderLayer,
       this.roads,
       this.buildings,
       this.robberLayer,
@@ -236,6 +235,7 @@ export class BoardRenderer {
 
     this.robberShadow = sprite(this.tex.shadow);
     this.robberSprite = sprite(this.tex.robber);
+    this.robberShadow.scale.set(1.4);
     this.robberLayer.addChild(this.robberShadow, this.robberSprite);
 
     this.setupInput();
@@ -248,76 +248,21 @@ export class BoardRenderer {
     this.fit();
   }
 
+  /** Faint hex cells of open water around the island. */
   private buildSea(): Container {
-    const { theme } = this;
-    const R = theme.hexRadius;
-    const F = theme.sea.frameRadius * R;
+    const { theme, L } = this;
     const c = new Container();
     const g = new Graphics();
-    const ring = (radius: number) =>
-      Array.from({ length: 6 }, (_, i) => ({
-        x: Math.cos((i * Math.PI) / 3) * radius,
-        y: Math.sin((i * Math.PI) / 3) * radius,
-        radius: 46,
-      }));
-    // wooden rim with a light top-left edge
-    g.roundShape(
-      ring(F + 40).map((p) => ({ ...p, x: p.x + 6, y: p.y + 9 })),
-      50,
-    ).fill({ color: theme.shadow.color, alpha: 0.45 });
-    g.roundShape(ring(F + 40), 50).fill(theme.sea.rim);
-    g.roundShape(ring(F + 34), 46).stroke({ width: 4, color: theme.sea.rimLight, alpha: 0.6 });
-    const sea = new FillGradient({
-      type: 'radial',
-      center: { x: 0.5, y: 0.5 },
-      innerRadius: 0,
-      outerCenter: { x: 0.5, y: 0.5 },
-      outerRadius: 0.5,
-      colorStops: [
-        { offset: 0, color: theme.sea.shallow },
-        { offset: 0.72, color: theme.sea.shallow },
-        { offset: 1, color: theme.sea.deep },
-      ],
-      textureSpace: 'local',
-    });
-    g.roundShape(ring(F), 40).fill(sea);
-    g.roundShape(ring(F), 40).stroke({ width: 3, color: 0x0f3440, alpha: 0.5 });
-    // painted wave crests along the frame
-    const corners = ring(F - 26);
-    for (let i = 0; i < 6; i++) {
-      const a = corners[i] as { x: number; y: number };
-      const b = corners[(i + 1) % 6] as { x: number; y: number };
-      const len = Math.hypot(b.x - a.x, b.y - a.y);
-      const n = Math.floor(len / 30);
-      const nx = -(a.x + b.x) / 2;
-      const ny = -(a.y + b.y) / 2;
-      const inward = Math.atan2(ny, nx);
-      for (let k = 1; k < n; k++) {
-        const t = k / n;
-        const x = a.x + (b.x - a.x) * t;
-        const y = a.y + (b.y - a.y) * t;
-        const r = 11;
-        g.moveTo(x + Math.cos(inward - Math.PI / 2) * r, y + Math.sin(inward - Math.PI / 2) * r);
-        g.arc(x, y, r, inward - Math.PI / 2, inward + Math.PI / 2);
+    const RING = 7;
+    for (let q = -RING; q <= RING; q++) {
+      for (let r = -RING; r <= RING; r++) {
+        const dist = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+        if (dist > RING || dist <= 2) continue;
+        const { x, y } = L.axial(q, r);
+        g.poly(L.hexCorners(1).map((v, i) => v + (i % 2 ? y : x)));
+        g.stroke({ width: 2, color: theme.sea.grid, alpha: Math.max(0.08, 0.5 - dist * 0.06) });
       }
     }
-    g.stroke({ width: 3, color: theme.sea.crest, alpha: 0.85, cap: 'round' });
-    // loose wave strokes in open water
-    const rnd = artRng(9);
-    const L = this.L;
-    const nearIsland = (x: number, y: number) =>
-      TOPOLOGY.hexes.some((_, h) => Math.hypot(L.hex(h).x - x, L.hex(h).y - y) < R * 1.45);
-    for (let i = 0; i < 70; i++) {
-      const ang = rnd() * Math.PI * 2;
-      const d = (0.55 + rnd() * 0.4) * F;
-      const x = Math.cos(ang) * d;
-      const y = Math.sin(ang) * d * 0.86;
-      if (nearIsland(x, y)) continue;
-      g.moveTo(x - 9, y)
-        .quadraticCurveTo(x - 3, y - 5, x, y)
-        .quadraticCurveTo(x + 3, y - 5, x + 9, y);
-    }
-    g.stroke({ width: 2, color: theme.sea.crest, alpha: 0.35, cap: 'round' });
     c.addChild(g);
     return c;
   }
@@ -330,7 +275,7 @@ export class BoardRenderer {
       const { x, y } = L.hex(h);
       beach
         .poly(L.hexCorners(1.3).map((v, i) => v + (i % 2 ? y : x)))
-        .fill({ color: 0x8fc3c4, alpha: 0.55 });
+        .fill({ color: theme.sea.surf, alpha: 0.55 });
     }
     for (let h = 0; h < TOPOLOGY.hexes.length; h++) {
       const { x, y } = L.hex(h);
@@ -349,9 +294,16 @@ export class BoardRenderer {
       const s = sprite(variants[(h * 7 + 3) % variants.length] as Baked);
       const { x, y } = L.hex(h);
       s.position.set(x, y);
-      s.scale.set(0.96);
       c.addChild(s);
     });
+    // sandy rim between neighbouring tiles
+    const rim = new Graphics();
+    for (let h = 0; h < TOPOLOGY.hexes.length; h++) {
+      const { x, y } = L.hex(h);
+      rim.poly(L.hexCorners(0.975).map((v, i) => v + (i % 2 ? y : x)));
+    }
+    rim.stroke({ width: 6, color: theme.sea.beach, join: 'round' });
+    c.addChild(rim);
     return c;
   }
 
@@ -378,8 +330,8 @@ export class BoardRenderer {
       const len = Math.hypot(e.x, e.y);
       const nx = e.x / len;
       const ny = e.y / len;
-      const bx = e.x + nx * R * 0.62;
-      const by = e.y + ny * R * 0.62;
+      const bx = e.x + nx * R * 0.7;
+      const by = e.y + ny * R * 0.7;
       for (const p of [e.a, e.b]) {
         const sx = p.x + (bx - p.x) * 0.12;
         const sy = p.y + (by - p.y) * 0.12;
@@ -399,89 +351,49 @@ export class BoardRenderer {
         }
         g.stroke({ width: 1, color: 0x3e2414, alpha: 0.7 });
       }
-      const r = 27;
-      g.circle(bx + 4, by + 5, r).fill({ color: theme.shadow.color, alpha: 0.35 });
-      g.circle(bx, by, r).fill(theme.harbor.badge).stroke({ width: 2, color: 0x9c8a66 });
+      // a wooden sign: what is traded (icon) over the rate
+      const icon = hb.type === 'generic' ? undefined : this.tex.harborIcon[hb.type];
+      const w = 58;
+      const ht = hb.type === 'generic' ? 38 : 60;
+      g.roundRect(bx - w / 2 + 4, by - ht / 2 + 5, w, ht, 10).fill({
+        color: theme.shadow.color,
+        alpha: 0.35,
+      });
+      g.roundRect(bx - w / 2, by - ht / 2, w, ht, 10)
+        .fill(theme.harbor.pier)
+        .stroke({ width: 3, color: 0x3e2414 });
+      g.roundRect(bx - w / 2 + 5, by - ht / 2 + 5, w - 10, ht - 10, 6).fill(theme.harbor.badge);
       if (hb.type !== 'generic') {
-        g.circle(bx, by, r - 3.5).stroke({ width: 5, color: theme.harbor.colors[hb.type] });
-        g.circle(bx, by - 11, 5.5)
-          .fill(theme.harbor.colors[hb.type])
-          .stroke({ width: 1, color: 0x2b2118, alpha: 0.6 });
+        if (icon) {
+          const s = new Sprite(icon);
+          s.anchor.set(0.5);
+          s.width = s.height = 30;
+          s.position.set(bx, by - 10);
+          c.addChild(s);
+        } else {
+          g.circle(bx, by - 10, 10)
+            .fill(theme.harbor.colors[hb.type])
+            .stroke({ width: 2, color: 0x2b2118 });
+        }
       }
       const label = new Text({
         text: hb.type === 'generic' ? '3:1' : '2:1',
         style: {
           fontFamily: theme.fontSerif,
-          fontSize: 18,
+          fontSize: 19,
           fontWeight: 'bold',
           fill: theme.harbor.ink,
         },
       });
       label.anchor.set(0.5);
-      label.position.set(bx, hb.type === 'generic' ? by : by + 6);
+      // icons are drawn above the sign's cached graphics
+      label.position.set(bx, hb.type === 'generic' ? by : by + 16);
       c.addChild(label);
     }
     return c;
   }
 
-  // ---------- expansion: raider track and pieces ----------
-
-  /** Spot `i` (0..7) of the raider track on the top edge of the wooden rim, sailing right to left. */
-  private raiderSpot(i: number): { x: number; y: number } {
-    const F = this.theme.sea.frameRadius * this.theme.hexRadius;
-    const half = F * 0.44;
-    return { x: half - (i * 2 * half) / 7, y: -(F + 20) * (Math.sqrt(3) / 2) };
-  }
-
-  private buildRaiderTrack(): void {
-    const g = new Graphics();
-    const last = 7;
-    for (let i = 0; i < last; i++) {
-      const a = this.raiderSpot(i);
-      const b = this.raiderSpot(i + 1);
-      g.moveTo(a.x - 16, a.y).lineTo(b.x + 16, b.y);
-    }
-    g.stroke({ width: 2, color: this.theme.sea.crest, alpha: 0.6 });
-    for (let i = 0; i <= last; i++) {
-      const p = this.raiderSpot(i);
-      const end = i === last;
-      g.circle(p.x + 2, p.y + 3, 17).fill({ color: this.theme.shadow.color, alpha: 0.3 });
-      g.circle(p.x, p.y, 17)
-        .fill(end ? 0xb3261e : 0xf3ead2)
-        .stroke({ width: 2, color: 0x3e2414 });
-      if (end) g.circle(p.x, p.y, 8).fill(0xf3ead2);
-    }
-    this.raiderLayer.addChild(g);
-    this.shipSprite = sprite(this.tex.x.ship);
-    this.shipSprite.scale.set(1.2);
-    this.raiderLayer.addChild(this.shipSprite);
-    this.raiderLayer.cacheAsTexture(false);
-  }
-
-  private setShip(pos: number): void {
-    if (!this.shipSprite) return;
-    const p = this.raiderSpot(Math.min(7, pos));
-    this.shipSprite.position.set(p.x, p.y + 6);
-    this.shownRaiders = pos;
-  }
-
-  private async sailShip(to: number): Promise<void> {
-    if (!this.shipSprite) return;
-    const from = this.raiderSpot(Math.min(7, this.shownRaiders));
-    const dest = this.raiderSpot(Math.min(7, to));
-    this.shownRaiders = to;
-    sound.play('robber');
-    await this.tween.run(
-      650,
-      (k) => {
-        const s = this.shipSprite as Sprite;
-        s.position.set(from.x + (dest.x - from.x) * k, from.y + 6 - Math.sin(k * Math.PI) * 10);
-        s.rotation = Math.sin(k * Math.PI * 3) * 0.06;
-      },
-      easeInOutCubic,
-    );
-    if (this.shipSprite) this.shipSprite.rotation = 0;
-  }
+  // ---------- expansion pieces ----------
 
   private addX(b: BakedT, x: number, y: number, z: number): Sprite {
     const s = sprite(b);
@@ -503,28 +415,26 @@ export class BoardRenderer {
     for (const v of exp.ramparts) {
       const p = L.vertex(v);
       const r = this.addX(tex.x.rampart, p.x, p.y + 10, p.y - 0.5);
-      r.scale.set(1.25);
       out.set(`rampart:${v}`, r);
     }
     for (const [track, v] of Object.entries(exp.metropolis) as [Track, number | null][]) {
       if (v === null) continue;
       const p = L.vertex(v);
-      const s = this.addX(tex.x.capital[track], p.x + 20, p.y + 4, p.y - 0.2);
-      s.scale.set(1.05);
+      const s = this.addX(tex.x.capital[track], p.x + 26, p.y + 2, p.y + 0.2);
       out.set(`capital:${track}`, s);
     }
     for (const k of exp.knights) {
       const p = L.vertex(k.vertex);
-      if (k.active) this.addX(tex.x.glow, p.x, p.y + 8, p.y - 0.1).scale.set(1.9);
+      if (k.active) this.addX(tex.x.glow, p.x, p.y + 8, p.y - 0.1);
+      const off = k.active ? undefined : tex.x.knightOff[k.owner]?.[k.level - 1];
       const s = this.addX(
-        (tex.x.knight[k.owner] as BakedT[])[k.level - 1] as BakedT,
+        off ?? ((tex.x.knight[k.owner] as BakedT[])[k.level - 1] as BakedT),
         p.x,
         p.y + 8,
         p.y,
       );
-      s.scale.set(1.85);
-      // an inactive knight lies down and is dimmed, so active strength reads at a glance
-      if (!k.active) {
+      // code-drawn knights have no inactive art: they lie down, dimmed
+      if (!k.active && !off) {
         s.rotation = -1.3;
         s.alpha = 0.9;
         s.tint = 0xc4c4c4;
@@ -537,9 +447,7 @@ export class BoardRenderer {
       const R = this.theme.hexRadius;
       const base = this.addX(tex.x.disc, x + R * 0.36, y + R * 0.36, y + 1);
       base.tint = (this.theme.players[exp.caravan.owner] as Theme['players'][number]).color;
-      base.scale.set(1.3);
       const s = this.addX(tex.x.caravan, x + R * 0.36, y + R * 0.34, y + 2);
-      s.scale.set(1.5);
       out.set('caravan', s);
     }
     return out;
@@ -562,6 +470,7 @@ export class BoardRenderer {
   // ---------- drawing dynamic pieces ----------
 
   private drawRoad(g: Graphics, e: number, seat: number): void {
+    const { theme } = this;
     const { a, b } = this.L.edge(e);
     const p = this.theme.players[seat] as Theme['players'][number];
     const sx = a.x + (b.x - a.x) * 0.17;
@@ -574,8 +483,20 @@ export class BoardRenderer {
       .stroke({ width: 12, color: this.theme.shadow.color, alpha: 0.33, cap: 'round' });
     g.moveTo(sx, sy + 3.5)
       .lineTo(ex, ey + 3.5)
+      .stroke({ width: 17, color: theme.sea.crest, cap: 'round' });
+    g.moveTo(sx, sy + 3.5)
+      .lineTo(ex, ey + 3.5)
+      .stroke({ width: 14, color: 0x2b2118, cap: 'round' });
+    g.moveTo(sx, sy + 3.5)
+      .lineTo(ex, ey + 3.5)
       .stroke({ width: 11, color: p.dark, cap: 'round' });
     g.moveTo(sx, sy).lineTo(ex, ey).stroke({ width: 11, color: p.color, cap: 'round' });
+    // wood grain
+    for (const off of [-2.2, 1.8]) {
+      g.moveTo(sx, sy + off)
+        .lineTo(ex, ey + off)
+        .stroke({ width: 1, color: p.dark, alpha: 0.55, cap: 'round' });
+    }
     // light edge on the side facing the light
     const ux = (ex - sx) / Math.hypot(ex - sx, ey - sy);
     const uy = (ey - sy) / Math.hypot(ex - sx, ey - sy);
@@ -625,8 +546,7 @@ export class BoardRenderer {
     this.pieceSprites.get(v)?.destroy();
     const s = sprite((b.kind === 'city' ? this.tex.city : this.tex.settlement)[b.owner] as Baked);
     const { x, y } = this.L.vertex(v);
-    s.position.set(x, y + 9);
-    s.scale.set(1.5);
+    s.position.set(x, y + 10);
     s.zIndex = y;
     this.buildings.addChild(s);
     this.pieceSprites.set(v, s);
@@ -642,7 +562,7 @@ export class BoardRenderer {
     const p = this.robberSpot(h);
     this.robberSprite.position.set(p.x, p.y);
     this.robberShadow.position.set(p.x + 6, p.y + 2);
-    this.robberShadow.scale.set(1);
+    this.robberShadow.scale.set(1.4);
     this.robberShadow.alpha = 1;
     this.shownRobber = h;
   }
@@ -660,7 +580,7 @@ export class BoardRenderer {
     if (state.robber !== this.shownRobber) this.setRobber(state.robber);
     this.syncTokens(state.board);
     this.syncExp(state.exp);
-    if (state.exp) this.setShip(state.exp.raiders);
+    if (state.exp) this.shownRaiders = state.exp.raiders;
   }
 
   // ---------- events -> animations ----------
@@ -818,9 +738,9 @@ export class BoardRenderer {
         const x = from.x + (dest.x - from.x) * k;
         const y = from.y + (dest.y - from.y) * k;
         this.robberSprite.position.set(x, y - lift);
-        this.robberSprite.scale.set(1 + lift / 300);
+        this.robberSprite.scale.set(this.tex.robber.scale * (1 + lift / 300));
         this.robberShadow.position.set(x + 6 + lift * 0.35, y + 2 + lift * 0.15);
-        this.robberShadow.scale.set(1 + lift / 80);
+        this.robberShadow.scale.set(1.4 + lift / 80);
         this.robberShadow.alpha = 1 - lift / 110;
       },
       easeInOutCubic,
@@ -861,7 +781,10 @@ export class BoardRenderer {
           break;
         }
         case 'raiders_advanced':
-          await this.sailShip(ev.position);
+          // the HUD raider panel moves the ship; this keeps the roll's rhythm
+          this.shownRaiders = ev.position;
+          sound.play('robber');
+          await this.tween.wait(650);
           break;
         case 'raiders_attack': {
           const after = events.slice(i + 1);
@@ -874,7 +797,7 @@ export class BoardRenderer {
           };
           await this.opts.onRaid?.(raid);
           // the ship goes home after the attack
-          this.setShip(0);
+          this.shownRaiders = 0;
           break;
         }
         case 'boon_drawn':
@@ -1281,9 +1204,8 @@ export class BoardRenderer {
     const aw = Math.max(100, width - ins.left - ins.right);
     const ah = Math.max(100, height - ins.top - ins.bottom);
     const R = this.theme.hexRadius;
-    const F = this.theme.sea.frameRadius * R + 46;
-    // portrait screens crop the frame and fit the island so numbers stay readable
-    const content = aw / ah < 0.9 ? { w: 9.3 * R, h: 8.9 * R } : { w: 2 * F, h: Math.sqrt(3) * F };
+    // flat-top island: 8R wide, 8.66R tall, plus the harbor signs; portrait crops them a little
+    const content = aw / ah < 0.9 ? { w: 8.5 * R, h: 9.4 * R } : { w: 10 * R, h: 10.4 * R };
     return Math.min(aw / content.w, ah / content.h) * 0.97;
   }
 
@@ -1292,8 +1214,8 @@ export class BoardRenderer {
     // Pixi's own resizeTo handler is deferred a frame; resize now so we measure the new size
     this.app.resize();
     const { width, height } = this.app.screen;
-    this.woodSprite.width = width;
-    this.woodSprite.height = height;
+    this.waterSprite.width = width;
+    this.waterSprite.height = height;
     const vg = new FillGradient({
       type: 'radial',
       center: { x: 0.5, y: 0.5 },
@@ -1302,8 +1224,8 @@ export class BoardRenderer {
       outerRadius: 0.75,
       colorStops: [
         { offset: 0, color: 'rgba(0,0,0,0)' },
-        { offset: 0.6, color: 'rgba(0,0,0,0.05)' },
-        { offset: 1, color: 'rgba(0,0,0,0.5)' },
+        { offset: 0.6, color: 'rgba(0,0,0,0)' },
+        { offset: 1, color: 'rgba(5,20,35,0.4)' },
       ],
       textureSpace: 'local',
     });

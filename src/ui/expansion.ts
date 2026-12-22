@@ -6,6 +6,7 @@ import {
   type PlayerId,
   type Track,
 } from '../engine';
+import { ART_IMAGES } from '../render/artManifest';
 import { DEFAULT_THEME, css } from '../render/theme';
 import { button, clear, h } from './dom';
 import { boonName, boonText, comName, playerName, t, trackName } from './i18n';
@@ -78,9 +79,53 @@ export interface ExpHandlers {
 
 const tc = (k: Track) => DEFAULT_THEME.tracks[k];
 
+/** Stone discs of the painted sea as fractions of its size; spot 0 is where the longship waits. */
+const SEA_SPOTS = [
+  [0.105, 0.67],
+  [0.171, 0.513],
+  [0.276, 0.374],
+  [0.406, 0.347],
+  [0.505, 0.503],
+  [0.609, 0.655],
+  [0.733, 0.638],
+  [0.813, 0.447],
+] as const;
+
+/**
+ * The painted sea with the longship on its disc. Kept between renders so the ship glides; it is
+ * removed if an image cannot load, which leaves the plain dot track.
+ */
+function raiderSea(box: HTMLElement): HTMLElement | null {
+  if (box.dataset['sea'] === 'failed') return null;
+  const old = box.querySelector<HTMLElement>('.m-sea');
+  if (old) return old;
+  const sea = h('div', { cls: 'm-sea', attrs: { 'aria-hidden': 'true' } });
+  for (const [cls, src] of [
+    ['scene', ART_IMAGES['track-scene']],
+    ['ship', ART_IMAGES['longship']],
+  ] as const) {
+    const img = h('img', { cls, attrs: { src, alt: '' } });
+    img.addEventListener('error', () => {
+      box.dataset['sea'] = 'failed';
+      box.classList.remove('has-sea');
+      sea.remove();
+    });
+    sea.append(img);
+  }
+  box.classList.add('has-sea');
+  return sea;
+}
+
 /** Raider ship track plus strength against defense; always on screen in expansion games. */
 export function renderMeter(box: HTMLElement, m: ExpHudModel): void {
-  clear(box);
+  const sea = raiderSea(box);
+  for (const c of [...box.children]) if (c !== sea) c.remove();
+  const spot = SEA_SPOTS[Math.min(7, m.raiders)] as readonly [number, number];
+  const ship = sea?.querySelector<HTMLElement>('.ship');
+  if (ship) {
+    ship.style.left = `${spot[0] * 100}%`;
+    ship.style.top = `${spot[1] * 100}%`;
+  }
   const safe = m.defense >= m.strength;
   box.setAttribute('aria-label', t('x.meterAria', { pos: m.raiders, s: m.strength, d: m.defense }));
   const track = h('ol', { cls: 'm-track', attrs: { 'aria-hidden': 'true' } });
@@ -92,6 +137,7 @@ export function renderMeter(box: HTMLElement, m: ExpHudModel): void {
     );
   box.append(
     h('b', { cls: 'm-title', text: t('x.meter'), attrs: { 'aria-hidden': 'true' } }),
+    ...(sea ? [sea] : []),
     track,
     h(
       'div',
@@ -110,34 +156,66 @@ export function renderMeter(box: HTMLElement, m: ExpHudModel): void {
   box.classList.toggle('danger', !safe && m.raiders >= 4);
 }
 
-/** Three improvement tracks with level cells, the level-3 ability and the capital holder. */
+/**
+ * Three improvement columns, level 1 at the bottom and level 5 on top, unreached levels dimmed.
+ * Phones show one column at a time, chosen with the tabs.
+ */
 export function renderChart(box: HTMLElement, m: ExpHudModel, on: ExpHandlers): void {
   const list = box.querySelector('.chart-rows') ?? h('div', { cls: 'chart-rows' });
   if (!list.parentElement) box.append(list);
   clear(list);
+  const shown = box.dataset['col'] ?? 'commerce';
+  const tabs = h('div', { cls: 'chart-tabs' });
+  const cols = h('div', { cls: 'chart-cols' });
+  list.append(tabs, cols);
+  const show = (track: Track) => {
+    box.dataset['col'] = track;
+    for (const e of list.querySelectorAll<HTMLElement>('[data-track]'))
+      e.classList.toggle('shown', e.dataset['track'] === track);
+    for (const e of tabs.querySelectorAll('button'))
+      e.setAttribute('aria-pressed', String(e.dataset['col'] === track));
+  };
   for (const r of m.tracks) {
-    const com = comName(TRACK_COMMODITY[r.track]);
+    const commodity = TRACK_COMMODITY[r.track];
+    const com = comName(commodity);
     const owner =
       r.owner === null ? t('x.capitalNone') : t('x.capitalOf', { name: playerName(r.owner) });
+    const vars = { '--tc': css(tc(r.track).color), '--td': css(tc(r.track).dark) };
+    tabs.append(
+      h('button', {
+        cls: 'btn small',
+        text: trackName(r.track),
+        attrs: { type: 'button', 'data-col': r.track },
+        style: vars,
+        on: { click: () => show(r.track) },
+      }),
+    );
     const cells = h('ol', { cls: 'cells', attrs: { 'aria-hidden': 'true' } });
     for (let i = 1; i <= 5; i++)
       cells.append(
         h('li', {
-          cls: `${i <= r.level ? 'on' : ''}${i === 3 ? ' ability' : ''}${i >= 4 ? ' cap' : ''}`,
+          cls: `lv${i}${i <= r.level ? ' on' : ''}${i === 3 ? ' ability' : ''}${i >= 4 ? ' cap' : ''}`,
+          text: String(i),
         }),
       );
-    const row = h(
+    const col = h(
       'section',
       {
         cls: `track t-${r.track}`,
-        attrs: { role: 'group', 'data-track': r.track },
+        attrs: { role: 'group', 'data-track': r.track, title: t(`trackAbility.${r.track}`) },
         aria:
           r.level >= 5
             ? t('x.trackMax', { track: trackName(r.track), owner })
             : t('x.trackAria', { track: trackName(r.track), n: r.level, owner, cost: r.cost, com }),
-        style: { '--tc': css(tc(r.track).color), '--td': css(tc(r.track).dark) },
+        style: vars,
       },
       h('b', { cls: 'tname', text: trackName(r.track), attrs: { 'aria-hidden': 'true' } }),
+      h(
+        'span',
+        { cls: 'com', attrs: { 'aria-hidden': 'true' } },
+        h('i', { cls: `com-icon com-${commodity}` }),
+        h('span', { text: com }),
+      ),
       cells,
       h('small', {
         cls: 'ability',
@@ -147,21 +225,20 @@ export function renderChart(box: HTMLElement, m: ExpHudModel, on: ExpHandlers): 
       h('small', { cls: 'owner', text: owner, attrs: { 'aria-hidden': 'true' } }),
     );
     if (r.level < 5) {
-      const b = button(
-        `${t('x.improve')} · ${t('x.cost', { cost: r.cost, com })}`,
-        () => on.improve(r.track),
-        'btn small',
-        { attrs: { 'data-act': `improve-${r.track}` } },
-      );
+      const b = button(t('x.cost', { cost: r.cost, com }), () => on.improve(r.track), 'btn small', {
+        attrs: { 'data-act': `improve-${r.track}` },
+      });
+      b.prepend(t('x.improve'), h('br'));
       b.setAttribute(
         'aria-label',
         t('x.improveAria', { track: trackName(r.track), cost: r.cost, com }),
       );
       b.disabled = !r.can;
-      row.append(b);
+      col.append(b);
     }
-    list.append(row);
+    cols.append(col);
   }
+  show(shown as Track);
 }
 
 /** Commodity cards: dark parchment with a wax seal, so they never read as resources. */

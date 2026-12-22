@@ -11,6 +11,7 @@ import {
 import { RESOURCES, type Resource, type Terrain } from '../engine';
 import { artRng, createLayout } from './layout';
 import type { Theme } from './theme';
+import { loadAtlas, loadIcon } from './art';
 import { buildExpansionTextures, type ExpansionTextures } from './expansionArt';
 
 /** A baked texture plus the anchor that puts its logical origin where it belongs. */
@@ -18,6 +19,8 @@ export interface Baked {
   /** Filled in by `Packer.flush`: a sub-rectangle of a shared atlas. */
   texture: Texture;
   readonly anchor: { x: number; y: number };
+  /** World units per texture unit when drawn on the board. */
+  scale: number;
 }
 
 export interface TextureSet {
@@ -29,7 +32,9 @@ export interface TextureSet {
   shadow: Baked;
   card: Record<Resource | 'dev', Baked>;
   dieFace: Baked[];
-  wood: Texture;
+  /** Harbor sign icons; a type is missing when its file did not load. */
+  harborIcon: Partial<Record<Resource, Texture>>;
+  water: Texture;
   /** Expansion pieces, dice faces and cards. */
   x: ExpansionTextures;
   /** The shared atlas textures every other entry is a frame of. */
@@ -54,11 +59,12 @@ export const pipsFor = (n: number): number => 6 - Math.abs(7 - n);
 export class Packer {
   private readonly items: { obj: Container; res: number; baked: Baked }[] = [];
 
-  add(obj: Container, res = 2): Baked {
+  add(obj: Container, res = 2, scale = 1): Baked {
     const b = obj.getLocalBounds();
     const baked: Baked = {
       texture: Texture.EMPTY,
       anchor: { x: -b.minX / b.width, y: -b.minY / b.height },
+      scale,
     };
     this.items.push({ obj, res, baked });
     return baked;
@@ -197,7 +203,8 @@ function terrainTexture(pk: Packer, theme: Theme, terrain: Terrain, variant: num
 
   const inside = (x: number, y: number, k = 0.92) => {
     const ax = Math.abs(x);
-    return ax <= (Math.sqrt(3) / 2) * R * k && Math.abs(y) <= R * k - ax / Math.sqrt(3);
+    const ay = Math.abs(y);
+    return ay <= (Math.sqrt(3) / 2) * R * k && ax <= R * k - ay / Math.sqrt(3);
   };
   // hand-painted dabs
   for (let i = 0; i < 260; i++) {
@@ -235,7 +242,7 @@ function terrainTexture(pk: Packer, theme: Theme, terrain: Terrain, variant: num
       .stroke({ width: 4, color, alpha: 0.16 * strength, cap: 'round' });
   }
   g.poly(pts).stroke({ width: 3, color: c.dark, alpha: 0.75 });
-  return pk.add(g);
+  return pk.add(g, 2, 0.97);
 }
 
 function drawMotif(
@@ -433,7 +440,7 @@ function pieceTexture(pk: Packer, theme: Theme, seat: number, kind: 'settlement'
     g.roundRect(-15, -12, 6, 12, 1).fill({ color: 0x2a1a10, alpha: 0.8 });
     g.moveTo(-19, -35).lineTo(-19, -2).stroke({ width: 1.5, color: 0xffffff, alpha: 0.45 });
   }
-  return pk.add(g, 3);
+  return pk.add(g, 3, 1.5);
 }
 
 function robberTexture(pk: Packer, theme: Theme): Baked {
@@ -525,38 +532,58 @@ function dieFace(pk: Packer, theme: Theme, n: number): Baked {
   return pk.add(g, 3);
 }
 
-function woodTexture(renderer: Renderer, theme: Theme): Texture {
+/** Tileable open water: soft blotches and short wave strokes. */
+function waterTexture(renderer: Renderer, theme: Theme): Texture {
   const size = 512;
-  const t = theme.table;
   const g = new Graphics();
-  g.rect(0, 0, size, size).fill(t.base);
+  g.rect(0, 0, size, size).fill(theme.sea.water);
   const rnd = artRng(42);
-  for (let i = 0; i < 140; i++) {
-    const y = rnd() * size;
-    const amp = 1 + rnd() * 3;
-    const ph = rnd() * 6;
-    g.moveTo(0, y);
-    for (let x = 0; x <= size; x += 32) g.lineTo(x, y + Math.sin(x / 70 + ph) * amp);
-    g.stroke({
-      width: 0.6 + rnd() * 1.8,
-      color: rnd() < 0.55 ? t.grainDark : t.grainLight,
-      alpha: 0.18 + rnd() * 0.25,
-    });
+  // shapes crossing an edge are repeated on the opposite side, so the tile has no seam
+  const wrapped = (x: number, y: number, draw: (x: number, y: number) => void) => {
+    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) draw(x + dx, y + dy);
+  };
+  for (let i = 0; i < 90; i++) {
+    const light = rnd() < 0.5;
+    const rx = 18 + rnd() * 40;
+    const color = light ? theme.sea.shallow : theme.sea.deep;
+    wrapped(rnd() * size, rnd() * size, (x, y) =>
+      g.ellipse(x, y, rx, rx * 0.45).fill({ color, alpha: 0.16 }),
+    );
   }
-  for (let y = 0; y < size; y += 128) {
-    g.rect(0, y, size, 2).fill({ color: t.plank, alpha: 0.85 });
-    g.rect(0, y + 2, size, 1).fill({ color: t.grainLight, alpha: 0.35 });
+  for (let i = 0; i < 46; i++) {
+    wrapped(rnd() * size, rnd() * size, (x, y) =>
+      g
+        .moveTo(x - 9, y)
+        .quadraticCurveTo(x - 4, y - 5, x, y)
+        .quadraticCurveTo(x + 4, y - 5, x + 9, y)
+        .stroke({ width: 1.6, color: theme.sea.crest, alpha: 0.28, cap: 'round' }),
+    );
   }
-  return renderer.generateTexture({ target: g, resolution: 1 });
+  const frame = new Rectangle(0, 0, size, size);
+  return renderer.generateTexture({ target: g, resolution: 1, frame });
 }
 
 /** Lets the browser run between baking steps, so start-up never blocks for long. */
 export const yieldTask = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
-export async function buildTextures(renderer: Renderer, theme: Theme): Promise<TextureSet> {
+export async function buildTextures(
+  renderer: Renderer,
+  theme: Theme,
+  expansion: boolean,
+): Promise<TextureSet> {
   const pk = new Packer();
+  // art files first; code-drawn textures are baked only for what failed to load
+  const [core, exp] = await Promise.all([
+    loadAtlas('core'),
+    expansion ? loadAtlas('expansion') : Promise.resolve(null),
+  ]);
   const terrain = {} as Record<Terrain, Baked[]>;
   for (const t of TERRAINS) {
+    const file = core?.[`tile.${t}`];
+    if (file) {
+      terrain[t] = [file];
+      continue;
+    }
     terrain[t] = [];
     for (const v of [0, 1]) {
       terrain[t].push(terrainTexture(pk, theme, t, v));
@@ -568,14 +595,25 @@ export async function buildTextures(renderer: Renderer, theme: Theme): Promise<T
   await yieldTask();
   const card = {} as Record<Resource | 'dev', Baked>;
   for (const r of [...RESOURCES, 'dev'] as const) card[r] = cardTexture(pk, theme, r);
-  const settlement = theme.players.map((_, i) => pieceTexture(pk, theme, i, 'settlement'));
-  const city = theme.players.map((_, i) => pieceTexture(pk, theme, i, 'city'));
+  const settlement = theme.players.map(
+    (_, i) => core?.[`settlement.${i}`] ?? pieceTexture(pk, theme, i, 'settlement'),
+  );
+  const city = theme.players.map(
+    (_, i) => core?.[`city.${i}`] ?? pieceTexture(pk, theme, i, 'city'),
+  );
   await yieldTask();
-  const robber = robberTexture(pk, theme);
+  const robber = core?.['robber'] ?? robberTexture(pk, theme);
   const shadow = shadowTexture(pk, theme);
   const dieFaces = [1, 2, 3, 4, 5, 6].map((n) => dieFace(pk, theme, n));
   await yieldTask();
-  const x = await buildExpansionTextures(pk, theme);
+  const x = await buildExpansionTextures(pk, theme, exp);
+  const harborIcon: Partial<Record<Resource, Texture>> = {};
+  await Promise.all(
+    RESOURCES.map(async (r) => {
+      const icon = await loadIcon(`icon-${r}`);
+      if (icon) harborIcon[r] = icon;
+    }),
+  );
   const set: TextureSet = {
     terrain,
     token,
@@ -585,9 +623,10 @@ export async function buildTextures(renderer: Renderer, theme: Theme): Promise<T
     shadow,
     card,
     dieFace: dieFaces,
+    harborIcon,
     x,
-    // the table tiles with a repeat, which an atlas frame cannot do
-    wood: woodTexture(renderer, theme),
+    // the sea repeats, which an atlas frame cannot do
+    water: waterTexture(renderer, theme),
   };
   set.atlases = await pk.flush(renderer);
   return set;

@@ -23,12 +23,14 @@ import type { HudHandlers, HudModel, PlayerPanel } from './model';
 import './hud.css';
 
 const SEAT = DEFAULT_THEME.players;
+/** The seat emblems painted on the board pieces, repeated on the player panels. */
+const EMBLEM = ['●', '▲', '■', '◆'] as const;
 
 function avatar(id: PlayerId): HTMLElement {
   const p = SEAT[id] as Theme['players'][number];
   const e = h('span', {
     cls: `avatar pat-${p.pattern}`,
-    text: playerName(id).slice(0, 1),
+    text: EMBLEM[id] ?? '',
     aria: t('hud.avatarAria', { name: playerName(id) }),
     attrs: { role: 'img' },
     style: { '--pc': css(p.color), '--pd': css(p.dark) },

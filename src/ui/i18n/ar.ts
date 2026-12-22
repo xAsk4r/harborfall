@@ -118,9 +118,9 @@ export const ar = {
   'devDesc.victory_point': 'نقطة نصر مخفية',
 
   'player.0': 'الأزرق',
-  'player.1': 'البرتقالي',
+  'player.1': 'الأصفر',
   'player.2': 'الأخضر',
-  'player.3': 'البنفسجي',
+  'player.3': 'الأحمر',
 
   'dlg.close': 'إغلاق',
   'dlg.confirm': 'تأكيد',

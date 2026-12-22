@@ -495,6 +495,57 @@
 .m-title {
   font-size: 13px;
 }
+/* the painted raider sea; the dot track stays underneath as the fallback */
+.m-sea {
+  position: relative;
+  inline-size: 190px;
+  direction: ltr;
+}
+.m-sea .scene {
+  display: block;
+  inline-size: 100%;
+  border-radius: 6px;
+}
+.m-sea .ship {
+  position: absolute;
+  inline-size: 17%;
+  translate: -50% -70%;
+  filter: drop-shadow(0 0 3px #fbf3dc) drop-shadow(1px 2px 2px rgba(0, 0, 0, 0.5));
+  transition:
+    left 0.6s ease-in-out,
+    top 0.6s ease-in-out;
+}
+.hud-meter.has-sea {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.hud-meter.has-sea .m-track {
+  display: none;
+}
+@media (min-width: 1201px) {
+  /* a free corner beside the hand, so the board keeps its height */
+  .hud-meter.has-sea {
+    position: fixed;
+    inset-inline-end: 8px;
+    inset-block-end: 84px;
+    inline-size: 268px;
+  }
+  .hud-meter.has-sea .m-sea {
+    inline-size: 100%;
+  }
+}
+@media (max-width: 700px) {
+  .m-sea {
+    inline-size: 130px;
+  }
+  .hud-meter.has-sea {
+    flex-wrap: nowrap;
+  }
+  .hud-meter.has-sea .m-vs {
+    flex-wrap: wrap;
+    min-inline-size: 0;
+  }
+}
 .m-track {
   display: flex;
   gap: 4px;
@@ -557,58 +608,130 @@
   position: absolute;
   inset-block-start: 100px;
   inset-inline-end: 206px;
-  inline-size: 230px;
-  padding: 8px 10px;
+  inline-size: 256px;
+  padding: 8px;
   font-size: 13px;
 }
 .hud-chart h2 {
   margin: 0 0 4px;
   font-size: 15px;
 }
-.track {
+.chart-tabs {
+  display: none;
+}
+.chart-cols {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px 8px;
-  padding-block: 5px;
-  border-block-end: 1px dashed #cdbb90;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.track {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: center;
+  min-inline-size: 0;
 }
 .track .tname {
   color: var(--td);
 }
+.track .com {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+}
+.com-icon {
+  inline-size: 18px;
+  block-size: 18px;
+  background: center / contain no-repeat;
+}
+.com-icon.com-fabric {
+  background-image: url('../assets/art/svg/icon-fabric.svg');
+}
+.com-icon.com-ingot {
+  background-image: url('../assets/art/svg/icon-ingot.svg');
+}
+.com-icon.com-scroll {
+  background-image: url('../assets/art/svg/icon-scroll.svg');
+}
+/* level 1 at the bottom */
 .track .cells {
   display: flex;
-  gap: 3px;
+  flex-direction: column-reverse;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
-  align-self: center;
 }
 .track .cells li {
-  inline-size: 16px;
-  block-size: 12px;
-  border-radius: 3px;
-  border: 1.5px solid var(--td);
-  background: #fbf6ea;
+  aspect-ratio: 256 / 134;
+  border-radius: 4px;
+  border: 2px solid var(--td);
+  background-color: #fbf6ea;
+  background-size: 100% 100%;
+  color: #2a1d12;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: start;
+  text-shadow:
+    0 0 3px #fbf3dc,
+    0 0 3px #fbf3dc;
+  padding: 1px 3px;
+  filter: grayscale(0.85) brightness(0.72);
 }
 .track .cells li.on {
-  background: var(--tc);
+  background-color: var(--tc);
+  border-color: var(--gold);
+  filter: none;
 }
-.track .cells li.ability {
-  border-radius: 50%;
+/* one strip per track: level 5 is its top fifth, level 1 its bottom fifth */
+.t-commerce .cells li,
+.t-council .cells li,
+.t-academy .cells li {
+  background-size: 100% 500%;
 }
-.track .cells li.cap {
-  border-width: 2.5px;
+.t-commerce .cells li {
+  background-image: url('../assets/art/improve-commerce.webp');
+}
+.t-council .cells li {
+  background-image: url('../assets/art/improve-council.webp');
+}
+.t-academy .cells li {
+  background-image: url('../assets/art/improve-academy.webp');
+}
+.track .cells li.lv5 {
+  background-position: 0 0;
+}
+.track .cells li.lv4 {
+  background-position: 0 25%;
+}
+.track .cells li.lv3 {
+  background-position: 0 50%;
+}
+.track .cells li.lv2 {
+  background-position: 0 75%;
+}
+.track .cells li.lv1 {
+  background-position: 0 100%;
 }
 .track small {
-  grid-column: 1 / -1;
   color: #4a3b2a;
   line-height: 1.3;
 }
+.track small.ability {
+  display: none;
+}
 .track .owner {
   font-weight: 700;
+  font-size: 11px;
 }
 .track .btn {
-  grid-column: 1 / -1;
+  margin-block-start: auto;
+  padding-inline: 2px;
+  font-size: 11px;
+  line-height: 1.25;
 }
 .btn.small {
   font-size: 13px;
@@ -800,11 +923,31 @@
     /* clear the tools row, which sits under the opponent panels on phones */
     margin-block-start: 46px;
   }
-  .track .ability {
+  /* one column at a time */
+  .chart-tabs {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    margin-block-end: 6px;
+  }
+  .chart-tabs button[aria-pressed='true'] {
+    outline: 3px solid var(--td);
+  }
+  .chart-cols {
+    grid-template-columns: 1fr;
+  }
+  .chart-cols .track:not(.shown) {
     display: none;
   }
-  .track {
-    padding-block: 3px;
+  .track .cells li {
+    inline-size: min(100%, 140px);
+    margin-inline: auto;
+  }
+  .track small.ability {
+    display: block;
+  }
+  .hud-chart.open {
+    max-block-size: 62vh;
   }
   .hud-chart h2 {
     display: none;
@@ -857,4 +1000,45 @@
   .hud.x-mode .chart-toggle {
     display: inline-block;
   }
+}
+
+/* painted resource and commodity icons; the patterns above stay as the fallback */
+.rcard.res-wood .art {
+  background:
+    url('../assets/art/svg/icon-wood.svg') center / contain no-repeat,
+    rgba(255, 248, 225, 0.72);
+}
+.rcard.res-brick .art {
+  background:
+    url('../assets/art/svg/icon-brick.svg') center / contain no-repeat,
+    rgba(255, 248, 225, 0.72);
+}
+.rcard.res-wool .art {
+  background:
+    url('../assets/art/svg/icon-wool.svg') center / contain no-repeat,
+    rgba(255, 248, 225, 0.72);
+}
+.rcard.res-grain .art {
+  background:
+    url('../assets/art/svg/icon-grain.svg') center / contain no-repeat,
+    rgba(255, 248, 225, 0.72);
+}
+.rcard.res-ore .art {
+  background:
+    url('../assets/art/svg/icon-ore.svg') center / contain no-repeat,
+    rgba(255, 248, 225, 0.72);
+}
+.ccard.com-fabric .seal {
+  background: url('../assets/art/svg/icon-fabric.svg') center / 80% no-repeat #f7efdc;
+}
+.ccard.com-ingot .seal {
+  background: url('../assets/art/svg/icon-ingot.svg') center / 80% no-repeat #f7efdc;
+}
+.ccard.com-scroll .seal {
+  background: url('../assets/art/svg/icon-scroll.svg') center / 80% no-repeat #f7efdc;
+}
+/* the sea panel's rope frame around the expansion guide */
+.xtut .xtut-box {
+  border: 30px solid transparent;
+  border-image: url('../assets/art/panel-frame.webp') 100 / 34px round;
 }
