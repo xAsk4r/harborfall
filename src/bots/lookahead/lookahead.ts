@@ -43,7 +43,8 @@ function candidates(
   rng: BotRng,
 ): Action[] {
   if (!PHASES.has(view.phase) || (view.phase === 'main' && view.trade !== null)) return [];
-  const all = legal.filter((a) => !SKIP.has(a.type));
+  // ship moves are many and one ply cannot rank them: only the base bot's choice is considered
+  const all = legal.filter((a) => !SKIP.has(a.type) && a.type !== 'move_ship');
   if (all.length <= max) return all;
   const pool = [...all];
   const out: Action[] = [];

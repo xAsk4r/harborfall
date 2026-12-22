@@ -383,7 +383,7 @@ export function freePiece(c: Ctx, legal: readonly Action[], goal: Goal | null): 
 }
 
 /** What the player's network is worth: the best thing it can reach next. */
-function prospects(view: PlayerView, c: Ctx): number {
+export function prospects(view: PlayerView, c: Ctx): number {
   const net = netOf(view);
   const r = reach(net, c.w);
   const spot = view.me.piecesLeft.settlement > 0 ? bestSpot(view, net, r, c) : null;
