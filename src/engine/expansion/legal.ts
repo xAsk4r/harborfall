@@ -1,4 +1,5 @@
 import { canPay } from '../core';
+import { pirateTargets, robberTargets } from '../sea/rules';
 import { topologyFor } from '../topology';
 import { RESOURCES, type Action, type GameState, type Hand, type PlayerId } from '../types';
 import { choiceActor } from './choices';
@@ -29,6 +30,7 @@ import {
   reachable,
   vertexEmpty,
   knightAt,
+  knightSpot,
 } from './util';
 
 /** All (resource, commodity) selections of exactly `count` cards the player could give up. */
@@ -76,10 +78,7 @@ function mainExtras(s: GameState, p: PlayerId): Action[] {
     mine.filter((k) => k.level === 1).length < KNIGHTS_PER_LEVEL
   ) {
     for (let v = 0; v < s.vertices.length; v++) {
-      if (
-        vertexEmpty(s, v) &&
-        (topologyFor(s.board).vertexEdges[v] as readonly number[]).some((e) => s.edges[e] === p)
-      )
+      if (vertexEmpty(s, v) && knightSpot(s, p, v))
         out.push({ type: 'build_knight', player: p, vertex: v });
     }
   }
@@ -106,8 +105,16 @@ function mainExtras(s: GameState, p: PlayerId): Action[] {
         x.attacked &&
         (topologyFor(s.board).vertexHexes[k.vertex] as readonly number[]).includes(s.robber)
       ) {
-        for (let hex = 0; hex < s.board.hexes.length; hex++)
-          if (hex !== s.robber) out.push({ type: 'chase_robber', player: p, from: k.vertex, hex });
+        for (const hex of robberTargets(s))
+          out.push({ type: 'chase_robber', player: p, from: k.vertex, hex });
+      }
+      if (
+        x.attacked &&
+        s.sea !== undefined &&
+        (topologyFor(s.board).hexVertices[s.sea.pirate] as readonly number[]).includes(k.vertex)
+      ) {
+        for (const hex of pirateTargets(s))
+          out.push({ type: 'chase_pirate', player: p, from: k.vertex, hex });
       }
     }
   }

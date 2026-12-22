@@ -11,6 +11,7 @@ import type { Bot, BotRng } from './types';
 /** Who must act next: discarders first, then unanswered trade responders, else the active player. */
 export function nextActor(s: GameState): PlayerId {
   if (s.phase === 'exp_choice') return (choiceActor(s) ?? s.current) as PlayerId;
+  if (s.phase === 'gold') return s.sea?.gold[0] ?? s.current;
   if (s.phase === 'discard') return s.discardsOwed.findIndex((n) => n > 0) as PlayerId;
   if (s.phase === 'main' && s.trade !== null) {
     const i = s.trade.responses.findIndex((r, p) => p !== s.current && r === null);

@@ -1,14 +1,16 @@
 import { cardCount } from './expansion/util';
 import { handTotal } from './state';
+import { seaView } from './sea/view';
 import type { CommodityHand, ExpansionState, PublicExpansion } from './expansion/types';
 import type { GameEvent, GameState, PlayerId, PlayerState, PlayerView } from './types';
 
 /** Redacted state for one player: others' hands are counts, deck order and RNG are hidden. */
 export function viewFor(state: GameState, viewer: PlayerId): PlayerView {
-  const { rng: _rng, devDeck, players, exp, ...rest } = state;
+  const { rng: _rng, devDeck, players, exp, sea, ...rest } = state;
   void _rng;
   return {
     ...rest,
+    ...(sea !== undefined ? seaView(state) : {}),
     ...(exp !== undefined ? expansionView(state, exp, viewer) : {}),
     viewer,
     devDeckCount: devDeck.length,

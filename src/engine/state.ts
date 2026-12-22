@@ -1,5 +1,7 @@
 import { desertIndex, generateBoard } from './boardGen';
 import { createExpansion } from './expansion/setup';
+import { createSea } from './sea/setup';
+import { ISLAND_BONUS_VP } from './sea/types';
 import { CAPITAL_BONUS, CARAVAN_VP } from './expansion/types';
 import { seedToState, shuffle } from './rng';
 import { topologyFor } from './topology';
@@ -26,6 +28,9 @@ export const TERRAIN_RESOURCE: Record<Terrain, Resource | null> = {
   hills: 'brick',
   mountains: 'ore',
   desert: null,
+  sea: null,
+  gold: null,
+  unknown: null,
 };
 
 export function emptyHand(): Hand {
@@ -63,14 +68,19 @@ export interface CreateGameOptions {
   readonly seed: number;
   /** Defaults to 'base'. Expansion games carry `mode` and `exp`; base games carry neither. */
   readonly mode?: GameMode;
+  /** A map id turns the seafaring module on (SPEC 15). */
+  readonly map?: string;
 }
 
 /** Points needed to win (SPEC 11.1). */
 export const victoryTarget = (state: GameState): number =>
-  state.mode === 'expansion' ? 13 : VICTORY_POINTS_TO_WIN;
+  state.sea?.target ?? (state.mode === 'expansion' ? 13 : VICTORY_POINTS_TO_WIN);
 
 export function createGame(options: CreateGameOptions): GameState {
-  const [board, rng1] = generateBoard(seedToState(options.seed));
+  const seeded = seedToState(options.seed);
+  const map = options.map;
+  // with a map the board comes from its data; the seed only places the hidden hexes (below)
+  const [board, rng1] = map === undefined ? generateBoard(seeded) : [null, seeded];
   const expansion = options.mode === 'expansion';
   // expansion games have no development deck; they shuffle the progress decks instead
   const [devDeck, rng] = expansion
@@ -79,7 +89,10 @@ export function createGame(options: CreateGameOptions): GameState {
         rng1,
         DEV_DECK_COMPOSITION.flatMap(([card, n]) => Array<DevCard>(n).fill(card)),
       );
-  const [exp, rngOut] = expansion ? createExpansion(PLAYER_COUNT, rng) : [null, rng];
+  const [exp, rng2] = expansion ? createExpansion(PLAYER_COUNT, rng) : [null, rng];
+  const sea = map === undefined ? null : createSea(map, expansion, rng2);
+  const played = sea?.board ?? (board as NonNullable<typeof board>);
+  const rngOut = sea?.rng ?? rng2;
 
   const bankHand = (): Hand => ({
     wood: BANK_PER_RESOURCE,
@@ -96,7 +109,7 @@ export function createGame(options: CreateGameOptions): GameState {
     knightsPlayed: 0,
   }));
 
-  const topo = topologyFor(board);
+  const topo = topologyFor(played);
   return {
     v: 1,
     rng: rngOut,
@@ -104,8 +117,8 @@ export function createGame(options: CreateGameOptions): GameState {
     current: 0,
     turnNumber: 0,
     setup: { step: 0, pendingRoadFrom: null },
-    board,
-    robber: desertIndex(board),
+    board: played,
+    robber: sea?.robber ?? desertIndex(played),
     vertices: Array.from({ length: topo.vertexPos.length }, () => null),
     edges: Array.from({ length: topo.edgeVertices.length }, () => null),
     bank: bankHand(),
@@ -120,12 +133,14 @@ export function createGame(options: CreateGameOptions): GameState {
     freeRoads: 0,
     robberReturn: 'main',
     ...(exp !== null ? { mode: 'expansion' as const, exp } : {}),
+    ...(sea !== null ? { sea: sea.sea } : {}),
   };
 }
 
 /** Public victory points (hidden VP cards are added for the owner / at win check). */
 export function victoryPoints(state: GameState, player: PlayerId): number {
-  let vp = 0;
+  // island bonuses (sea module) count in both modes
+  let vp = ISLAND_BONUS_VP * (state.sea?.bonus[player]?.length ?? 0);
   for (const b of state.vertices) {
     if (b !== null && b.owner === player) vp += b.kind === 'city' ? 2 : 1;
   }

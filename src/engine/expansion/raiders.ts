@@ -1,3 +1,4 @@
+import { updateLongestRoad } from '../awards';
 import { fail, type StepResult } from '../core';
 import { setAt } from '../state';
 import { PLAYER_IDS, type GameEvent, type GameState, type PlayerId } from '../types';
@@ -55,12 +56,14 @@ export function pillageCity(
   );
   events.push({ type: 'city_pillaged', player: p, vertex });
   const x = X(s);
-  return {
+  const next = {
     ...s,
     vertices,
     players,
     exp: { ...x, ramparts: x.ramparts.filter((v) => v !== vertex) },
   };
+  // a removed building may have joined a road to a ship
+  return next.sea === undefined ? next : updateLongestRoad(next, events);
 }
 
 /**

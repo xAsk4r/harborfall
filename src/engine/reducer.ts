@@ -3,9 +3,11 @@ import { afterEndTurn, dispatchExpansion, rejectInBase } from './expansion';
 import { buildCity, buildRoad, buildSettlement } from './build';
 import {
   addHands,
+  advanceSetup,
   changePhase,
   fail,
   player,
+  stealTargets,
   stealVictims,
   vertexFreeForSettlement,
   withPlayer,
@@ -25,8 +27,6 @@ import {
   TERRAIN_RESOURCE,
   handTotal,
   setAt,
-  setupPhaseFor,
-  setupSeat,
   victoryPoints,
   victoryTarget,
 } from './state';
@@ -40,6 +40,9 @@ import {
   rejectTrade,
 } from './trade';
 import { topologyFor } from './topology';
+import { dispatchSea } from './sea';
+import { goldGate, goldOwed, markHome, reveal, seaEndTurn } from './sea/hooks';
+import { S, edgeTouchesLand, isHidden, isSeaHex, isStartVertex, withSea } from './sea/rules';
 import {
   RESOURCES,
   type Action,
@@ -66,6 +69,8 @@ function placeSetupSettlement(
   if (state.vertices[a.vertex] !== null) return fail('OCCUPIED', 'vertex occupied');
   if (!vertexFreeForSettlement(state, a.vertex))
     return fail('DISTANCE_RULE', 'too close to another settlement');
+  if (state.sea !== undefined && !isStartVertex(state, a.vertex))
+    return fail('NOT_CONNECTED', 'not a starting corner on this map');
   const me = state.players[a.player] as PlayerState;
   // expansion mode: the second setup piece is a city (SPEC 11.1 rule 1)
   const city = state.mode === 'expansion' && state.phase === 'setup_backward';
@@ -106,7 +111,10 @@ function placeSetupSettlement(
         : { ...me.piecesLeft, settlement: me.piecesLeft.settlement - 1 },
     },
   );
-  return { state: next, events };
+  return {
+    state: next.sea === undefined ? next : markHome(next, a.player, a.vertex),
+    events,
+  };
 }
 
 function placeSetupRoad(
@@ -121,26 +129,20 @@ function placeSetupRoad(
   if (state.edges[a.edge] !== null) return fail('OCCUPIED', 'edge occupied');
   if (!(topologyFor(state.board).vertexEdges[from] as readonly number[]).includes(a.edge))
     return fail('NOT_CONNECTED', 'road must touch the settlement just placed');
+  if (
+    state.sea !== undefined &&
+    (state.sea.ships[a.edge] !== null || !edgeTouchesLand(state, a.edge))
+  )
+    return fail('OCCUPIED', 'no road can go there');
   const me = state.players[a.player] as PlayerState;
   if (me.piecesLeft.road <= 0) return fail('NO_PIECES', 'no roads left');
 
   const events: GameEvent[] = [{ type: 'setup_road_placed', player: a.player, edge: a.edge }];
-  let next = withPlayer({ ...state, edges: setAt(state.edges, a.edge, a.player) }, a.player, {
+  const next = withPlayer({ ...state, edges: setAt(state.edges, a.edge, a.player) }, a.player, {
     ...me,
     piecesLeft: { ...me.piecesLeft, road: me.piecesLeft.road - 1 },
   });
-  const step = state.setup.step + 1;
-  if (step >= PLAYER_COUNT * 2) {
-    next = { ...next, setup: { step, pendingRoadFrom: null }, current: 0, turnNumber: 1 };
-    next = changePhase(next, 'roll', events);
-    events.push({ type: 'turn_started', player: 0 });
-  } else {
-    const seat = setupSeat(step);
-    next = { ...next, setup: { step, pendingRoadFrom: null }, current: seat };
-    next = changePhase(next, setupPhaseFor(step), events);
-    events.push({ type: 'turn_started', player: seat });
-  }
-  return { state: next, events };
+  return { state: advanceSetup(next, events), events };
 }
 
 // ---------- dice & production ----------
@@ -188,7 +190,9 @@ function produce(state: GameState, total: number, events: GameEvent[]): GameStat
     }
     events.push({ type: 'production_blocked', resource: res, owed: sum });
   }
-  return { ...state, bank, players };
+  const next = { ...state, bank, players };
+  if (next.sea === undefined) return next;
+  return withSea(next, { gold: [...S(next).gold, ...goldOwed(next, total)] });
 }
 
 function rollDice(state: GameState, a: Extract<Action, { type: 'roll_dice' }>): StepResult {
@@ -243,8 +247,11 @@ function moveRobber(state: GameState, a: Extract<Action, { type: 'move_robber' }
   if (state.phase !== 'move_robber') return fail('WRONG_PHASE', 'cannot move the robber now');
   if (a.player !== state.current) return fail('NOT_YOUR_TURN', 'not your turn');
   if (a.hex === state.robber) return fail('BAD_ROBBER_MOVE', 'robber must move to a different hex');
+  if (state.sea !== undefined && (isSeaHex(state, a.hex) || isHidden(state, a.hex)))
+    return fail('BAD_ROBBER_MOVE', 'the robber stays on known land');
   const events: GameEvent[] = [{ type: 'robber_moved', player: a.player, hex: a.hex }];
   let next: GameState = { ...state, robber: a.hex };
+  if (next.sea !== undefined) next = withSea(next, { robbed: 'robber' });
   next = changePhase(
     next,
     stealVictims(next, a.hex, a.player).length > 0 ? 'steal' : next.robberReturn,
@@ -256,7 +263,7 @@ function moveRobber(state: GameState, a: Extract<Action, { type: 'move_robber' }
 function steal(state: GameState, a: Extract<Action, { type: 'steal' }>): StepResult {
   if (state.phase !== 'steal') return fail('WRONG_PHASE', 'cannot steal now');
   if (a.player !== state.current) return fail('NOT_YOUR_TURN', 'not your turn');
-  if (!stealVictims(state, state.robber, a.player).includes(a.victim))
+  if (!stealTargets(state, a.player).includes(a.victim))
     return fail('BAD_VICTIM', 'that player cannot be stolen from');
   const victim = state.players[a.victim] as PlayerState;
   const thief = state.players[a.player] as PlayerState;
@@ -305,6 +312,7 @@ function endTurn(state: GameState, a: Extract<Action, { type: 'end_turn' }>): St
     newDevCards: [],
   });
   if (next.mode === 'expansion') next = afterEndTurn(next);
+  if (next.sea !== undefined) next = seaEndTurn(next);
   next = changePhase(next, 'roll', events);
   events.push({ type: 'turn_started', player: current });
   return { state: next, events };
@@ -313,6 +321,8 @@ function endTurn(state: GameState, a: Extract<Action, { type: 'end_turn' }>): St
 // ---------- entry point ----------
 
 function dispatch(state: GameState, a: Action): StepResult {
+  const sea = dispatchSea(state, a);
+  if (sea !== undefined) return sea;
   if (state.mode === 'expansion') {
     const x = dispatchExpansion(state, a);
     if (x !== undefined) return x;
@@ -388,6 +398,23 @@ function checkVictory(step: Step, actor: PlayerId): Step {
   return { state: next, events };
 }
 
+/** Sea module: roads and ships may have reached hidden hexes. */
+function seaReveal(step: Step, actor: PlayerId): Step {
+  if (step.state.sea === undefined || step.state.sea.hidden.length === 0) return step;
+  const events = [...step.events];
+  return { state: reveal(step.state, actor, events), events };
+}
+
+/** Sea module: pending gold picks hold play; a finished game drops them. */
+function seaAfter(step: Step): Step {
+  const { state } = step;
+  if (state.sea === undefined) return step;
+  if (state.phase === 'game_over')
+    return { ...step, state: withSea(state, { gold: [], academy: [] }) };
+  const events = [...step.events];
+  return { state: goldGate(state, events), events };
+}
+
 /** The single mutation path. Never mutates `state`; accepts untrusted input. */
 export function applyAction(state: GameState, action: Action | unknown): ApplyResult {
   const parsed = parseAction(action, topologyFor(state.board));
@@ -397,6 +424,7 @@ export function applyAction(state: GameState, action: Action | unknown): ApplyRe
   }
   const res = dispatch(state, parsed.action);
   if ('error' in res) return { ok: false, error: res.error };
-  const done = checkVictory(res, parsed.action.player);
+  const actor = parsed.action.player;
+  const done = seaAfter(checkVictory(seaReveal(res, actor), actor));
   return { ok: true, state: done.state, events: done.events };
 }

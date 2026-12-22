@@ -9,7 +9,8 @@ import {
   type Knight,
   type KnightLevel,
 } from './types';
-import { X, knightAt, knightsOf, reachable, vertexEmpty, withExp } from './util';
+import { X, knightAt, knightSpot, knightsOf, reachable, vertexEmpty, withExp } from './util';
+import { isHidden, isSeaHex, withSea } from '../sea/rules';
 
 type Of<T extends Action['type']> = Extract<Action, { type: T }>;
 
@@ -31,11 +32,7 @@ export function buildKnight(s: GameState, a: Of<'build_knight'>): StepResult {
   const bad = guard(s, a.player);
   if (bad) return bad;
   if (!vertexEmpty(s, a.vertex)) return fail('OCCUPIED', 'that intersection is taken');
-  if (
-    !(topologyFor(s.board).vertexEdges[a.vertex] as readonly number[]).some(
-      (e) => s.edges[e] === a.player,
-    )
-  )
+  if (!knightSpot(s, a.player, a.vertex))
     return fail('NOT_CONNECTED', 'a knight must stand next to one of your roads');
   if (countAt(s, a.player, 1) >= KNIGHTS_PER_LEVEL)
     return fail('NO_PIECES', 'no basic knights left');
@@ -187,11 +184,14 @@ export function chaseRobber(s: GameState, a: Of<'chase_robber'>): StepResult {
     return fail('EXPANSION_RULE', 'the robber is not next to this knight');
   if (a.hex === s.robber || a.hex < 0 || a.hex >= s.board.hexes.length)
     return fail('BAD_ROBBER_MOVE', 'robber must move to a different hex');
+  if (s.sea !== undefined && (isSeaHex(s, a.hex) || isHidden(s, a.hex)))
+    return fail('BAD_ROBBER_MOVE', 'the robber stays on known land');
   const events: GameEvent[] = [{ type: 'robber_moved', player: a.player, hex: a.hex }];
   let next = replace({ ...s, robber: a.hex, robberReturn: 'main' }, a.from, {
     ...k,
     active: false,
   });
+  if (next.sea !== undefined) next = withSea(next, { robbed: 'robber' });
   next = changePhase(
     next,
     stealVictims(next, a.hex, a.player).length > 0 ? 'steal' : 'main',

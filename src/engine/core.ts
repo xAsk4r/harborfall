@@ -1,5 +1,13 @@
 import { topologyFor } from './topology';
-import { TERRAIN_RESOURCE, handTotal, setAt } from './state';
+import { shipVictims } from './sea/rules';
+import {
+  PLAYER_COUNT,
+  TERRAIN_RESOURCE,
+  handTotal,
+  setAt,
+  setupPhaseFor,
+  setupSeat,
+} from './state';
 import {
   RESOURCES,
   type ErrorCode,
@@ -23,6 +31,7 @@ export const COST = {
   road: { wood: 1, brick: 1, wool: 0, grain: 0, ore: 0 },
   settlement: { wood: 1, brick: 1, wool: 1, grain: 1, ore: 0 },
   city: { wood: 0, brick: 0, wool: 0, grain: 2, ore: 3 },
+  ship: { wood: 1, brick: 0, wool: 1, grain: 0, ore: 0 },
   dev: { wood: 0, brick: 0, wool: 1, grain: 1, ore: 1 },
 } as const satisfies Record<string, Hand>;
 
@@ -48,6 +57,22 @@ export function withPlayer(state: GameState, id: PlayerId, p: PlayerState): Game
 export function changePhase(state: GameState, to: Phase, events: GameEvent[]): GameState {
   if (state.phase !== to) events.push({ type: 'phase_changed', from: state.phase, to });
   return { ...state, phase: to };
+}
+
+/** Closes one setup step (after its road or ship): the next seat, or the first roll. */
+export function advanceSetup(state: GameState, events: GameEvent[]): GameState {
+  const step = state.setup.step + 1;
+  const last = step >= PLAYER_COUNT * 2;
+  const seat = last ? 0 : setupSeat(step);
+  let next: GameState = {
+    ...state,
+    setup: { step, pendingRoadFrom: null },
+    current: seat,
+    ...(last ? { turnNumber: 1 } : {}),
+  };
+  next = changePhase(next, last ? 'roll' : setupPhaseFor(step), events);
+  events.push({ type: 'turn_started', player: seat });
+  return next;
 }
 
 /** Moves `cost` from the player's hand to the bank. */
@@ -79,6 +104,12 @@ export function stealVictims(state: GameState, hex: number, thief: PlayerId): Pl
   }
   return found.sort((a, b) => a - b);
 }
+
+/** Whom the mover may rob: buildings by the robber, or ships by the pirate if it moved last. */
+export const stealTargets = (state: GameState, thief: PlayerId): PlayerId[] =>
+  state.sea?.robbed === 'pirate'
+    ? shipVictims(state, state.sea.pirate, thief)
+    : stealVictims(state, state.robber, thief);
 
 /** Best bank ratio for giving `give`: 4, 3 with a generic harbor, 2 with the matching harbor. */
 export function bankRatio(state: GameState, id: PlayerId, give: Resource): number {

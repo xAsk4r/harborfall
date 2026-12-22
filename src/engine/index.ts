@@ -11,6 +11,7 @@ export {
   VICTORY_POINTS_TO_WIN,
 } from './state';
 export * from './expansion/index';
+export * from './sea/index';
 export { hashState, canonicalJson } from './hash';
 export { generateBoard, validateBoard } from './boardGen';
 export {

@@ -8,12 +8,23 @@ import type {
   Track,
 } from './expansion/types';
 import type { BoonId } from './expansion/progressCards';
+import type { SeaState } from './sea/types';
 
 export const RESOURCES = ['wood', 'brick', 'wool', 'grain', 'ore'] as const;
 export type Resource = (typeof RESOURCES)[number];
 export type Hand = Record<Resource, number>;
 
-export type Terrain = 'forest' | 'pasture' | 'fields' | 'hills' | 'mountains' | 'desert';
+export type Terrain =
+  | 'forest'
+  | 'pasture'
+  | 'fields'
+  | 'hills'
+  | 'mountains'
+  | 'desert'
+  /** Sea module only. `unknown` appears only in redacted views. */
+  | 'sea'
+  | 'gold'
+  | 'unknown';
 export type HarborType = 'generic' | Resource;
 export type DevCard = 'knight' | 'victory_point' | 'road_building' | 'year_of_plenty' | 'monopoly';
 
@@ -31,6 +42,8 @@ export type Phase =
   | 'main'
   /** Expansion only: a pending pillage / academy / relocation choice (see expansion/types). */
   | 'exp_choice'
+  /** Sea module only: players pick the resources their gold hexes owe. */
+  | 'gold'
   | 'game_over';
 
 export interface HexTile {
@@ -98,6 +111,8 @@ export interface GameState {
   readonly mode?: GameMode;
   /** Present only when mode is 'expansion'. */
   readonly exp?: ExpansionState;
+  /** Present only when the sea module is on. */
+  readonly sea?: SeaState;
 }
 
 export type GameMode = 'base' | 'expansion';
@@ -187,6 +202,23 @@ export type Action =
   | { readonly type: 'pillage_city'; readonly player: PlayerId; readonly vertex: number }
   | { readonly type: 'academy_pick'; readonly player: PlayerId; readonly resource: Resource }
   | { readonly type: 'relocate_knight'; readonly player: PlayerId; readonly vertex: number }
+  // ---- sea module ----
+  | { readonly type: 'place_setup_ship'; readonly player: PlayerId; readonly edge: number }
+  | { readonly type: 'build_ship'; readonly player: PlayerId; readonly edge: number }
+  | {
+      readonly type: 'move_ship';
+      readonly player: PlayerId;
+      readonly from: number;
+      readonly to: number;
+    }
+  | { readonly type: 'move_pirate'; readonly player: PlayerId; readonly hex: number }
+  | {
+      readonly type: 'chase_pirate';
+      readonly player: PlayerId;
+      readonly from: number;
+      readonly hex: number;
+    }
+  | { readonly type: 'pick_gold'; readonly player: PlayerId; readonly resource: Resource }
   | ({ readonly type: 'play_boon'; readonly player: PlayerId } & BoonPlay)
   | { readonly type: 'draw_boon'; readonly player: PlayerId; readonly track: Track }
   | { readonly type: 'discard_boon'; readonly player: PlayerId; readonly card: BoonId }
@@ -306,6 +338,30 @@ export type GameEvent =
   | { readonly type: 'largest_army_changed'; readonly holder: PlayerId | null }
   | { readonly type: 'game_won'; readonly player: PlayerId }
   // ---- expansion mode ----
+  // ---- sea module ----
+  | { readonly type: 'setup_ship_placed'; readonly player: PlayerId; readonly edge: number }
+  | { readonly type: 'ship_built'; readonly player: PlayerId; readonly edge: number }
+  | {
+      readonly type: 'ship_moved';
+      readonly player: PlayerId;
+      readonly from: number;
+      readonly to: number;
+    }
+  | { readonly type: 'pirate_moved'; readonly player: PlayerId; readonly hex: number }
+  | {
+      readonly type: 'hex_revealed';
+      readonly player: PlayerId;
+      readonly hex: number;
+      readonly terrain: Terrain;
+      readonly token: number | null;
+    }
+  | { readonly type: 'gold_picked'; readonly player: PlayerId; readonly resource: Resource }
+  | {
+      readonly type: 'island_bonus';
+      readonly player: PlayerId;
+      readonly island: string;
+      readonly points: number;
+    }
   | { readonly type: 'omen_rolled'; readonly face: OmenFace }
   | { readonly type: 'raiders_advanced'; readonly position: number }
   | {
@@ -457,7 +513,16 @@ export interface PublicPlayer {
   readonly knightsPlayed: number;
 }
 
-export interface PlayerView extends Omit<GameState, 'rng' | 'devDeck' | 'players' | 'exp'> {
+export interface PublicSea extends SeaState {
+  /** What the hidden hexes may still be, sorted so it says nothing about where. */
+  readonly hiddenPool: {
+    readonly terrains: readonly Terrain[];
+    readonly tokens: readonly number[];
+  };
+}
+
+export interface PlayerView extends Omit<GameState, 'rng' | 'devDeck' | 'players' | 'exp' | 'sea'> {
+  readonly sea?: PublicSea;
   /** Expansion public info: knights, levels, raiders, ramparts. Commodity hands are hidden. */
   readonly exp?: PublicExpansion;
   readonly myCommodities?: CommodityHand;

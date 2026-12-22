@@ -1,10 +1,12 @@
-import { anyRoadSpot, checkCity, checkRoad, checkSettlement } from './build';
+import { anyFreeSpot, checkCity, checkRoad, checkSettlement } from './build';
+import { seaLegal } from './sea/legal';
+import { edgeTouchesLand, isStartVertex, robberTargets } from './sea/rules';
 import {
   COST,
   bankRatio,
   canPay,
   player as pstate,
-  stealVictims,
+  stealTargets,
   vertexFreeForSettlement,
 } from './core';
 import { PLAYER_COUNT, emptyHand } from './state';
@@ -44,7 +46,10 @@ function discardChoices(hand: Hand, count: number): Hand[] {
 /** Every action `player` may legally take right now. */
 export function getLegalActions(state: GameState, player: PlayerId): Action[] {
   const base = baseLegalActions(state, player);
-  return state.mode === 'expansion' ? expansionLegal(state, player, base) : base;
+  const all = state.mode === 'expansion' ? expansionLegal(state, player, base) : base;
+  return state.sea === undefined || state.phase === 'game_over'
+    ? all
+    : seaLegal(state, player, all);
 }
 
 function baseLegalActions(state: GameState, player: PlayerId): Action[] {
@@ -72,12 +77,20 @@ function baseLegalActions(state: GameState, player: PlayerId): Action[] {
       const from = state.setup.pendingRoadFrom;
       if (from === null) {
         for (let v = 0; v < state.vertices.length; v++) {
-          if (vertexFreeForSettlement(state, v))
+          if (
+            vertexFreeForSettlement(state, v) &&
+            (state.sea === undefined || isStartVertex(state, v))
+          )
             out.push({ type: 'place_setup_settlement', player, vertex: v });
         }
       } else {
         for (const edge of topologyFor(state.board).vertexEdges[from] as readonly number[]) {
-          if (state.edges[edge] === null) out.push({ type: 'place_setup_road', player, edge });
+          if (
+            state.edges[edge] === null &&
+            (state.sea === undefined ||
+              (state.sea.ships[edge] === null && edgeTouchesLand(state, edge)))
+          )
+            out.push({ type: 'place_setup_road', player, edge });
         }
       }
       return out;
@@ -90,12 +103,10 @@ function baseLegalActions(state: GameState, player: PlayerId): Action[] {
       }
       return out;
     case 'move_robber':
-      for (let hex = 0; hex < state.board.hexes.length; hex++) {
-        if (hex !== state.robber) out.push({ type: 'move_robber', player, hex });
-      }
+      for (const hex of robberTargets(state)) out.push({ type: 'move_robber', player, hex });
       return out;
     case 'steal':
-      return stealVictims(state, state.robber, player).map((victim) => ({
+      return stealTargets(state, player).map((victim) => ({
         type: 'steal' as const,
         player,
         victim,
@@ -128,7 +139,7 @@ function devPlays(state: GameState, player: PlayerId, kinds: readonly DevCard[])
   for (const kind of kinds) {
     if (!me.devCards.includes(kind)) continue;
     if (kind === 'knight') out.push({ type: 'play_knight', player });
-    if (kind === 'road_building' && me.piecesLeft.road > 0 && anyRoadSpot(state, player))
+    if (kind === 'road_building' && anyFreeSpot(state, player))
       out.push({ type: 'play_road_building', player });
     if (kind === 'monopoly')
       for (const resource of RESOURCES) out.push({ type: 'play_monopoly', player, resource });

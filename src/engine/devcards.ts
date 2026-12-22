@@ -1,4 +1,5 @@
-import { anyRoadSpot } from './build';
+import { anyFreeSpot } from './build';
+import { shipsLeft } from './sea/rules';
 import { updateLargestArmy } from './awards';
 import {
   COST,
@@ -79,8 +80,9 @@ export function playKnight(state: GameState, a: Of<'play_knight'>): StepResult {
 export function playRoadBuilding(state: GameState, a: Of<'play_road_building'>): StepResult {
   const bad = gate(state, a.player, 'road_building', ['main']);
   if (bad) return bad;
-  const left = player(state, a.player).piecesLeft.road;
-  if (left <= 0 || !anyRoadSpot(state, a.player))
+  const ships = state.sea === undefined ? 0 : shipsLeft(state, a.player);
+  const left = player(state, a.player).piecesLeft.road + ships;
+  if (left <= 0 || !anyFreeSpot(state, a.player))
     return fail('DEV_CARD_RULE', 'no road can be placed');
   const events: GameEvent[] = [];
   const next = changePhase(

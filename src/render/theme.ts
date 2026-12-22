@@ -98,6 +98,10 @@ export const DEFAULT_THEME: Theme = {
     fields: { base: 0xe3b745, light: 0xf2d27a, dark: 0xb98d2a, accent: 0x9c6f1c },
     hills: { base: 0xc0643a, light: 0xdc8a5c, dark: 0x8f4526, accent: 0xe9c8a8 },
     mountains: { base: 0x8a8f99, light: 0xb3b7bf, dark: 0x5d626b, accent: 0xf7f9fb },
+    // sea module (drawn properly in Phase 13)
+    sea: { base: 0x1f5f8b, light: 0x3a7fae, dark: 0x154563, accent: 0x9ad0ec },
+    gold: { base: 0xd9a520, light: 0xf2c94c, dark: 0x9c7412, accent: 0xfff0b3 },
+    unknown: { base: 0x7d8a93, light: 0x9aa7b0, dark: 0x5b6770, accent: 0xd5dde2 },
     desert: { base: 0xdcc48e, light: 0xeedcae, dark: 0xb89d63, accent: 0x5f8a4a },
   },
   token: { face: 0xf4ead2, rim: 0xb9a57c, ink: 0x2b2118, hot: 0xb3261e, radius: 0.3 },

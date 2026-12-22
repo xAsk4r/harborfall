@@ -94,6 +94,9 @@ export function validateBoard(board: Board): string[] {
     hills: 3,
     mountains: 3,
     desert: 1,
+    sea: 0,
+    gold: 0,
+    unknown: 0,
   };
   for (const t of Object.keys(expected) as Terrain[]) {
     if (count(terrains, t) !== expected[t]) problems.push(`terrain count ${t}`);

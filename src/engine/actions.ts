@@ -224,6 +224,33 @@ export function parseAction(raw: unknown, topo: Topology = TOPOLOGY): ParseResul
       if (!isIntIn(vertex, size.vertex)) return bad('vertex out of range');
       return { ok: true, action: { type: raw['type'], player, vertex } };
     }
+    case 'place_setup_ship':
+    case 'build_ship': {
+      const edge = raw['edge'];
+      if (!isIntIn(edge, size.edge)) return bad('edge out of range');
+      return { ok: true, action: { type: raw['type'], player, edge } };
+    }
+    case 'move_ship': {
+      const { from, to } = raw;
+      if (!isIntIn(from, size.edge) || !isIntIn(to, size.edge)) return bad('edge out of range');
+      return { ok: true, action: { type: 'move_ship', player, from, to } };
+    }
+    case 'move_pirate': {
+      const hex = raw['hex'];
+      if (!isIntIn(hex, size.hex)) return bad('hex out of range');
+      return { ok: true, action: { type: 'move_pirate', player, hex } };
+    }
+    case 'chase_pirate': {
+      const { from, hex } = raw;
+      if (!isIntIn(from, size.vertex)) return bad('vertex out of range');
+      if (!isIntIn(hex, size.hex)) return bad('hex out of range');
+      return { ok: true, action: { type: 'chase_pirate', player, from, hex } };
+    }
+    case 'pick_gold': {
+      const resource = raw['resource'];
+      if (!isResource(resource)) return bad('resource expected');
+      return { ok: true, action: { type: 'pick_gold', player, resource } };
+    }
     default:
       return bad('unknown action type');
   }

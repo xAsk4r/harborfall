@@ -9,27 +9,32 @@ export const LARGEST_ARMY_MIN = 3;
 /** Longest trail of the player's roads: no edge reused, loops allowed, blocked by enemy buildings. */
 export function longestRoadLength(state: GameState, p: PlayerId): number {
   const used: boolean[] = state.edges.map(() => false);
+  // with the sea module ships count too; without it every own piece is a road
+  const ships = state.sea?.ships;
+  const kind = (e: number): 'road' | 'ship' | null =>
+    state.edges[e] === p ? 'road' : ships?.[e] === p ? 'ship' : null;
   let best = 0;
-  const walk = (v: number, len: number): void => {
+  const walk = (v: number, len: number, last: 'road' | 'ship' | null): void => {
     best = Math.max(best, len);
     const b = state.vertices[v];
     if (len > 0 && b !== null && b !== undefined && b.owner !== p) return; // cannot pass through
     if (len > 0 && state.exp?.knights.some((k) => k.vertex === v && k.owner !== p)) return;
     for (const e of topologyFor(state.board).vertexEdges[v] as readonly number[]) {
-      if (state.edges[e] !== p || used[e]) continue;
+      const type = kind(e);
+      if (type === null || used[e]) continue;
+      // road and ship join only at an own building
+      if (last !== null && type !== last && state.vertices[v]?.owner !== p) continue;
       used[e] = true;
       const [a, c] = topologyFor(state.board).edgeVertices[e] as readonly [number, number];
-      walk(a === v ? c : a, len + 1);
+      walk(a === v ? c : a, len + 1, type);
       used[e] = false;
     }
   };
   for (let v = 0; v < state.vertices.length; v++) {
     if (
-      (topologyFor(state.board).vertexEdges[v] as readonly number[]).some(
-        (e) => state.edges[e] === p,
-      )
+      (topologyFor(state.board).vertexEdges[v] as readonly number[]).some((e) => kind(e) !== null)
     )
-      walk(v, 0);
+      walk(v, 0, null);
   }
   return best;
 }

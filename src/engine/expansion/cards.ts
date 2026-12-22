@@ -1,5 +1,14 @@
 import { updateLongestRoad } from '../awards';
-import { anyRoadSpot } from '../build';
+import { anyFreeSpot, anyRoadSpot } from '../build';
+import {
+  isHidden,
+  isSeaHex,
+  pirateTargets,
+  shipVictims,
+  shipsLeft,
+  touchesRoute,
+  withSea,
+} from '../sea/rules';
 import { changePhase, stealVictims, type StepResult } from '../core';
 import { topologyFor } from '../topology';
 import { TERRAIN_RESOURCE, setAt, victoryPoints } from '../state';
@@ -114,7 +123,14 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
       const [h1, h2] = a.hexes;
       const t1 = s.board.hexes[h1]?.token ?? null;
       const t2 = s.board.hexes[h2]?.token ?? null;
-      if (h1 === h2 || t1 === null || t2 === null || t1 === t2)
+      if (
+        h1 === h2 ||
+        t1 === null ||
+        t2 === null ||
+        t1 === t2 ||
+        isHidden(s, h1) ||
+        isHidden(s, h2)
+      )
         return no('choose two numbered hexes with different numbers');
       if (FIXED_TOKENS.includes(t1) || FIXED_TOKENS.includes(t2))
         return no('2, 12, 6 and 8 cannot be moved');
@@ -152,8 +168,16 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
       return next;
     }
     case 'paved_way':
-      if (me.piecesLeft.road <= 0 || !anyRoadSpot(s, p)) return no('nowhere to build a road');
-      return changePhase({ ...s, freeRoads: 2 }, 'road_building', events);
+      if ((me.piecesLeft.road <= 0 && s.sea === undefined) || !anyFreeSpot(s, p))
+        return no('nowhere to build a road');
+      return changePhase(
+        {
+          ...s,
+          freeRoads: s.sea === undefined ? 2 : Math.min(2, me.piecesLeft.road + shipsLeft(s, p)),
+        },
+        'road_building',
+        events,
+      );
     case 'forge_master': {
       const vs = a.vertices;
       if (vs.length < 1 || vs.length > 2 || new Set(vs).size !== vs.length)
@@ -211,7 +235,12 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
       return withExp(s, { turnFx: { ...x.turnFx, winds: [...allCards] } });
     case 'caravan': {
       const hex = s.board.hexes[a.hex];
-      if (hex === undefined || hex.terrain === 'desert' || !touchesMine(s, p, a.hex))
+      if (
+        hex === undefined ||
+        TERRAIN_RESOURCE[hex.terrain] === null ||
+        isHidden(s, a.hex) ||
+        !touchesMine(s, p, a.hex)
+      )
         return no('the caravan goes on a producing hex next to your settlement or city');
       if (x.caravan?.owner === p && x.caravan.hex === a.hex)
         return no('your caravan is already there');
@@ -220,10 +249,23 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
     }
     case 'tax_collector': {
       if (!x.attacked) return no('the robber is locked until the first attack');
+      // hidden first: the refusal must not depend on what the hex is
+      if (s.sea !== undefined && isHidden(s, a.hex))
+        return no('the robber stays on known land', 'BAD_ROBBER_MOVE');
+      if (s.sea !== undefined && isSeaHex(s, a.hex)) {
+        // a sea hex sends the pirate instead: a card from every ship owner beside it
+        if (!pirateTargets(s).includes(a.hex))
+          return no('the pirate must sail to another sea hex', 'BAD_ROBBER_MOVE');
+        events.push({ type: 'pirate_moved', player: p, hex: a.hex });
+        let next: GameState = withSea(s, { pirate: a.hex, robbed: 'pirate' });
+        for (const v of shipVictims(next, a.hex, p)) next = stealOne(next, p, v, events);
+        return next;
+      }
       if (a.hex === s.robber || a.hex < 0 || a.hex >= s.board.hexes.length)
         return no('robber must move to a different hex', 'BAD_ROBBER_MOVE');
       events.push({ type: 'robber_moved', player: p, hex: a.hex });
       let next: GameState = { ...s, robber: a.hex };
+      if (next.sea !== undefined) next = withSea(next, { robbed: 'robber' });
       for (const v of stealVictims(next, a.hex, p)) next = stealOne(next, p, v, events);
       return next;
     }
@@ -259,11 +301,7 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
     case 'palace_plot': {
       const foe = knightAt(s, a.vertex);
       if (foe === null || foe.owner === p) return no('choose an opponent knight');
-      if (
-        !(topologyFor(s.board).vertexEdges[a.vertex] as readonly number[]).some(
-          (e) => s.edges[e] === p,
-        )
-      )
+      if (!touchesRoute(s, p, a.vertex))
         return no('the knight must stand next to one of your roads', 'NOT_CONNECTED');
       const off = withExp(s, { knights: x.knights.filter((k) => k.vertex !== a.vertex) });
       return updateLongestRoad(displace(off, p, foe, a.vertex, events), events);
@@ -284,8 +322,10 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
       };
       next = updateLongestRoad(next, events);
       // your own road may be rebuilt for free (the spot it left counts)
-      if (owner === p && anyRoadSpot(next, p))
+      if (owner === p && anyRoadSpot(next, p)) {
+        if (next.sea !== undefined) next = withSea(next, { roadsOnly: true });
         next = changePhase({ ...next, freeRoads: 1 }, 'road_building', events);
+      }
       return next;
     }
     case 'rally': {

@@ -14,6 +14,7 @@ import {
   hashState,
   viewFor,
   BOONS,
+  MAP_IDS,
   type Action,
 } from '../src/engine';
 
@@ -25,7 +26,10 @@ const GAMES = arg('games', 1000);
 const SEED = arg('seed', 1);
 const modeIdx = process.argv.indexOf('--mode');
 const MODE = modeIdx >= 0 && process.argv[modeIdx + 1] === 'expansion' ? 'expansion' : 'base';
-const TURN_CAP = arg('cap', MODE === 'expansion' ? 600 : 500);
+const mapIdx = process.argv.indexOf('--map');
+const MAP = mapIdx >= 0 ? process.argv[mapIdx + 1] : undefined;
+if (MAP !== undefined && !MAP_IDS.includes(MAP)) throw new Error(`unknown map ${MAP}`);
+const TURN_CAP = arg('cap', MAP !== undefined ? 800 : MODE === 'expansion' ? 600 : 500);
 let digest = 0;
 /** How often each rule fired across all games: shows the simulation exercises the rules. */
 const tally: Record<string, number> = {};
@@ -47,7 +51,7 @@ function foldHash(acc: number, h: string): number {
 }
 
 function playGame(seed: number): Result {
-  let s = MODE === 'expansion' ? createGame({ seed, mode: 'expansion' }) : createGame({ seed });
+  let s = createGame({ seed, mode: MODE, ...(MAP !== undefined ? { map: MAP } : {}) });
   const bots = [0, 1, 2, 3].map(() => createRandomBot());
   const rngs = [0, 1, 2, 3].map((p) => createBotRng(seed * 31 + p + 1));
   let actions = 0;
@@ -144,7 +148,7 @@ const avg = (xs: Result[], k: 'turns' | 'actions') =>
 console.log(
   `games: ${GAMES} (seeds ${SEED}..${SEED + GAMES - 1}), time ${((Date.now() - t0) / 1000).toFixed(1)}s`,
 );
-console.log(`mode: ${MODE}; state digest: ${(digest >>> 0).toString(16)}`);
+console.log(`mode: ${MODE}; map: ${MAP ?? 'none'}; state digest: ${(digest >>> 0).toString(16)}`);
 console.log(`completed (a player won): ${done.length}`);
 console.log(
   `hit ${TURN_CAP}-turn cap: ${capped.length} (${((capped.length / GAMES) * 100).toFixed(1)}%)`,
@@ -175,5 +179,14 @@ const rules =
         'monopoly_taken',
         'resources_gained',
       ];
+if (MAP !== undefined)
+  rules.push(
+    'ship_built',
+    'ship_moved',
+    'pirate_moved',
+    'hex_revealed',
+    'gold_picked',
+    'island_bonus',
+  );
 console.log('rule coverage (event counts): ' + rules.map((k) => `${k}=${tally[k] ?? 0}`).join(' '));
 process.exitCode = problems.length > 0 ? 1 : 0;
