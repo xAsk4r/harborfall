@@ -167,16 +167,18 @@ export function reach(net: Net, w: Weights): Reach {
       for (const e of topo.vertexEdges[v] as readonly number[]) {
         const [a, b] = topo.edgeVertices[e] as readonly [number, number];
         const u = a === v ? b : a;
-        const go = (next: number, own: boolean, can: boolean, piece: Piece): void => {
-          if (kind !== HUB && kind !== next) return;
-          if (own) push(u * 3 + next, c, first[state] as Step | null);
-          else if (can) {
-            const extra = piece === 'ship' && pirate[e] ? w.sea.pirateCost : 0;
-            push(u * 3 + next, c + 1 + extra, (first[state] as Step | null) ?? { edge: e, piece });
+        // a piece leaves by its own kind, or either kind from a building
+        if (kind !== SHIP) {
+          if (net.edges[e] === net.me) push(u * 3 + ROAD, c, first[state] as Step | null);
+          else if (land[e]) push(u * 3 + ROAD, c + 1, first[state] ?? { edge: e, piece: 'road' });
+        }
+        if (kind !== ROAD) {
+          if (net.ships[e] === net.me) push(u * 3 + SHIP, c, first[state] as Step | null);
+          else if (water[e]) {
+            const extra = pirate[e] ? w.sea.pirateCost : 0;
+            push(u * 3 + SHIP, c + 1 + extra, first[state] ?? { edge: e, piece: 'ship' });
           }
-        };
-        go(ROAD, net.edges[e] === net.me, land[e] as boolean, 'road');
-        go(SHIP, net.ships[e] === net.me, water[e] as boolean, 'ship');
+        }
       }
     }
   }
