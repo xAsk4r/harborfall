@@ -2,7 +2,7 @@ import {
   COMMODITIES,
   RESOURCES,
   TERRAIN_RESOURCE,
-  TOPOLOGY,
+  topologyFor,
   TRACKS,
   type Action,
   type BoonId,
@@ -59,7 +59,7 @@ function commodityPips(view: PlayerView, t: Track): number {
   let n = 0;
   view.vertices.forEach((b, v) => {
     if (b === null || b.owner !== view.viewer) return;
-    for (const h of TOPOLOGY.vertexHexes[v] as readonly number[]) {
+    for (const h of topologyFor(view.board).vertexHexes[v] as readonly number[]) {
       const hex = view.board.hexes[h];
       if (hex?.terrain === COM_TERRAIN[TRACK_COM[t]])
         n += (PIPS[hex.token ?? 0] ?? 0) * (b.kind === 'city' ? 1 : 0.4);
@@ -128,7 +128,7 @@ function swapGain(view: PlayerView, h1: number, h2: number, w: Weights): number 
     const res = TERRAIN_RESOURCE[view.board.hexes[h]?.terrain ?? 'desert'];
     if (res === null) return 0;
     let g = 0;
-    for (const v of verts(h)) {
+    for (const v of verts(view, h)) {
       const b = view.vertices[v];
       if (b === null || b === undefined) continue;
       const d =
@@ -263,7 +263,7 @@ function boonValue(view: PlayerView, c: Ctx, a: Play, lack: Hand): number {
 function vertexPipsAtHex(view: PlayerView, hex: number): number {
   const tok = view.board.hexes[hex]?.token ?? 0;
   let n = 0;
-  for (const v of verts(hex)) {
+  for (const v of verts(view, hex)) {
     const b = view.vertices[v];
     if (b?.owner === view.viewer) n += (PIPS[tok] ?? 0) * (b.kind === 'city' ? 2 : 1);
   }
@@ -284,7 +284,7 @@ function fate(view: PlayerView, legal: readonly Action[], w: Weights): Action | 
       if (hex.token !== total || h === view.robber) return;
       const res = TERRAIN_RESOURCE[hex.terrain];
       if (res === null) return;
-      for (const v of verts(h)) {
+      for (const v of verts(view, h)) {
         const b = view.vertices[v];
         if (b === null || b === undefined) continue;
         const d = w.resource[res] * (b.kind === 'city' ? 2 : 1);
@@ -349,7 +349,7 @@ export function expansionMain(
   }
 
   // the robber sits on one of our hexes and a knight can chase it away
-  const onMine = verts(view.robber).some((v) => view.vertices[v]?.owner === me);
+  const onMine = verts(view, view.robber).some((v) => view.vertices[v]?.owner === me);
   if (onMine) {
     const chase = best(of(legal, 'chase_robber'), (a) => robberScore(view, a.hex, w));
     if (chase !== undefined && chase.v > 0) return chase.x;
@@ -382,7 +382,7 @@ export function expansionMain(
 function knightSpot(view: PlayerView, v: number, c: Ctx): number {
   const free = view.vertices[v] === null;
   const spot = vertexScore(view, v, c.w, c.mine, c.pips);
-  const robberNear = verts(view.robber).includes(v) ? 2 : 0;
+  const robberNear = verts(view, view.robber).includes(v) ? 2 : 0;
   return (free ? spot : 0) * 0.3 + robberNear;
 }
 
@@ -456,7 +456,7 @@ export function expansionPrompt(
         of(legal, 'relocate_knight'),
         (a) =>
           vertexScore(view, a.vertex, w, c.mine, c.pips) +
-          (verts(view.robber).includes(a.vertex) ? 1 : 0),
+          (verts(view, view.robber).includes(a.vertex) ? 1 : 0),
       )?.x;
     case 'academy_pick':
       return best(of(legal, 'academy_pick'), (a) => lack[a.resource] * 10 + w.resource[a.resource])

@@ -79,8 +79,10 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
     const d = roadDistances(view, [target]);
     // an unreachable target scores -Infinity for every edge, so fall back to the first edge
     return (
-      maxBy(edges, (a) => -Math.min(d[ends(a.edge)[0]] as number, d[ends(a.edge)[1]] as number))
-        ?.edge ?? edges[0]?.edge
+      maxBy(
+        edges,
+        (a) => -Math.min(d[ends(view, a.edge)[0]] as number, d[ends(view, a.edge)[1]] as number),
+      )?.edge ?? edges[0]?.edge
     );
   }
 
@@ -88,8 +90,8 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
     const roads = of(legal, 'place_setup_road');
     const from = view.setup.pendingRoadFrom as number;
     const value = (edge: number): number => {
-      const far = ends(edge).find((v) => v !== from) as number;
-      const spots = nbrs(far).filter((v) => v !== from && isFree(view, v));
+      const far = ends(view, edge).find((v) => v !== from) as number;
+      const spots = nbrs(view, far).filter((v) => v !== from && isFree(view, v));
       return Math.max(-1, ...spots.map((v) => vertexScore(view, v, w, c.mine, c.pips)));
     };
     return maxBy(roads, (a) => value(a.edge)) as Action;
@@ -101,7 +103,7 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
 
   /** True if the robber currently sits on one of the viewer's producing hexes. */
   const robbedMe = (view: PlayerView): boolean =>
-    verts(view.robber).some((v) => view.vertices[v]?.owner === view.viewer) &&
+    verts(view, view.robber).some((v) => view.vertices[v]?.owner === view.viewer) &&
     (view.board.hexes[view.robber]?.token ?? 0) > 0;
 
   function mainTurn(view: PlayerView, legal: readonly Action[], c: Ctx): Action {

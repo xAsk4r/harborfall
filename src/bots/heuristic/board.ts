@@ -1,7 +1,7 @@
 import {
   RESOURCES,
   TERRAIN_RESOURCE,
-  TOPOLOGY,
+  topologyFor,
   type Hand,
   type PlayerId,
   type PlayerView,
@@ -25,18 +25,21 @@ export const PIPS: Readonly<Record<number, number>> = {
 
 export const zero = (): Hand => ({ wood: 0, brick: 0, wool: 0, grain: 0, ore: 0 });
 export const total = (h: Hand): number => RESOURCES.reduce((n, r) => n + h[r], 0);
-export const verts = (h: number): readonly number[] => TOPOLOGY.hexVertices[h] as readonly number[];
-export const nbrs = (v: number): readonly number[] =>
-  TOPOLOGY.vertexNeighbors[v] as readonly number[];
-export const vEdges = (v: number): readonly number[] =>
-  TOPOLOGY.vertexEdges[v] as readonly number[];
-export const ends = (e: number): readonly [number, number] =>
-  TOPOLOGY.edgeVertices[e] as readonly [number, number];
+type Boarded = Pick<PlayerView, 'board'>;
+
+export const verts = (view: Boarded, h: number): readonly number[] =>
+  topologyFor(view.board).hexVertices[h] as readonly number[];
+export const nbrs = (view: Boarded, v: number): readonly number[] =>
+  topologyFor(view.board).vertexNeighbors[v] as readonly number[];
+export const vEdges = (view: Boarded, v: number): readonly number[] =>
+  topologyFor(view.board).vertexEdges[v] as readonly number[];
+export const ends = (view: Boarded, e: number): readonly [number, number] =>
+  topologyFor(view.board).edgeVertices[e] as readonly [number, number];
 
 /** Pips each resource would give a settlement on vertex `v`. */
 export function vertexPips(view: PlayerView, v: number): Hand {
   const out = zero();
-  for (const h of TOPOLOGY.vertexHexes[v] as readonly number[]) {
+  for (const h of topologyFor(view.board).vertexHexes[v] as readonly number[]) {
     const hex = view.board.hexes[h];
     const r = hex ? TERRAIN_RESOURCE[hex.terrain] : null;
     if (r !== null && hex?.token) out[r] += PIPS[hex.token] ?? 0;
@@ -84,7 +87,7 @@ export function robberScore(view: PlayerView, hex: number, w: Weights): number {
   const tok = view.board.hexes[hex]?.token;
   const pip = tok ? (PIPS[tok] ?? 0) : 0;
   let s = 0;
-  for (const v of verts(hex)) {
+  for (const v of verts(view, hex)) {
     const b = view.vertices[v];
     if (b === null || b === undefined) continue;
     const mult = b.kind === 'city' ? 2 : 1;
@@ -115,7 +118,7 @@ export function ratioFor(view: PlayerView, give: Resource): number {
 }
 
 export const isFree = (view: PlayerView, v: number): boolean =>
-  view.vertices[v] === null && nbrs(v).every((n) => view.vertices[n] === null);
+  view.vertices[v] === null && nbrs(view, v).every((n) => view.vertices[n] === null);
 
 /** Weighted quality of a settlement spot (see Weights). */
 export function vertexScore(
@@ -157,7 +160,7 @@ export function roadDistances(view: PlayerView, starts: readonly number[]): numb
   for (const s of starts) dist[s] = 0;
   for (let changed = true; changed;) {
     changed = false;
-    TOPOLOGY.edgeVertices.forEach(([a, b], e) => {
+    topologyFor(view.board).edgeVertices.forEach(([a, b], e) => {
       const owner = view.edges[e];
       if (owner !== null && owner !== me) return;
       const cost = owner === me ? 0 : 1;
@@ -185,7 +188,7 @@ export function myNetwork(view: PlayerView): number[] {
   view.vertices.forEach((b, v) => {
     const blocked = b !== null && b.owner !== me;
     if (blocked) return;
-    if (b !== null || vEdges(v).some((e) => view.edges[e] === me)) out.push(v);
+    if (b !== null || vEdges(view, v).some((e) => view.edges[e] === me)) out.push(v);
   });
   return out;
 }

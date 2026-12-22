@@ -1,7 +1,7 @@
 import {
   RESOURCES,
   TERRAIN_RESOURCE,
-  TOPOLOGY,
+  topologyFor,
   TRACKS,
   longestRoadLength,
   victoryPoints,
@@ -64,6 +64,7 @@ const COM_RES = { forest: 'scroll', pasture: 'fabric', mountains: 'ingot' } as c
 function worth(s: GameState, p: PlayerId, e: EvalWeights): number {
   const pl = s.players[p];
   if (pl === undefined) return 0;
+  const topo = topologyFor(s.board);
   let score = e.vp * victoryPoints(s, p);
 
   // production: pips under the player's pieces
@@ -71,7 +72,7 @@ function worth(s: GameState, p: PlayerId, e: EvalWeights): number {
   s.vertices.forEach((b, v) => {
     if (b === null || b.owner !== p) return;
     const mult = b.kind === 'city' ? 2 : 1;
-    for (const h of TOPOLOGY.vertexHexes[v] as readonly number[]) {
+    for (const h of topo.vertexHexes[v] as readonly number[]) {
       const hex = s.board.hexes[h];
       if (hex === undefined || hex.token === null || h === s.robber) continue;
       const res = TERRAIN_RESOURCE[hex.terrain];
@@ -85,7 +86,7 @@ function worth(s: GameState, p: PlayerId, e: EvalWeights): number {
   const kinds = new Set<string>();
   s.vertices.forEach((b, v) => {
     if (b === null || b.owner !== p) return;
-    for (const h of TOPOLOGY.vertexHexes[v] as readonly number[]) {
+    for (const h of topo.vertexHexes[v] as readonly number[]) {
       const hex = s.board.hexes[h];
       const r = hex === undefined ? null : TERRAIN_RESOURCE[hex.terrain];
       if (r !== null && hex?.token !== null) kinds.add(r);
@@ -98,9 +99,9 @@ function worth(s: GameState, p: PlayerId, e: EvalWeights): number {
   let spots = 0;
   for (let v = 0; v < s.vertices.length; v++) {
     if (s.vertices[v] !== null) continue;
-    const nb = TOPOLOGY.vertexNeighbors[v] as readonly number[];
+    const nb = topo.vertexNeighbors[v] as readonly number[];
     if (nb.some((n) => s.vertices[n] !== null)) continue;
-    if ((TOPOLOGY.vertexEdges[v] as readonly number[]).some((ed) => s.edges[ed] === p)) spots++;
+    if ((topo.vertexEdges[v] as readonly number[]).some((ed) => s.edges[ed] === p)) spots++;
   }
   score += e.spot * Math.min(spots, 3);
 
