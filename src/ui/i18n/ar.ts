@@ -203,6 +203,8 @@ export const ar = {
   'trade.counterTitle': 'عرض مضاد من {name}: تعطي {give} مقابل {want}',
   'trade.confirmWith': 'أتمّ الصفقة مع {name}',
   'trade.cancel': 'ألغِ العرض',
+  'trade.ownCounter': 'اكتب عرضك المضاد',
+  'trade.sendCounter': 'أرسل العرض المضاد',
   'trade.incomingTitle': '{name} يعرض عليك صفقة',
   'trade.incoming': 'يعطيك {give} مقابل {want}',
   'trade.accept': 'أوافق',

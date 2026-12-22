@@ -159,7 +159,10 @@ export function createHeuristicBot(options: HeuristicOptions = {}): Bot {
       const goal = pickGoal(c);
       const after: Hand = { ...hand };
       for (const r of RESOURCES) after[r] += t.want[r] - t.give[r];
-      const good = goal !== null && missingCount(goal.cost, after) < missingCount(goal.cost, hand);
+      // its own terms: an acceptance is honoured. Only someone else's counter is weighed again.
+      const good =
+        !t.countered ||
+        (goal !== null && missingCount(goal.cost, after) < missingCount(goal.cost, hand));
       const best = good ? maxBy(deals, (a) => -publicVp(view, a.partner)) : undefined;
       return best ?? of(legal, 'cancel_trade')[0] ?? end;
     }

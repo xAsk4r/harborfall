@@ -492,12 +492,20 @@ export interface IncomingModel {
   readonly wantCom?: CommodityHand | undefined;
   readonly canAccept: boolean;
   readonly counters: readonly { give: Hand; want: Hand }[];
+  /** What the viewer holds; present when they may still counter this offer. */
+  readonly own?: { readonly hand: Hand; readonly commodities?: CommodityHand | undefined };
 }
 
 /** A bot's offer to the human: accept, reject, or pick one of the legal counter-offers. */
 export function incomingTradeDialog(
   m: IncomingModel,
-  cb: { accept(): void; reject(): void; counter(i: number): void },
+  cb: {
+    accept(): void;
+    reject(): void;
+    counter(i: number): void;
+    /** Returns a message when the engine refuses the terms. */
+    custom(give: Hand, want: Hand, giveCom: CommodityHand, wantCom: CommodityHand): string | null;
+  },
 ): Modal {
   const modal = new Modal(t('trade.incomingTitle', { name: playerName(m.from) }));
   modal.body.append(
@@ -528,7 +536,75 @@ export function incomingTradeDialog(
       ),
     );
   });
+  if (m.own !== undefined) modal.body.append(counterBuilder(m.own, cb.custom));
   return modal;
+}
+
+/** Any terms the player likes. `give` and `want` in the result are from the proposer's side. */
+function counterBuilder(
+  own: NonNullable<IncomingModel['own']>,
+  send: (give: Hand, want: Hand, giveCom: CommodityHand, wantCom: CommodityHand) => string | null,
+): HTMLElement {
+  const mine = { res: zeroHand(), com: zeroCom() };
+  const theirs = { res: zeroHand(), com: zeroCom() };
+  const box = h('details', { cls: 'counter-own' });
+  const rows = h('div');
+  const error = h('p', { cls: 'error', attrs: { role: 'alert' } });
+  const side = (mineSide: boolean) => {
+    const to = mineSide ? mine : theirs;
+    const other = mineSide ? theirs : mine;
+    const res = RESOURCES.map((r) =>
+      stepper(r, to.res[r], mineSide ? own.hand[r] : 9, (n) => {
+        to.res = { ...to.res, [r]: n };
+        if (n > 0) other.res = { ...other.res, [r]: 0 };
+        render();
+      }),
+    );
+    const held = own.commodities;
+    const com =
+      held === undefined
+        ? []
+        : COMS.map((c) =>
+            stepper(c, to.com[c], mineSide ? held[c] : 9, (n) => {
+              to.com = { ...to.com, [c]: n };
+              if (n > 0) other.com = { ...other.com, [c]: 0 };
+              render();
+            }),
+          );
+    return h('div', { cls: mineSide ? 'want' : 'give' }, ...res, ...com);
+  };
+  const render = () => {
+    const focus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement.dataset['focusKey']
+        : undefined;
+    clear(rows);
+    const mineEl = side(true);
+    const theirsEl = side(false);
+    rows.append(
+      h('h3', { text: t('trade.give') }),
+      mineEl,
+      h('h3', { text: t('trade.get') }),
+      theirsEl,
+    );
+    if (focus) rows.querySelector<HTMLElement>(`[data-focus-key="${focus}"]`)?.focus();
+  };
+  render();
+  box.append(
+    h('summary', { text: t('trade.ownCounter'), attrs: { 'data-act': 'own-counter' } }),
+    rows,
+    error,
+    button(
+      t('trade.sendCounter'),
+      () => {
+        // the proposer gives what I ask for, and wants what I offer
+        error.textContent = send(theirs.res, mine.res, theirs.com, mine.com) ?? '';
+      },
+      'btn primary',
+      { attrs: { 'data-act': 'send-counter' } },
+    ),
+  );
+  return box;
 }
 
 // ---------- victory ----------

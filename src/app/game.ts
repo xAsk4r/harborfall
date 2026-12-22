@@ -95,7 +95,15 @@ import {
 } from './save';
 import { scoreParts } from './score';
 import { buildStats } from './stats';
-import { handKey, intentOf, nextSteps, stepKey, type IntentId, type Step } from './intent';
+import {
+  handKey,
+  intentOf,
+  nextSteps,
+  stepKey,
+  type IntentId,
+  type Step,
+  keepOffer,
+} from './intent';
 
 const zeroCom = () => ({ fabric: 0, ingot: 0, scroll: 0 });
 
@@ -386,7 +394,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
           legal,
           rngs[actor] as BotRng,
         );
-        commit(d.action);
+        commit(keepOffer(d.action, state.current, human));
       }
       await pending;
     } finally {
@@ -714,6 +722,14 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
             wantCom: tr.wantCom,
             canAccept: legal.some((a) => a.type === 'accept_trade'),
             counters: counters.map((c) => ({ give: c.give, want: c.want })),
+            ...(tr.countered
+              ? {}
+              : {
+                  own: {
+                    hand: (state.players[human] as GameState['players'][number]).hand,
+                    commodities: state.exp?.commodities[human],
+                  },
+                }),
           },
           {
             accept: () => {
@@ -729,6 +745,21 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
               if (!c) return;
               closeAuto();
               afterHuman(commit(c));
+            },
+            custom: (give, want, giveCom, wantCom) => {
+              const some = (h: CommodityHand) => Object.values(h).some((n) => n > 0);
+              const err = commit({
+                type: 'counter_trade',
+                player: human,
+                give,
+                want,
+                ...(some(giveCom) ? { giveCom } : {}),
+                ...(some(wantCom) ? { wantCom } : {}),
+              });
+              if (err) return errorText(err.code);
+              closeAuto();
+              void run();
+              return null;
             },
           },
         ),
