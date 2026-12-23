@@ -364,3 +364,7 @@
   font-size: 22px;
   opacity: 0.4;
 }
+.tb-seat-roll[data-n='6'],
+.tb-seat-roll[data-n='9'] {
+  text-decoration: underline;
+}

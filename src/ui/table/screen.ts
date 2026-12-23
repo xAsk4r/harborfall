@@ -296,6 +296,8 @@ export function showTable(el: HTMLElement, host: TableHost): void {
       h('span', {
         cls: now.current === i && now.dice !== null ? 'tb-seat-roll' : 'tb-seat-roll old',
         text: seat.last === undefined ? '' : String(seat.last),
+        // upside down a 6 reads as a 9, so both are underlined as on real tiles
+        attrs: { 'data-n': String(seat.last ?? '') },
       }),
     );
   };
