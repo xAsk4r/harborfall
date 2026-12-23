@@ -116,3 +116,13 @@ describe('tabletop wrong moves', () => {
     expect(canDropBoon(t, 1)).toBe(false);
   });
 });
+
+describe('tabletop last roll', () => {
+  it('stays beside the player who rolled it after the turn passes', () => {
+    const first = roll(newTable(names.slice(0, 3), 'base', rng(4)), rng(6));
+    const total = (first.dice?.a ?? 0) + (first.dice?.b ?? 0);
+    const next = nextTurn(first);
+    expect(next.seats[0]?.last).toBe(total);
+    expect(next.seats[1]?.last).toBeUndefined();
+  });
+});

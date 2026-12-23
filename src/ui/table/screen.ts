@@ -279,8 +279,6 @@ export function showTable(el: HTMLElement, host: TableHost): void {
     modal.show();
   };
 
-  const dieText = (d: Table['dice']): string => (d === null ? '' : String(d.a + d.b));
-
   const seatTab = (now: Table, i: number) => {
     const seat = now.seats[i] as Seat;
     const top = i % 2 === 1;
@@ -294,7 +292,11 @@ export function showTable(el: HTMLElement, host: TableHost): void {
         on: { click: () => openSeat(i) },
       },
       h('span', { cls: 'tb-seat-name', text: seat.name }),
-      h('span', { cls: 'tb-seat-roll', text: now.current === i ? dieText(now.dice) : '' }),
+      // bright for the roll in play, faded once the turn has moved on
+      h('span', {
+        cls: now.current === i && now.dice !== null ? 'tb-seat-roll' : 'tb-seat-roll old',
+        text: seat.last === undefined ? '' : String(seat.last),
+      }),
     );
   };
 

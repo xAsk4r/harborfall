@@ -35,6 +35,8 @@ export interface Board {
 }
 export interface Seat {
   readonly name: string;
+  /** The total this player rolled last, kept as a reminder. */
+  readonly last?: number;
   readonly vp: number;
   readonly dev: readonly {
     readonly card: DevCard;
@@ -341,10 +343,11 @@ export function roll(t: Table, rng: Rng): Table {
   const d6 = () => 1 + Math.floor(rng() * 6);
   const a = d6();
   const b = d6();
-  if (t.mode === 'base') return { ...t, dice: { a, b, event: null } };
+  const rolled = setSeat(t, t.current, { last: a + b });
+  if (t.mode === 'base') return { ...rolled, dice: { a, b, event: null } };
   const face = d6();
   const event = face <= 3 ? 'sail' : (TRACKS[face - 4] as Track);
-  let next: Table = { ...t, dice: { a, b, event } };
+  let next: Table = { ...rolled, dice: { a, b, event } };
   if (event === 'sail') next = { ...next, raiders: t.raiders >= RAID_AT ? 1 : t.raiders + 1 };
   else for (const i of eligible(next, event, a)) next = drawBoon(next, i, event);
   return next;

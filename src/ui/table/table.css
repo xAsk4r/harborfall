@@ -360,3 +360,7 @@
     animation: none;
   }
 }
+.tb-seat-roll.old {
+  font-size: 22px;
+  opacity: 0.4;
+}
