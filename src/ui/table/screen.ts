@@ -3,6 +3,7 @@ import { button, clear, h } from '../dom';
 import { boonName, boonText, devDesc, devName, t, trackName } from '../i18n';
 import { Modal } from '../modal';
 import { boardSvg, diceRow, raiderTrack } from './art';
+import { zoomable, type View } from './zoom';
 import {
   MAX_SEATS,
   MIN_SEATS,
@@ -129,6 +130,7 @@ export function showTable(el: HTMLElement, host: TableHost): void {
   let table = host.load();
   let drawer: Modal | null = null;
   let panelHidden = false;
+  const zoom: { view: View } = { view: { k: 1, x: 0, y: 0 } };
   // set by the roll button: the dice tumble once and "next" waits a moment
   let freshRoll = false;
 
@@ -392,7 +394,7 @@ export function showTable(el: HTMLElement, host: TableHost): void {
         h(
           'div',
           { cls: 'tb-mid' },
-          boardSvg(now.board, total === 7 ? 0 : total),
+          zoomable(boardSvg(now.board, total === 7 ? 0 : total), zoom),
           hide,
           h(
             'div',
