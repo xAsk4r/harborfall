@@ -272,3 +272,19 @@
     opacity: 0.85;
   }
 }
+
+/* less motion also stops what hud.css moves by itself: card lift, toast, raid, longship */
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

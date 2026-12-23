@@ -25,10 +25,15 @@ const settle = async (page: Page) => {
 };
 const running = (page: Page) =>
   page.evaluate(() => ({
-    css: document.getAnimations().length,
+    // names, so a failure says what moved
+    css: document.getAnimations().map((a) => {
+      const el = (a.effect as KeyframeEffect).target;
+      const what = a as Animation & { animationName?: string; transitionProperty?: string };
+      return `${el?.className}: ${what.animationName ?? what.transitionProperty}`;
+    }),
     fx: document.querySelectorAll('.hud-fx > *, .leaving, .confetti').length,
   }));
-const NONE = { css: 0, fx: 0 };
+const NONE = { css: [] as string[], fx: 0 };
 /** Plays at normal speed with a stage of our own, then slows the board for pictures. */
 const stageAt = async (page: Page, s: unknown, speed = 1) => {
   await startGame(page, SEED, { fast: false });
@@ -62,6 +67,9 @@ for (const [name, prepare] of Object.entries(quiet)) {
     await idle(page);
     await loadState(page, onePointFromWin(base));
     await idle(page);
+    // a card under the pointer lifts, a rule that is older than motion.css
+    await page.locator('.rcard').first().hover();
+    expect(await running(page)).toEqual(NONE);
     await page.locator('[data-act="trade"]').click();
     expect(await running(page)).toEqual(NONE);
     await page.keyboard.press('Escape');
