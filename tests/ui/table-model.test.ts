@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   buildBoard,
   buyDev,
+  canDropBoon,
+  toggleDev,
   eligible,
   newTable,
   nextTurn,
@@ -47,7 +49,8 @@ describe('tabletop turn', () => {
   });
 
   it('deals the large dev deck for six players, privately, until it is empty', () => {
-    let t = newTable(names, 'base', rng(5));
+    let t = roll(newTable(names, 'base', rng(5)), rng(1));
+    t = { ...t, current: 2 };
     expect(t.devDeck).toHaveLength(34);
     for (let i = 0; i < 34; i++) t = buyDev(t, 2);
     expect(t.seats[2]?.dev).toHaveLength(34);
@@ -79,5 +82,47 @@ describe('tabletop islands', () => {
     for (const h of b.hexes) if (h.terrain === 'sea') expect(h.token).toBe(0);
     const keys = new Set(b.hexes.map((h) => `${h.x.toFixed(1)},${h.y.toFixed(1)}`));
     expect(keys.size).toBe(b.hexes.length);
+  });
+});
+
+describe('tabletop wrong moves', () => {
+  const started = () => roll(newTable(names.slice(0, 3), 'base', rng(7)), rng(8));
+
+  it('sells a card only to the player on turn, after the roll', () => {
+    const t = newTable(names.slice(0, 3), 'base', rng(7));
+    expect(buyDev(t, 0)).toBe(t);
+    expect(buyDev(started(), 1).seats[1]?.dev).toEqual([]);
+    expect(buyDev(started(), 0).seats[0]?.dev).toHaveLength(1);
+  });
+
+  it('plays one card a turn, never a fresh one, and lets that play be undone', () => {
+    let t = started();
+    const dev = [
+      { card: 'knight' as const, used: false, bought: 0 },
+      { card: 'monopoly' as const, used: false, bought: 0 },
+      { card: 'knight' as const, used: false, bought: t.turn },
+    ];
+    t = { ...t, seats: t.seats.map((s, i) => (i === 0 ? { ...s, dev } : s)) };
+    expect(toggleDev(t, 0, 2)).toBe(t);
+    const played = toggleDev(t, 0, 0);
+    expect(played.seats[0]?.dev[0]?.used).toBe(true);
+    expect(toggleDev(played, 0, 1)).toBe(played);
+    expect(toggleDev(played, 0, 0).seats[0]?.dev[0]?.used).toBe(false);
+  });
+
+  it('lets others shed a progress card only above the limit', () => {
+    const t = newTable(names.slice(0, 3), 'expansion', rng(2));
+    expect(canDropBoon(t, 0)).toBe(true);
+    expect(canDropBoon(t, 1)).toBe(false);
+  });
+});
+
+describe('tabletop last roll', () => {
+  it('stays beside the player who rolled it after the turn passes', () => {
+    const first = roll(newTable(names.slice(0, 3), 'base', rng(4)), rng(6));
+    const total = (first.dice?.a ?? 0) + (first.dice?.b ?? 0);
+    const next = nextTurn(first);
+    expect(next.seats[0]?.last).toBe(total);
+    expect(next.seats[1]?.last).toBeUndefined();
   });
 });

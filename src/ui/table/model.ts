@@ -35,8 +35,16 @@ export interface Board {
 }
 export interface Seat {
   readonly name: string;
+  /** The total this player rolled last, kept as a reminder. */
+  readonly last?: number;
   readonly vp: number;
-  readonly dev: readonly { readonly card: DevCard; readonly used: boolean }[];
+  readonly dev: readonly {
+    readonly card: DevCard;
+    readonly used: boolean;
+    /** Turn it was bought on, and turn it was played on. */
+    readonly bought?: number;
+    readonly played?: number;
+  }[];
   readonly levels: Readonly<Record<Track, number>>;
   readonly boons: readonly BoonId[];
 }
@@ -286,12 +294,48 @@ export function dropBoon(t: Table, seat: number, index: number): Table {
   };
 }
 
+/** Buying is a build: the player's own turn, after the roll. */
+export const canBuyDev = (t: Table, seat: number): boolean =>
+  seat === t.current && t.dice !== null && t.devDeck.length > 0;
+
 export function buyDev(t: Table, seat: number): Table {
   const [card, ...rest] = t.devDeck;
   const s = t.seats[seat];
-  if (card === undefined || s === undefined) return t;
-  return { ...setSeat(t, seat, { dev: [...s.dev, { card, used: false }] }), devDeck: rest };
+  if (card === undefined || s === undefined || !canBuyDev(t, seat)) return t;
+  const dev = [...s.dev, { card, used: false, bought: t.turn }];
+  return { ...setSeat(t, seat, { dev }), devDeck: rest };
 }
+
+/** One card a turn, on your own turn, and never the one you just bought. */
+export function canPlayDev(t: Table, seat: number, index: number): boolean {
+  const dev = t.seats[seat]?.dev ?? [];
+  const d = dev[index];
+  if (d === undefined || d.used || d.card === 'victory_point') return false;
+  return seat === t.current && d.bought !== t.turn && !dev.some((x) => x.played === t.turn);
+}
+
+/** Plays the card, or takes a play made this turn back. */
+export function toggleDev(t: Table, seat: number, index: number): Table {
+  const s = t.seats[seat];
+  const d = s?.dev[index];
+  if (s === undefined || d === undefined) return t;
+  const undo = d.used && d.played === t.turn;
+  if (!undo && !canPlayDev(t, seat, index)) return t;
+  const next = {
+    card: d.card,
+    used: !undo,
+    ...(d.bought === undefined ? {} : { bought: d.bought }),
+  };
+  return setSeat(t, seat, {
+    dev: s.dev.map((x, k) => (k === index ? (undo ? next : { ...next, played: t.turn }) : x)),
+  });
+}
+
+export const BOON_LIMIT = 4;
+
+/** Using a progress card is for your own turn; over the limit anyone may shed one. */
+export const canDropBoon = (t: Table, seat: number): boolean =>
+  seat === t.current || (t.seats[seat]?.boons.length ?? 0) > BOON_LIMIT;
 
 /** One roll per turn. In the expansion the event die moves the raiders or hands out cards. */
 export function roll(t: Table, rng: Rng): Table {
@@ -299,10 +343,11 @@ export function roll(t: Table, rng: Rng): Table {
   const d6 = () => 1 + Math.floor(rng() * 6);
   const a = d6();
   const b = d6();
-  if (t.mode === 'base') return { ...t, dice: { a, b, event: null } };
+  const rolled = setSeat(t, t.current, { last: a + b });
+  if (t.mode === 'base') return { ...rolled, dice: { a, b, event: null } };
   const face = d6();
   const event = face <= 3 ? 'sail' : (TRACKS[face - 4] as Track);
-  let next: Table = { ...t, dice: { a, b, event } };
+  let next: Table = { ...rolled, dice: { a, b, event } };
   if (event === 'sail') next = { ...next, raiders: t.raiders >= RAID_AT ? 1 : t.raiders + 1 };
   else for (const i of eligible(next, event, a)) next = drawBoon(next, i, event);
   return next;

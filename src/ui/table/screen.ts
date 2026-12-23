@@ -1,26 +1,29 @@
-import { PLAYER_IDS, type Resource, type Track } from '../../engine';
-import { ART_IMAGES } from '../../render/artManifest';
+import { PLAYER_IDS, type Track } from '../../engine';
 import { button, clear, h } from '../dom';
 import { boonName, boonText, devDesc, devName, t, trackName } from '../i18n';
 import { Modal } from '../modal';
+import { boardSvg, diceRow, raiderTrack } from './art';
 import {
   MAX_SEATS,
   MIN_SEATS,
   RAID_AT,
   TRACKS,
+  BOON_LIMIT,
   buyDev,
+  canBuyDev,
+  canDropBoon,
+  canPlayDev,
+  toggleDev,
   drawBoon,
   dropBoon,
   newTable,
   nextTurn,
   roll,
   setSeat,
-  type Board,
   type Rng,
   type Seat,
   type Table,
   type TableMode,
-  type Terrain,
 } from './model';
 import './table.css';
 
@@ -32,92 +35,10 @@ export interface TableHost {
 }
 
 const COLORS = ['#2f6fd0', '#e0a800', '#2e8b57', '#c63d3d', '#7b4fb5', '#e8e4da'];
-const FILL: Readonly<Record<Terrain, string>> = {
-  wood: '#3f7a3a',
-  brick: '#c0643a',
-  wool: '#8fc75a',
-  grain: '#e3b745',
-  ore: '#8a8f99',
-  desert: '#dcc48f',
-  sea: '#2b7fae',
-  gold: '#f1c40f',
-};
-const SVG = 'http://www.w3.org/2000/svg';
-
-function s(
-  tag: string,
-  attrs: Readonly<Record<string, string | number>>,
-  text?: string,
-): SVGElement {
-  const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
-
-const icon = (r: Resource): string => ART_IMAGES[`icon-${r}`];
 const defaultName = (i: number): string =>
   i < PLAYER_IDS.length
     ? t(`player.${PLAYER_IDS[i] as 0}`)
     : t(`table.player${i}` as 'table.player4');
-
-/** The board in units of 100 per hex width. `rolled` hexes glow so cards are easy to hand out. */
-function boardSvg(board: Board, rolled: number): SVGElement {
-  const R = 100 / Math.sqrt(3);
-  const maxX = Math.max(...board.hexes.map((x) => Math.abs(x.x))) * 100 + 105;
-  const maxY = Math.max(...board.hexes.map((x) => Math.abs(x.y))) * 100 + R + 45;
-  const svg = s('svg', {
-    viewBox: `${-maxX} ${-maxY} ${maxX * 2} ${maxY * 2}`,
-    class: 'tb-board',
-    role: 'img',
-    'aria-label': t('table.board'),
-  });
-  const corner = (cx: number, cy: number, i: number, r: number): [number, number] => {
-    const a = ((i * 60 - 30) * Math.PI) / 180;
-    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-  };
-  for (const hex of board.hexes) {
-    const [cx, cy] = [hex.x * 100, hex.y * 100];
-    const hot = hex.token === rolled && rolled !== 0;
-    const points = Array.from({ length: 6 }, (_, i) => corner(cx, cy, i, R - 1.5).join(',')).join(
-      ' ',
-    );
-    svg.append(
-      s('polygon', { points, fill: FILL[hex.terrain], class: hot ? 'tb-hex hot' : 'tb-hex' }),
-    );
-    if (hex.token !== 0) {
-      svg.append(
-        hex.terrain === 'gold' || hex.terrain === 'sea' || hex.terrain === 'desert'
-          ? s('text', { x: cx, y: cy - 18, class: 'tb-ratio' }, t('table.gold'))
-          : s('image', { href: icon(hex.terrain), x: cx - 17, y: cy - 46, width: 34, height: 34 }),
-      );
-      const red = hex.token === 6 || hex.token === 8;
-      svg.append(
-        s('circle', { cx, cy: cy + 12, r: 21, class: 'tb-token' }),
-        s('text', { x: cx, y: cy + 20, class: red ? 'tb-num red' : 'tb-num' }, String(hex.token)),
-      );
-    }
-  }
-  for (const harbor of board.harbors) {
-    const a = (harbor.side * Math.PI) / 3;
-    const [cx, cy] = [harbor.x * 100, harbor.y * 100];
-    const [px, py] = [cx + Math.cos(a) * 78, cy + Math.sin(a) * 78];
-    // the two corners that may use the harbor
-    for (const i of [harbor.side, harbor.side + 1]) {
-      const [qx, qy] = corner(cx, cy, i, R);
-      svg.append(s('line', { x1: px, y1: py, x2: qx, y2: qy, class: 'tb-pier' }));
-    }
-    svg.append(s('circle', { cx: px, cy: py, r: 19, class: 'tb-token' }));
-    if (harbor.res === null)
-      svg.append(s('text', { x: px, y: py + 6, class: 'tb-ratio' }, t('table.ratio3')));
-    else
-      svg.append(
-        s('image', { href: icon(harbor.res), x: px - 11, y: py - 17, width: 22, height: 22 }),
-        s('text', { x: px, y: py + 14, class: 'tb-ratio small' }, t('table.ratio2')),
-      );
-  }
-  return svg;
-}
 
 function setup(host: TableHost, done: (table: Table) => void): HTMLElement {
   let count = 4;
@@ -208,6 +129,8 @@ export function showTable(el: HTMLElement, host: TableHost): void {
   let table = host.load();
   let drawer: Modal | null = null;
   let panelHidden = false;
+  // set by the roll button: the dice tumble once and "next" waits a moment
+  let freshRoll = false;
 
   const set = (next: Table) => {
     table = next;
@@ -220,7 +143,7 @@ export function showTable(el: HTMLElement, host: TableHost): void {
     let revealed = false;
     const modal = new Modal('', {
       closable: true,
-      cls: 'tb-private',
+      cls: i % 2 === 1 ? 'tb-private flip' : 'tb-private',
       onClose: () => (drawer = null),
     });
     drawer = modal;
@@ -280,20 +203,29 @@ export function showTable(el: HTMLElement, host: TableHost): void {
             attrs: { 'data-act': 'tb-buy' },
           },
         );
-        buy.disabled = now.devDeck.length === 0;
-        modal.body.append(h('h3', { text: t('table.devs') }), buy);
+        buy.disabled = !canBuyDev(now, i);
+        modal.body.append(
+          h('h3', { text: t('table.devs') }),
+          h('p', { cls: 'hint', text: t('table.devRules') }),
+          buy,
+        );
         seat.dev.forEach((d, k) => {
-          const toggle = () =>
-            patch({ dev: seat.dev.map((x, j) => (j === k ? { ...x, used: !x.used } : x)) });
+          const act =
+            d.card === 'victory_point'
+              ? null
+              : button(
+                  t(d.used ? 'table.undo' : 'table.use'),
+                  () => update(toggleDev(table as Table, i, k)),
+                  'btn small',
+                );
+          if (act) act.disabled = d.used ? d.played !== now.turn : !canPlayDev(now, i, k);
           modal.body.append(
             h(
               'div',
               { cls: d.used ? 'tb-card used' : 'tb-card' },
               h('b', { text: devName(d.card) }),
               h('p', { text: devDesc(d.card) }),
-              d.card === 'victory_point'
-                ? null
-                : button(t(d.used ? 'table.undo' : 'table.use'), toggle, 'btn small'),
+              act,
             ),
           );
         });
@@ -308,36 +240,44 @@ export function showTable(el: HTMLElement, host: TableHost): void {
         );
       modal.body.append(h('h3', { text: t('table.boons') }));
       if (seat.boons.length === 0) modal.body.append(h('p', { text: t('table.noBoons') }));
-      seat.boons.forEach((card, k) =>
+      if (seat.boons.length > BOON_LIMIT)
+        modal.body.append(h('p', { cls: 'error', text: t('table.tooMany') }));
+      seat.boons.forEach((card, k) => {
+        const drop = button(
+          t('table.drop'),
+          () => update(dropBoon(table as Table, i, k)),
+          'btn small',
+        );
+        drop.disabled = !canDropBoon(now, i);
         modal.body.append(
           h(
             'div',
             { cls: 'tb-card' },
             h('b', { text: boonName(card) }),
             h('p', { text: boonText(card) }),
-            button(t('table.drop'), () => update(dropBoon(table as Table, i, k)), 'btn small'),
+            drop,
           ),
-        ),
-      );
+        );
+      });
       modal.body.append(
         h(
           'div',
           { cls: 'tb-row' },
-          ...TRACKS.map((track: Track) =>
-            button(
+          ...TRACKS.map((track: Track) => {
+            const draw = button(
               t('table.draw', { track: trackName(track) }),
               () => update(drawBoon(table as Table, i, track)),
               'btn small',
-            ),
-          ),
+            );
+            draw.disabled = seat.boons.length >= BOON_LIMIT;
+            return draw;
+          }),
         ),
       );
     };
     draw();
     modal.show();
   };
-
-  const dieText = (d: Table['dice']): string => (d === null ? '' : String(d.a + d.b));
 
   const seatTab = (now: Table, i: number) => {
     const seat = now.seats[i] as Seat;
@@ -352,7 +292,13 @@ export function showTable(el: HTMLElement, host: TableHost): void {
         on: { click: () => openSeat(i) },
       },
       h('span', { cls: 'tb-seat-name', text: seat.name }),
-      h('span', { cls: 'tb-seat-roll', text: dieText(now.dice) }),
+      // bright for the roll in play, faded once the turn has moved on
+      h('span', {
+        cls: now.current === i && now.dice !== null ? 'tb-seat-roll' : 'tb-seat-roll old',
+        text: seat.last === undefined ? '' : String(seat.last),
+        // upside down a 6 reads as a 9, so both are underlined as on real tiles
+        attrs: { 'data-n': String(seat.last ?? '') },
+      }),
     );
   };
 
@@ -384,12 +330,29 @@ export function showTable(el: HTMLElement, host: TableHost): void {
     } else if (now.seats.length > 4 && now.turn > 1) note.textContent = t('table.special');
     const main =
       d === null
-        ? button(t('table.roll'), () => set(roll(table as Table, host.rng)), 'btn primary big', {
-            attrs: { 'data-act': 'tb-roll' },
-          })
+        ? button(
+            t('table.roll'),
+            () => {
+              freshRoll = true;
+              set(roll(table as Table, host.rng));
+            },
+            'btn primary big',
+            {
+              attrs: { 'data-act': 'tb-roll' },
+            },
+          )
         : button(t('table.next'), () => set(nextTurn(table as Table)), 'btn primary big', {
             attrs: { 'data-act': 'tb-next' },
           });
+    if (d !== null && freshRoll) {
+      el.classList.add('tb-rolling');
+      freshRoll = false;
+      main.disabled = true;
+      setTimeout(() => {
+        main.disabled = false;
+        el.classList.remove('tb-rolling');
+      }, 900);
+    }
     const hide = button(
       t(panelHidden ? 'table.showPanel' : 'table.hidePanel'),
       () => {
@@ -438,14 +401,17 @@ export function showTable(el: HTMLElement, host: TableHost): void {
               cls: 'tb-turn',
               text: t('table.turn', { name: now.seats[now.current]?.name ?? '' }),
             }),
+            d === null ? null : diceRow(d),
             d === null
               ? null
-              : h(
-                  'div',
-                  { cls: 'tb-faces', aria: t('table.rolled', { n: total }) },
-                  h('span', { cls: 'die', text: String(d.a) }),
-                  h('span', { cls: 'die red', text: String(d.b) }),
-                ),
+              : h('b', {
+                  cls: total === 7 ? 'tb-total seven' : 'tb-total',
+                  text: String(total),
+                  attrs: { 'aria-hidden': 'true' },
+                }),
+            now.mode === 'expansion'
+              ? raiderTrack(now.raiders, t('table.sail', { n: now.raiders, max: RAID_AT }))
+              : null,
             note,
             main,
             h('div', { cls: 'tb-row' }, fresh, menu),
