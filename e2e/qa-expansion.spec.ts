@@ -94,7 +94,8 @@ for (const defended of [true, false]) {
 test('knight displacement', async ({ page }) => {
   let move: Act | null = null;
   const s = need(
-    scan(SEED, (st, l) => {
+    // this bot game reaches a displacement; SEED=7 no longer does
+    scan(12, (st, l) => {
       move = displacing(st, l) as Act | null;
       return move !== null;
     }),

@@ -533,7 +533,7 @@
     position: fixed;
     inset-inline-end: 8px;
     inset-block-end: 84px;
-    inline-size: 268px;
+    inline-size: 200px;
   }
   .hud-meter.has-sea .m-sea {
     inline-size: 100%;
