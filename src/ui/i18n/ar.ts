@@ -256,6 +256,9 @@ export const ar = {
   'table.showPanel': 'أظهر النرد',
   'hud.panels': 'إظهار وإخفاء اللوحات',
   'hud.raiders': 'الغزاة',
+  'table.devRules':
+    'تشتري في دورك بعد رمي النرد، وتلعب بطاقة واحدة في الدور، وليس التي اشتريتها للتو',
+  'table.tooMany': 'معك أكثر من 4 بطاقات تقدّم، تخلّص من واحدة',
   'trade.incomingTitle': '{name} يعرض عليك صفقة',
   'trade.incoming': 'يعطيك {give} مقابل {want}',
   'trade.accept': 'أوافق',
