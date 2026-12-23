@@ -398,6 +398,13 @@ export function showTable(el: HTMLElement, host: TableHost): void {
               text: t('table.turn', { name: now.seats[now.current]?.name ?? '' }),
             }),
             d === null ? null : diceRow(d),
+            d === null
+              ? null
+              : h('b', {
+                  cls: total === 7 ? 'tb-total seven' : 'tb-total',
+                  text: String(total),
+                  attrs: { 'aria-hidden': 'true' },
+                }),
             now.mode === 'expansion'
               ? raiderTrack(now.raiders, t('table.sail', { n: now.raiders, max: RAID_AT }))
               : null,
