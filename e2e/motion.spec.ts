@@ -84,6 +84,17 @@ test('?still turns the page still from the menu on', async ({ page }) => {
   await page.goto('/?still=1&dev=1');
   await page.locator('.menu').waitFor();
   expect(await running(page)).toEqual(NONE);
+  // and in the game, whatever the saved settings say
+  await page.uncheck('#tut');
+  await page.click('#btn-new');
+  await page.waitForFunction(() => Boolean(window.__hf));
+  await idle(page);
+  await loadState(page, inMain(base));
+  await idle(page);
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
+  await page.locator('.rcard').first().hover();
+  await page.locator('[data-act="trade"]').click();
+  expect(await running(page)).toEqual(NONE);
 });
 
 test('a banner never blocks the board', async ({ page }) => {
