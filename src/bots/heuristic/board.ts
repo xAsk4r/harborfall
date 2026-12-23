@@ -120,7 +120,10 @@ export function ratioFor(view: PlayerView, give: Resource): number {
 }
 
 export const isFree = (view: PlayerView, v: number): boolean =>
-  view.vertices[v] === null && nbrs(view, v).every((n) => view.vertices[n] === null);
+  view.vertices[v] === null &&
+  nbrs(view, v).every((n) => view.vertices[n] === null) &&
+  // a knight standing there blocks building until it moves
+  !view.exp?.knights.some((k) => k.vertex === v);
 
 /** Weighted quality of a settlement spot (see Weights). */
 export function vertexScore(

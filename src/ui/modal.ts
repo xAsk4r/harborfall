@@ -2,8 +2,35 @@ import { RESOURCES, type Card, type Hand } from '../engine';
 import { DEFAULT_THEME, css } from '../render/theme';
 import { button, clear, h } from './dom';
 import { cardName, t } from './i18n';
+import { motionMs } from './motion';
 
 let counter = 0;
+/** What is left on screen of the dialog closed last, while it fades. */
+let ghost: HTMLElement | null = null;
+
+/**
+ * Fades a picture of a closed dialog. The dialog itself is gone at once, so focus, handlers and a
+ * dialog that opens next never wait; the picture has no names, ids or controls anyone could reach.
+ */
+function fadeOut(el: HTMLElement): void {
+  ghost?.remove();
+  const ms = motionMs(150);
+  if (ms === 0) return;
+  const g = el.cloneNode(true) as HTMLElement;
+  for (const e of [g, ...g.querySelectorAll<HTMLElement>('*')])
+    for (const name of ['id', 'role', 'data-act', 'data-tab', 'data-res', 'aria-label', 'name'])
+      e.removeAttribute(name);
+  g.inert = true;
+  g.setAttribute('aria-hidden', 'true');
+  g.classList.add('leaving');
+  g.scrollTop = el.scrollTop;
+  document.body.append(g);
+  ghost = g;
+  window.setTimeout(() => {
+    g.remove();
+    if (ghost === g) ghost = null;
+  }, ms);
+}
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -56,6 +83,10 @@ export class Modal {
     if (this.open) return this;
     this.open = true;
     this.prev = document.activeElement;
+    // one dialog straight after another: the backdrop stays, only the panel changes
+    this.el.classList.toggle('swap', ghost !== null);
+    ghost?.remove();
+    ghost = null;
     document.body.append(this.el);
     queueMicrotask(() => this.focusFirst());
     return this;
@@ -64,6 +95,7 @@ export class Modal {
   close(): void {
     if (!this.open) return;
     this.open = false;
+    fadeOut(this.el);
     this.el.remove();
     if (this.prev instanceof HTMLElement) this.prev.focus();
     this.opts.onClose?.();

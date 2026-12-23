@@ -71,10 +71,13 @@ Goal: a painted board game on open sea, with ink outlines and watercolour textur
 
 ## 10. Motion
 
+Everything that moves, with its rules and sources, is listed in `docs/ANIMATIONS.md`.
+
 - Dice: two ivory dice tumble in from the side for about 1 s (faces flicker, spin, squash on bounces) and land on the engine's result.
 - Resource cards fly from the producing hex to the player's panel on an arc, staggered.
-- Pieces drop in from above with a small bounce. The robber lifts, arcs, and settles.
-- `prefers-reduced-motion`: all motion becomes instant or a short fade; nothing tumbles or flies.
+- Pieces drop in from above, squash and settle in a puff of sand. The robber lifts, arcs, and lands heavily.
+- Effect colors: gold (`highlight.color`) for gains, the seat's light color for its own pieces, `token.hot` red for a seven and the robber, beach sand for dust, surf white for spray.
+- `prefers-reduced-motion`, the skip setting and `?still`: all motion becomes instant; nothing tumbles or flies.
 
 ## 11. Typography and HUD
 

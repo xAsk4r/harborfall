@@ -19,8 +19,11 @@ import {
   type ExpHandlers,
 } from './expansion';
 import type { HudHandlers, HudModel, PlayerPanel } from './model';
+import type { Moment } from '../render/moment';
+import { Moments } from './moments';
 
 import './hud.css';
+import './motion.css';
 
 const SEAT = DEFAULT_THEME.players;
 /** The seat emblems painted on the board pieces, repeated on the player panels. */
@@ -51,6 +54,47 @@ function costPips(cost: Record<(typeof RESOURCES)[number], number>): HTMLElement
 }
 
 /** HTML/CSS heads-up display. It shows the model it is given and reports clicks; no rules here. */
+/** Show/hide buttons for the panels around the board; what was hidden stays hidden. */
+function panelDock(panels: readonly (readonly [HTMLElement, string, boolean])[]): HTMLElement {
+  const KEY = 'harborfall.hiddenPanels';
+  let hidden = new Set<string>();
+  try {
+    hidden = new Set((localStorage.getItem(KEY) ?? '').split(',').filter(Boolean));
+  } catch {
+    // no storage: everything starts visible
+  }
+  const dock = h('div', {
+    cls: 'panel-dock',
+    attrs: { role: 'group', 'aria-label': t('hud.panels') },
+  });
+  panels.forEach(([panel, label, expansionOnly], i) => {
+    const id = String(i);
+    const b = h('button', {
+      cls: 'btn small',
+      text: label,
+      attrs: { type: 'button', 'data-panel': id, ...(expansionOnly ? { 'data-x': '' } : {}) },
+    });
+    const apply = () => {
+      const off = hidden.has(id);
+      panel.classList.toggle('folded', off);
+      b.classList.toggle('off', off);
+      b.setAttribute('aria-pressed', String(!off));
+    };
+    b.addEventListener('click', () => {
+      if (!hidden.delete(id)) hidden.add(id);
+      apply();
+      try {
+        localStorage.setItem(KEY, [...hidden].join(','));
+      } catch {
+        // not remembered
+      }
+    });
+    apply();
+    dock.append(b);
+  });
+  return dock;
+}
+
 export class Hud {
   readonly root = h('div', { cls: 'hud' });
   private readonly opp = h('header', {
@@ -84,6 +128,7 @@ export class Hud {
     attrs: { role: 'group', id: 'hud-choice' },
   });
   private chartToggle: HTMLButtonElement | null = null;
+  private dock: HTMLElement | null = null;
   private xOn: ExpHandlers | null = null;
   private readonly turnBox = h('div', { cls: 'hud-turn' });
   private readonly logList = h('ol', { cls: 'log-list' });
@@ -128,6 +173,9 @@ export class Hud {
   private readonly btn: Record<string, HTMLButtonElement> = {};
   private panels: HTMLElement[] = [];
   private logCount = -1;
+  private readonly moments = new Moments((who) => this.anchorFor(who));
+  /** Points last shown per seat, to notice when someone scores. */
+  private readonly shownVp = new Map<PlayerId, number>();
 
   constructor(host: HTMLElement, on: HudHandlers) {
     const act = h('div', {
@@ -172,6 +220,12 @@ export class Hud {
       attrs: { type: 'button', title: t('hud.settings') },
       on: { click: () => on.settings() },
     });
+    this.dock = panelDock([
+      [this.logBox, t('hud.log'), false],
+      [this.costsBox, t('hud.costs'), false],
+      [this.chart, t('x.chartToggle'), true],
+      [this.meter, t('hud.raiders'), true],
+    ]);
     this.chartToggle = toggle(this.chart, t('x.chartToggle'));
     // the chart folds away below 1200px, earlier than the log and costs
     this.chartToggle.className = 'btn small chart-toggle';
@@ -230,11 +284,13 @@ export class Hud {
       this.costsBox,
       this.logBox,
       this.chart,
+      this.dock as HTMLElement,
       this.bank,
       bottom,
       this.live,
       this.toastBox,
       this.devBox,
+      this.moments.root,
     );
     host.append(this.root);
     // award icons and late images change the top panels' height: keep the rows below them clear
@@ -252,6 +308,31 @@ export class Hud {
     this.toastBox.classList.add('show');
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => this.toastBox.classList.remove('show'), 3500);
+  }
+
+  /** Answers a beat of the board's playback; `viewer` is the person at the screen, if any. */
+  moment(m: Moment, viewer: PlayerId | null): void {
+    if (m.kind === 'roll' || m.kind === 'landed') {
+      // the panel must not give the result away while the dice are still in the air
+      this.diceBox.classList.toggle('rolling', m.kind === 'roll');
+      if (m.kind === 'landed') this.moments.pop(this.diceBox);
+    } else if (m.kind === 'turn') {
+      this.moments.pulse(m.player);
+      if (m.player === viewer) this.moments.banner(m.player, '⚓', t('fx.yourTurn'));
+    } else if (m.kind === 'arrive') {
+      this.moments.pulse(m.who);
+      if (m.who === viewer) this.moments.pop(this.hand);
+    } else {
+      const title = t(
+        m.kind === 'army' ? 'hud.largest' : this.sea ? 'hud.longestRoute' : 'hud.longest',
+      );
+      const who = t('fx.award', { name: playerName(m.player) });
+      this.moments.pulse(m.player);
+      // the ribbon lets the light run along the road first
+      if (m.kind === 'army') this.moments.banner(m.player, '⚔', title, who);
+      else this.moments.banner(m.player, '🛤', title, who, 900);
+      this.announce(`${title}: ${who}`);
+    }
   }
 
   /** Spoken text for screen readers (board focus, prompts). */
@@ -448,6 +529,11 @@ export class Hud {
     this.devBox.hidden = m.dev === null;
     this.devBox.textContent = m.dev ?? '';
     this.updateX(m);
+    for (const p of m.players) {
+      const was = this.shownVp.get(p.id);
+      this.shownVp.set(p.id, p.vp);
+      if (was !== undefined && p.vp > was) this.moments.gain(p.id, p.vp - was);
+    }
   }
 
   /** The viewer's points and pieces: phones have no own-player panel, so this is where they show. */
@@ -489,6 +575,8 @@ export class Hud {
     this.root.classList.toggle('x-mode', x !== undefined);
     for (const e of [this.meter, this.chart, this.comFan, this.boonFan]) e.hidden = x === undefined;
     if (this.chartToggle) this.chartToggle.hidden = x === undefined;
+    for (const b of this.dock?.querySelectorAll<HTMLElement>('[data-x]') ?? [])
+      b.hidden = x === undefined;
     if (!x || !this.xOn) {
       this.boonWarn.hidden = true;
       // the base game at sea has choices too: move ship, robber or pirate, gold
@@ -537,8 +625,11 @@ export class Hud {
 
   /** Canvas-space point where cards for `who` should land. */
   anchorFor = (who: PlayerId | 'bank'): { x: number; y: number } | null => {
-    const target = who === 'bank' ? this.bank : (this.panels[who] ?? this.hand);
-    const r = target.getBoundingClientRect();
+    // an empty hand takes no room, and phones have no own-player panel
+    const boxes =
+      who === 'bank' ? [this.bank] : [this.panels[who], this.hand, this.me, this.status];
+    const r = boxes.map((e) => e?.getBoundingClientRect()).find((b) => b && b.width > 0);
+    if (!r) return null;
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   };
 

@@ -1,4 +1,4 @@
-import type { Action, BoonId, CommodityHand, Hand } from '../engine';
+import type { Action, BoonId, CommodityHand, Hand, PlayerId } from '../engine';
 
 /**
  * Step-by-step choosing among legal actions. No rules here: every option offered is a
@@ -210,4 +210,14 @@ export function nextSteps(candidates: readonly Action[], chosen: readonly Step[]
   const step = stepsOf(n.done)[chosen.length];
   if (step === undefined || (chosen.length > 0 && !PICK_ALL.has(n.done.type))) return n;
   return { done: null, next: [step], finish: null };
+}
+
+/**
+ * A counter replaces the offer and drops the other answers. Between bots that silently undid the
+ * human's acceptance, so bots only counter the human's own offers.
+ */
+export function keepOffer(a: Action, proposer: PlayerId, human: PlayerId | null): Action {
+  return a.type === 'counter_trade' && proposer !== human
+    ? { type: 'reject_trade', player: a.player }
+    : a;
 }

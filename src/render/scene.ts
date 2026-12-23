@@ -24,8 +24,20 @@ import {
   type Track,
 } from '../engine';
 import type { Baked as BakedT } from './textures';
-import { easeInOutCubic, easeOutBack, easeOutCubic, linear, Tweener } from './fx';
+import { Ambient } from './ambient';
+import {
+  bouncePose,
+  DROP_HIT,
+  dropPose,
+  easeInOutCubic,
+  easeOutBack,
+  easeOutCubic,
+  linear,
+  Tweener,
+} from './fx';
+import { Juice, type Point } from './juice';
 import { artRng, createLayout, type Layout } from './layout';
+import { dealStep, momentOf, type Moment } from './moment';
 import { seatMarks, SeaLayer, type SeaRender } from './seaLayer';
 import { sound } from './sound';
 import type { OmenKey } from './expansionArt';
@@ -85,6 +97,8 @@ export interface RendererOptions {
   readonly onView?: (moved: boolean) => void;
   /** Plays the raider attack moment (DOM overlay); the board waits for it. */
   readonly onRaid?: (raid: RaidInfo) => Promise<void>;
+  /** A beat of the playback the HUD may answer. Never waited for. */
+  readonly onMoment?: (m: Moment) => void;
 }
 
 export interface DevReport {
@@ -112,11 +126,16 @@ export class BoardRenderer {
   private zone = new Container();
   private readonly tex: TextureSet;
   private readonly tween: Tweener;
+  private readonly juice: Juice;
+  /** Event batches being played; a tap on the board hurries them along. */
+  private playing = 0;
   private readonly opts: RendererOptions;
 
   private readonly table = new Container();
   private readonly world = new Container();
   private readonly roads = new Graphics();
+  /** Hexes that light up when they produce: over the numbers, under every piece. */
+  private readonly glowLayer = new Container();
   private readonly buildings = new Container();
   private readonly robberLayer = new Container();
   private readonly highlights = new Container();
@@ -166,6 +185,7 @@ export class BoardRenderer {
     this.board = state.board;
     this.tex = tex;
     this.tween = new Tweener(app.ticker, opts.reducedMotion ?? false);
+    this.juice = new Juice(app.ticker, this.tween, tex.fx, this.world);
     this.sea =
       tex.sea && state.board.map !== undefined
         ? new SeaLayer(
@@ -262,6 +282,7 @@ export class BoardRenderer {
       tokens,
       harbors,
       ...(this.sea ? [this.sea.markers, this.sea.lanes] : []),
+      this.glowLayer,
       this.roads,
       this.buildings,
       ...(this.sea ? [this.sea.pirateLayer] : []),
@@ -281,6 +302,7 @@ export class BoardRenderer {
     this.robberShadow.scale.set(1.4);
     this.robberLayer.addChild(this.robberShadow, this.robberSprite);
 
+    new Ambient(app, this.waterSprite, this.table, this.screenFx, this.tex.fx, this.juice);
     this.setupInput();
     app.ticker.add((t) => {
       this.scaleLabels();
@@ -778,37 +800,83 @@ export class BoardRenderer {
     );
   }
 
+  /** A card face for the screen: the baked card, with the painted resource on it when there is one. */
+  private cardFace(card: Resource | 'dev' | BakedT): Container {
+    const c = new Container();
+    c.addChild(sprite(typeof card === 'string' ? this.tex.card[card] : card));
+    const icon = typeof card === 'string' && card !== 'dev' ? this.tex.harborIcon[card] : undefined;
+    if (icon) {
+      const s = new Sprite(icon);
+      s.anchor.set(0.5);
+      s.width = s.height = 20;
+      c.addChild(s);
+    }
+    return c;
+  }
+
   private flyCard(
     card: Resource | 'dev' | BakedT,
-    from: { x: number; y: number },
-    to: { x: number; y: number },
+    from: Point,
+    to: Point,
     delay: number,
+    who?: PlayerId | 'bank',
   ): Promise<void> {
     const m = this.theme.motion;
     if (this.tween.reduced) return Promise.resolve();
-    const s = sprite(typeof card === 'string' ? this.tex.card[card] : card);
+    const s = this.cardFace(card);
     s.alpha = 0;
     this.screenFx.addChild(s);
     const cx = (from.x + to.x) / 2;
     const cy = Math.min(from.y, to.y) - 110;
+    const gold = this.theme.highlight.color;
+    let puff = 0;
     return this.tween.wait(delay).then(() =>
       this.tween
         .run(
           m.card,
-          (k) => {
+          (t) => {
+            const k = easeInOutCubic(t);
             const u = 1 - k;
             s.position.set(
               u * u * from.x + 2 * u * k * cx + k * k * to.x,
               u * u * from.y + 2 * u * k * cy + k * k * to.y,
             );
-            s.scale.set(0.7 + Math.sin(k * Math.PI) * 0.5);
+            // jumps out of the board, grows at the top of the arc, lands small in the hand
+            s.scale.set(Math.min(1, 0.3 + t * 5) * (0.8 + Math.sin(k * Math.PI) * 0.75));
             s.rotation = (1 - k) * 0.6;
-            s.alpha = k < 0.1 ? k * 10 : k > 0.9 ? (1 - k) * 10 : 1;
+            s.alpha = t < 0.1 ? t * 10 : t > 0.92 ? (1 - t) * 12.5 : 1;
+            if (t - puff < 0.09 || t > 0.9) return;
+            puff = t;
+            this.juice.burst(this.screenFx, s.position, {
+              shape: 'spark',
+              n: 1,
+              colors: [gold],
+              speed: 14,
+              size: 6,
+              life: 420,
+              gravity: 60,
+              area: 8,
+            });
           },
-          easeInOutCubic,
+          linear,
         )
-        .then(() => s.destroy()),
+        .then(() => {
+          s.destroy({ children: true });
+          this.juice.burst(this.screenFx, to, {
+            shape: 'spark',
+            n: 5,
+            colors: [gold, 0xffffff],
+            speed: 150,
+            size: 7,
+            life: 420,
+          });
+          if (who !== undefined) this.moment({ kind: 'arrive', who });
+        }),
     );
+  }
+
+  private moment(m: Moment): void {
+    this.opts.onMoment?.(m);
   }
 
   private async rollDice(d1: number, d2: number, omen: OmenKey | null = null): Promise<void> {
@@ -837,27 +905,49 @@ export class BoardRenderer {
     });
     const size = Math.max(0.7, Math.min(1.2, Math.min(w, h) / 700));
     let lastFace = 0;
+    let hits = 0;
+    this.moment({ kind: 'roll' });
     await this.tween.run(
       this.theme.motion.dice,
       (k) => {
         const flip = k - lastFace > 0.07 && k < 0.86;
         if (flip) lastFace = k;
+        const pose = bouncePose(k);
+        const lift = pose.height * 190 * size;
+        const run = easeOutCubic(k);
+        // flattens for a moment after each contact, stretches while it is fast
+        const press = pose.hits > 0 ? Math.max(0, 1 - pose.height * 5) * (1 - k) * 0.5 : 0;
         for (const d of dice) {
           const tx = w / 2 + d.side * (omen ? 40 : 46) * size;
           const ty = h / 2;
-          const x = tx - (1 - k) * (w * 0.45);
-          const bounce = Math.abs(Math.sin(k * Math.PI * 3.2)) * (1 - k) ** 1.5 * 150 * size;
-          const spin = (1 - k) ** 2 * 12 * d.side;
-          d.s.position.set(x, ty - bounce);
+          const x = tx - (1 - run) * (w * 0.45);
+          const spin = (1 - run) * 11 * (d.side < 0 ? -1 : 1);
+          d.s.position.set(x, ty - lift);
           d.s.rotation = spin;
-          d.s.scale.set(
-            size * (0.75 + 0.25 * Math.abs(Math.cos(spin * 1.7))),
-            size * (0.8 + 0.2 * Math.abs(Math.sin(spin))),
-          );
+          d.s.scale.set(size * (1 + press), size * (1 - press));
           if (flip) d.s.texture = (d.set[Math.floor(d.seed() * 6)] as BakedT).texture;
           if (k >= 0.86) d.s.texture = d.final.texture;
           d.shadow.position.set(x + 10, ty + 30 * size);
-          d.shadow.alpha = 0.5 + (1 - bounce / (150 * size)) * 0.5;
+          d.shadow.alpha = 1 - 0.6 * pose.height;
+          if (pose.hits > hits)
+            this.juice.burst(
+              this.screenFx,
+              { x, y: ty + 28 * size },
+              {
+                shape: 'mote',
+                n: pose.hits === 1 ? 9 : 5,
+                colors: [this.theme.sea.beach, 0xffffff],
+                speed: 170 / pose.hits,
+                size: 13,
+                life: 480,
+                flat: 0.4,
+                alpha: 0.7,
+              },
+            );
+        }
+        if (pose.hits > hits) {
+          if (hits === 0) this.juice.thud(6);
+          hits = pose.hits;
         }
       },
       linear,
@@ -866,32 +956,168 @@ export class BoardRenderer {
       d.s.rotation = 0;
       d.s.texture = d.final.texture;
     }
+    this.moment({ kind: 'landed' });
+    const total = this.diceTotal(d1 + d2, { x: w / 2, y: h / 2 - 78 * size }, size);
     await this.tween.run(
       160,
       (k) => dice.forEach((d) => d.s.scale.set(size * (1.12 - 0.12 * k), size * (0.88 + 0.12 * k))),
       easeOutBack,
     );
-    await this.tween.wait(450);
-    await this.tween.run(220, (k) =>
-      dice.forEach((d) => ((d.s.alpha = 1 - k), (d.shadow.alpha = 1 - k))),
-    );
-    for (const d of dice) {
-      d.s.destroy();
-      d.shadow.destroy();
-    }
+    await this.tween.wait(430);
+    // the dice leave while the board already answers, so the reveal costs no extra time
+    void this.tween
+      .run(260, (k) => {
+        for (const d of dice) {
+          d.s.alpha = 1 - k;
+          d.shadow.alpha = 1 - k;
+        }
+        total.alpha = 1 - k;
+        total.y -= k * 1.5;
+      })
+      .then(() => {
+        for (const d of dice) {
+          d.s.destroy();
+          d.shadow.destroy();
+        }
+        total.destroy({ children: true });
+      });
   }
 
-  private dropIn(obj: Container): Promise<void> {
+  /** The sum pops up on a paper disc: red for a seven, which wakes the robber. */
+  private diceTotal(sum: number, at: Point, size: number): Container {
+    const { theme, tex } = this;
+    const hot = sum === 7;
+    const c = new Container({ position: at });
+    const label = new Text({
+      text: String(sum),
+      style: {
+        fontFamily: theme.fontSerif,
+        fontSize: 42,
+        fontWeight: 'bold',
+        fill: hot ? theme.token.hot : theme.token.ink,
+      },
+    });
+    label.anchor.set(0.5);
+    c.addChild(sprite(tex.fx.badge), label);
+    this.screenFx.addChild(c);
+    void this.tween.run(320, (k) => c.scale.set(size * (0.2 + 0.8 * k)), easeOutBack);
+    const color = hot ? theme.token.hot : theme.highlight.color;
+    this.juice.ring(this.screenFx, at, color, 105 * size, 560);
+    this.juice.burst(this.screenFx, at, {
+      shape: 'spark',
+      n: 14,
+      colors: [color, 0xffffff],
+      speed: 330 * size,
+      size: 10,
+      life: 620,
+    });
+    return c;
+  }
+
+  /** Every hex with the rolled number answers; those that pay nobody only glimmer. */
+  private glowProducers(next: RenderState, sum: number): void {
+    if (this.juice.off || sum === 7) return;
+    const token = this.tex.token[sum];
+    // the numbers of a sea map are drawn a little larger than their art
+    const grown = this.tokensLayer.children[0]?.scale.x;
+    next.board.hexes.forEach((hex, h) => {
+      if (hex.token !== sum || h === next.robber) return;
+      const pays = (this.topo.hexVertices[h] as readonly number[]).some((v) => next.vertices[v]);
+      this.juice.glowHex(
+        this.glowLayer,
+        this.L.hex(h),
+        this.theme.highlight.color,
+        token ? { baked: token, scale: this.sea && grown ? grown : token.scale } : null,
+        this.theme.motion.glow,
+        pays ? 1 : 0.4,
+      );
+    });
+  }
+
+  /**
+   * A piece falls, squashes and settles, with a puff in its owner's color. `at` is where it stands;
+   * `rich` pieces (cities, capitals) land with sparks.
+   */
+  private dropIn(obj: Container, at: Point, seat: PlayerId, rich = false): Promise<void> {
     sound.play('build');
     const y = obj.y;
+    const bx = obj.scale.x;
+    const by = obj.scale.y;
+    let hit = this.tween.reduced;
     return this.tween.run(
       this.theme.motion.drop,
       (k) => {
-        obj.y = y - (1 - k) * 60;
-        obj.alpha = Math.min(1, k * 3);
+        const pose = dropPose(k);
+        obj.y = y - pose.lift * 150;
+        obj.scale.set(bx * pose.sx, by * pose.sy);
+        obj.alpha = Math.min(1, k * 5);
+        if (hit || k < DROP_HIT) return;
+        hit = true;
+        this.landing(at, seat, rich);
       },
-      easeOutBack,
+      linear,
     );
+  }
+
+  private landing(at: Point, seat: PlayerId | null, rich: boolean): void {
+    const { theme, juice, worldFx } = this;
+    const color = seat === null ? theme.robber.light : (theme.players[seat]?.light ?? 0xffffff);
+    juice.burst(worldFx, at, {
+      shape: 'mote',
+      n: 16,
+      colors: [theme.sea.beach, 0xffffff, theme.sea.beach],
+      speed: 260,
+      size: 18,
+      life: 620,
+      flat: 0.45,
+      alpha: 0.6,
+    });
+    juice.ring(worldFx, at, color, rich ? 105 : 66, 480, 0.55);
+    juice.thud(rich ? 5 : 2.5);
+    if (rich)
+      juice.burst(
+        worldFx,
+        { x: at.x, y: at.y - 24 },
+        {
+          shape: 'spark',
+          n: 26,
+          colors: [theme.highlight.color, 0xffffff, color],
+          speed: 420,
+          size: 13,
+          life: 850,
+          gravity: 420,
+        },
+      );
+  }
+
+  /** A quick burst on a board spot, for changes that move no piece. */
+  private flash(at: Point, color: number): void {
+    this.juice.ring(this.worldFx, at, color, 64);
+    this.juice.burst(this.worldFx, at, {
+      shape: 'spark',
+      n: 9,
+      colors: [color, 0xffffff],
+      speed: 210,
+      size: 11,
+      life: 560,
+    });
+  }
+
+  /** Rings and spray where a hull stops. */
+  private splash(at: Point): void {
+    const { surf } = this.theme.sea;
+    this.juice.ring(this.worldFx, at, 0xffffff, 58, 700, 0.5);
+    this.juice.burst(this.worldFx, at, {
+      shape: 'mote',
+      n: 10,
+      colors: [0xffffff, surf],
+      speed: 170,
+      size: 9,
+      life: 560,
+      gravity: 260,
+      flat: 0.6,
+      alpha: 0.85,
+    });
   }
 
   private async moveRobber(to: number): Promise<void> {
@@ -899,19 +1125,83 @@ export class BoardRenderer {
     const from = this.robberSpot(this.shownRobber < 0 ? to : this.shownRobber);
     const dest = this.robberSpot(to);
     this.shownRobber = to;
+    const base = this.tex.robber.scale;
+    /** Share of the time spent in the air; the rest is the heavy landing. */
+    const AIR = 0.74;
+    let hit = this.tween.reduced;
     await this.tween.run(
       this.theme.motion.robber,
-      (k) => {
-        const lift = Math.sin(k * Math.PI) * 55;
+      (t) => {
+        const f = Math.min(1, t / AIR);
+        const k = easeInOutCubic(f);
+        const lift = Math.sin(f * Math.PI) * 80;
+        const u = Math.max(0, (t - AIR) / (1 - AIR));
+        const squash = u > 0 ? Math.cos(u * Math.PI * 2.5) * (1 - u) ** 2 * 0.24 : 0;
         const x = from.x + (dest.x - from.x) * k;
         const y = from.y + (dest.y - from.y) * k;
+        const grow = base * (1 + lift / 300);
         this.robberSprite.position.set(x, y - lift);
-        this.robberSprite.scale.set(this.tex.robber.scale * (1 + lift / 300));
+        this.robberSprite.scale.set(grow * (1 + squash), grow * (1 - squash));
         this.robberShadow.position.set(x + 6 + lift * 0.35, y + 2 + lift * 0.15);
         this.robberShadow.scale.set(1.4 + lift / 80);
-        this.robberShadow.alpha = 1 - lift / 110;
+        this.robberShadow.alpha = 1 - lift / 120;
+        if (hit || t < AIR) return;
+        hit = true;
+        this.landing(dest, null, false);
+        this.juice.thud(8);
+        // the land he takes goes dark for a moment
+        const { glow } = this.theme.motion;
+        const dark = this.theme.token.hot;
+        this.juice.glowHex(this.glowLayer, this.L.hex(to), dark, null, glow * 0.7);
       },
-      easeInOutCubic,
+      linear,
+    );
+  }
+
+  /** Light runs along the network that just became the longest. */
+  private sweepRoute(player: PlayerId, next: RenderState): void {
+    const mine = next.edges.flatMap((o, e) =>
+      o === player || next.sea?.ships[e] === player ? [this.L.edge(e)] : [],
+    );
+    mine.sort((a, b) => a.x - b.x || a.y - b.y);
+    this.juice.sweep(this.worldFx, mine, this.theme.hexRadius, this.theme.highlight.color, 1300);
+  }
+
+  /** The winner's buildings hop one after another under fireworks. The dialog waits for this. */
+  private async salute(player: PlayerId): Promise<void> {
+    if (this.tween.reduced) return;
+    const seat = this.theme.players[player] as Theme['players'][number];
+    const mine = [...this.pieceSprites]
+      .filter(([v]) => this.shownVertices[v]?.owner === player)
+      .map(([, s]) => ({ s, x: s.x, y: s.y }))
+      .sort((a, b) => a.x - b.x);
+    let fired = 0;
+    await this.tween.run(
+      this.theme.motion.win,
+      (k) => {
+        mine.forEach((p, i) => {
+          const t = (k - (0.5 * i) / mine.length) / 0.5;
+          p.s.y = p.y - (t > 0 && t < 1 ? Math.abs(Math.sin(t * Math.PI * 2)) * 34 * (1 - t) : 0);
+        });
+        const due = Math.min(6, Math.floor(k * 7));
+        for (; fired < due; fired++) {
+          const p = mine[fired % mine.length];
+          if (!p) break;
+          // the same house never fires twice from the same height
+          const up = { x: p.x + (fired % 3) * 40 - 40, y: p.y - 90 - (fired % 2) * 70 };
+          this.juice.ring(this.worldFx, up, seat.light, 120, 600);
+          this.juice.burst(this.worldFx, up, {
+            shape: 'spark',
+            n: 26,
+            colors: [this.theme.highlight.color, seat.light, 0xffffff],
+            speed: 520,
+            size: 15,
+            life: 1000,
+            gravity: 380,
+          });
+        }
+      },
+      linear,
     );
   }
 
@@ -959,20 +1249,37 @@ export class BoardRenderer {
     s.destroy();
   }
 
-  /** Animates `events` (in order) and leaves the scene showing `next`. */
+  /**
+   * Animates `events` (in order) and leaves the scene showing `next`. A tap on the board meanwhile
+   * plays the rest of them four times as fast.
+   */
   async play(next: RenderState, events: readonly GameEvent[]): Promise<void> {
+    this.playing += 1;
+    try {
+      await this.playEvents(next, events);
+    } finally {
+      this.playing -= 1;
+      if (this.playing === 0) this.tween.rush = 1;
+    }
+  }
+
+  private async playEvents(next: RenderState, events: readonly GameEvent[]): Promise<void> {
     const flights: Promise<void>[] = [];
     const m = this.theme.motion;
+    const step = dealStep(events, m.cardStagger);
     let sum = 0;
     let lastVertex = -1;
     let stagger = 0;
     for (let i = 0; i < events.length; i++) {
       const ev = events[i] as GameEvent;
+      const beat = momentOf(ev);
+      if (beat) this.moment(beat);
       switch (ev.type) {
         case 'dice_rolled': {
           sum = ev.dice[0] + ev.dice[1];
           const o = events[i + 1];
           await this.rollDice(ev.dice[0], ev.dice[1], o?.type === 'omen_rolled' ? o.face : null);
+          this.glowProducers(next, sum);
           break;
         }
         case 'raiders_advanced':
@@ -1002,7 +1309,8 @@ export class BoardRenderer {
               this.tex.x.boonCard[ev.track],
               this.anchor('bank'),
               this.anchor(ev.player),
-              stagger++ * m.cardStagger,
+              stagger++ * step,
+              ev.player,
             ),
           );
           break;
@@ -1013,7 +1321,8 @@ export class BoardRenderer {
                 this.tex.x.commodityCard[ev.commodity],
                 this.anchor('bank'),
                 this.anchor(ev.player),
-                stagger++ * m.cardStagger,
+                stagger++ * step,
+                ev.player,
               ),
             );
           break;
@@ -1031,11 +1340,14 @@ export class BoardRenderer {
                   ? `capital:${ev.track}`
                   : `rampart:${ev.vertex}`;
           const s = shown.get(key);
-          if (s) await this.dropIn(s);
+          if (s) await this.dropIn(s, { x: s.x, y: s.y }, ev.player, ev.type === 'capital_claimed');
           break;
         }
         case 'knight_activated':
         case 'knight_promoted':
+          this.syncExp(next.exp);
+          this.flash(this.L.vertex(ev.vertex), this.theme.highlight.color);
+          break;
         case 'knight_moved':
         case 'knight_relocated':
         case 'knights_deactivated':
@@ -1053,7 +1365,7 @@ export class BoardRenderer {
                 ? this.anchor('bank')
                 : this.screenOf(this.L.hex(h).x, this.L.hex(h).y);
             flights.push(
-              this.flyCard(ev.resource, from, this.anchor(ev.player), stagger++ * m.cardStagger),
+              this.flyCard(ev.resource, from, this.anchor(ev.player), stagger++ * step, ev.player),
             );
           }
           sound.play('card');
@@ -1064,7 +1376,7 @@ export class BoardRenderer {
           const b = next.vertices[ev.vertex];
           if (b) {
             this.shownVertices[ev.vertex] = b;
-            await this.dropIn(this.placeBuilding(ev.vertex, b));
+            await this.dropIn(this.placeBuilding(ev.vertex, b), this.L.vertex(ev.vertex), b.owner);
           }
           break;
         }
@@ -1079,7 +1391,8 @@ export class BoardRenderer {
                 r,
                 this.screenOf(this.L.hex(h).x, this.L.hex(h).y),
                 this.anchor(ev.player),
-                stagger++ * m.cardStagger,
+                stagger++ * step,
+                ev.player,
               ),
             );
           }
@@ -1092,8 +1405,12 @@ export class BoardRenderer {
             const edge = ev.type === 'setup_road_placed' ? ev.edge : ev.at;
             const g = new Graphics();
             this.drawRoad(g, edge, ev.player);
+            // drawn in board coordinates: turn and squash it around its own middle
+            const mid = this.L.edge(edge);
+            g.pivot.set(mid.x, mid.y);
+            g.position.set(mid.x, mid.y);
             this.worldFx.addChild(g);
-            await this.dropIn(g);
+            await this.dropIn(g, mid, ev.player);
             g.destroy();
             this.shownEdges[edge] = ev.player;
             this.redrawRoads();
@@ -1102,7 +1419,8 @@ export class BoardRenderer {
             lastVertex = ev.at;
             if (b) {
               this.shownVertices[ev.at] = b;
-              await this.dropIn(this.placeBuilding(ev.at, b));
+              const s = this.placeBuilding(ev.at, b);
+              await this.dropIn(s, this.L.vertex(ev.at), b.owner, b.kind === 'city');
             }
           }
           break;
@@ -1111,17 +1429,22 @@ export class BoardRenderer {
         case 'ship_built':
           sound.play('sail');
           await this.sea?.shipBuilt(ev.player, ev.edge);
+          this.splash(this.L.edge(ev.edge));
           break;
         case 'ship_moved':
           sound.play('sail');
           await this.sea?.shipMoved(ev.player, ev.from, ev.to);
+          this.splash(this.L.edge(ev.to));
           break;
         case 'pirate_moved':
           sound.play('robber');
           await this.sea?.pirateMoved(ev.hex);
+          this.splash(this.L.hex(ev.hex));
+          this.juice.thud(6);
           break;
         case 'hex_revealed':
           await this.reveal(ev.hex, ev.terrain, ev.token);
+          this.flash(this.L.hex(ev.hex), this.theme.highlight.color);
           break;
         case 'island_bonus':
           sound.play('bonus');
@@ -1131,7 +1454,13 @@ export class BoardRenderer {
         case 'gold_picked':
           sound.play('card');
           flights.push(
-            this.flyCard(ev.resource, this.anchor('bank'), this.anchor(ev.player), stagger++ * 90),
+            this.flyCard(
+              ev.resource,
+              this.anchor('bank'),
+              this.anchor(ev.player),
+              stagger++ * 90,
+              ev.player,
+            ),
           );
           break;
         case 'robber_moved':
@@ -1139,30 +1468,40 @@ export class BoardRenderer {
           break;
         case 'card_stolen':
           flights.push(
-            this.flyCard(ev.resource ?? 'dev', this.anchor(ev.victim), this.anchor(ev.thief), 0),
+            this.flyCard(
+              ev.resource ?? 'dev',
+              this.anchor(ev.victim),
+              this.anchor(ev.thief),
+              0,
+              ev.thief,
+            ),
           );
           break;
         case 'player_discarded':
           for (let i = 0; i < Math.min(ev.count, 6); i++)
             flights.push(
-              this.flyCard('dev', this.anchor(ev.player), this.anchor('bank'), i * m.cardStagger),
+              this.flyCard('dev', this.anchor(ev.player), this.anchor('bank'), i * step),
             );
           break;
         case 'dev_card_bought':
-          flights.push(this.flyCard('dev', this.anchor('bank'), this.anchor(ev.player), 0));
+          flights.push(
+            this.flyCard('dev', this.anchor('bank'), this.anchor(ev.player), 0, ev.player),
+          );
           break;
         case 'bank_traded':
           sound.play('trade');
           flights.push(this.flyCard(ev.give, this.anchor(ev.player), this.anchor('bank'), 0));
           flights.push(
-            this.flyCard(ev.receive, this.anchor('bank'), this.anchor(ev.player), m.cardStagger),
+            this.flyCard(ev.receive, this.anchor('bank'), this.anchor(ev.player), step, ev.player),
           );
           break;
         case 'trade_completed':
           sound.play('trade');
-          flights.push(this.flyCard('dev', this.anchor(ev.player), this.anchor(ev.partner), 0));
           flights.push(
-            this.flyCard('dev', this.anchor(ev.partner), this.anchor(ev.player), m.cardStagger),
+            this.flyCard('dev', this.anchor(ev.player), this.anchor(ev.partner), 0, ev.partner),
+          );
+          flights.push(
+            this.flyCard('dev', this.anchor(ev.partner), this.anchor(ev.player), step, ev.player),
           );
           break;
         case 'monopoly_taken':
@@ -1173,11 +1512,17 @@ export class BoardRenderer {
               this.anchor('bank'),
               this.anchor(ev.player),
               0,
+              ev.player,
             ),
           );
           break;
+        case 'longest_road_changed':
+          if (ev.holder !== null) this.sweepRoute(ev.holder, next);
+          break;
         case 'game_won':
           sound.play('win');
+          // the last piece stands before the board celebrates
+          await this.salute(ev.player);
           break;
         default:
           break;
@@ -1479,6 +1824,7 @@ export class BoardRenderer {
       pinch = 0;
     };
     app.stage.on('pointertap', (e: FederatedPointerEvent) => {
+      if (this.playing > 0 && !this.dragged) this.tween.rush = 4;
       if (e.pointerType === 'touch' && !this.dragged) this.tapNearest(e.global.x, e.global.y);
     });
     app.stage.on('pointerup', up);

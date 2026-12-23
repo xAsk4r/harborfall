@@ -132,7 +132,7 @@ export const DEFAULT_WEIGHTS: Weights = {
   robberLeader: 0.35,
   robberSelf: 8,
   tradeLeaderVp: 8,
-  maxOffersPerTurn: 3,
+  maxOffersPerTurn: 1,
   monopolyMinOthers: 8,
   dumpHand: 8,
   exp: {

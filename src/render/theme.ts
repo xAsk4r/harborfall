@@ -71,6 +71,10 @@ export interface Theme {
     readonly cardStagger: number;
     readonly drop: number;
     readonly robber: number;
+    /** A producing hex lights up. */
+    readonly glow: number;
+    /** The board's salute to the winner. */
+    readonly win: number;
   };
 }
 
@@ -141,7 +145,7 @@ export const DEFAULT_THEME: Theme = {
   commodity: { fabric: 0xb98fd0, ingot: 0x9aa3ad, scroll: 0xe9dcb4 },
   highlight: { color: 0xffd34d, hover: 0xfff3b0 },
   dice: { face: 0xfbf6ea, pip: 0x2b2118, edge: 0xcfc3a6 },
-  motion: { dice: 1000, card: 650, cardStagger: 90, drop: 420, robber: 700 },
+  motion: { dice: 1000, card: 650, cardStagger: 90, drop: 480, robber: 820, glow: 1100, win: 1150 },
 };
 
 /** CSS hex string for a theme color (used by the HTML HUD). */

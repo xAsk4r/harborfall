@@ -1,0 +1,86 @@
+import { Container, Sprite, type Application, type TilingSprite } from 'pixi.js';
+import type { Juice } from './juice';
+import { artRng } from './layout';
+import type { FxTextures } from './textures';
+
+/** Life around the island when nobody moves: drifting water, sun glints and a few passing gulls. */
+export class Ambient {
+  private readonly rnd = artRng(77);
+  private glint = 0;
+  private gullWait = 7000;
+  private flock: { root: Container; birds: Sprite[]; age: number; ms: number; y: number } | null =
+    null;
+
+  constructor(
+    private readonly app: Application,
+    private readonly water: TilingSprite,
+    /** Under the board: glints only show on open water. */
+    private readonly below: Container,
+    private readonly above: Container,
+    private readonly tex: FxTextures,
+    private readonly juice: Juice,
+  ) {
+    app.ticker.add((t) => this.step(t.deltaMS));
+  }
+
+  private step(dt: number): void {
+    if (this.juice.off) {
+      this.land();
+      return;
+    }
+    this.water.tilePosition.x += dt * 0.006;
+    this.water.tilePosition.y += dt * 0.0025;
+    const { width, height } = this.app.screen;
+    this.glint -= dt;
+    if (this.glint <= 0) {
+      this.glint = 260 + this.rnd() * 420;
+      this.juice.burst(
+        this.below,
+        { x: this.rnd() * width, y: this.rnd() * height },
+        { shape: 'spark', n: 1, colors: [0xfff6dd], speed: 0, size: 9, life: 1100, alpha: 0.75 },
+      );
+    }
+    this.gullWait -= dt;
+    if (this.gullWait <= 0 && !this.flock) this.takeOff(height);
+    if (this.flock) this.fly(dt, width);
+  }
+
+  private takeOff(height: number): void {
+    const root = new Container();
+    const birds = Array.from({ length: 2 + Math.floor(this.rnd() * 2) }, (_, i) => {
+      const s = new Sprite(this.tex.gull.texture);
+      s.anchor.set(0.5);
+      s.position.set(-i * 44, (i % 2 ? 1 : -1) * i * 13);
+      s.scale.set(0.8 - i * 0.12);
+      root.addChild(s);
+      return s;
+    });
+    this.above.addChildAt(root, 0);
+    this.flock = { root, birds, age: 0, ms: 11000, y: height * (0.22 + this.rnd() * 0.35) };
+  }
+
+  private fly(dt: number, width: number): void {
+    const f = this.flock;
+    if (!f) return;
+    f.age += dt;
+    const k = f.age / f.ms;
+    if (k >= 1) {
+      this.land();
+      return;
+    }
+    f.root.position.set(-60 + k * (width + 220), f.y - Math.sin(k * Math.PI) * 60);
+    f.birds.forEach((s, i) => {
+      // a few wing beats, then a glide
+      const t = f.age / 1000 + i * 0.7;
+      const beat = t % 3 < 1.5 ? Math.sin(t * 13) : 0.35;
+      s.scale.y = Math.abs(s.scale.x) * (0.75 + 0.45 * beat);
+    });
+  }
+
+  private land(): void {
+    if (!this.flock) return;
+    this.flock.root.destroy({ children: true });
+    this.flock = null;
+    this.gullWait = 24000 + this.rnd() * 20000;
+  }
+}

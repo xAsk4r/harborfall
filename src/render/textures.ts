@@ -40,8 +40,23 @@ export interface TextureSet {
   x: ExpansionTextures;
   /** Ships, pirate, decorations and island marker; null outside seafaring games. */
   sea: SeaTextures | null;
+  /** White effect shapes, tinted when used. */
+  fx: FxTextures;
   /** The shared atlas textures every other entry is a frame of. */
   atlases?: Texture[];
+}
+
+export interface FxTextures {
+  /** Soft round puff: dust, spray, glow. */
+  readonly mote: Baked;
+  /** Four-pointed glint. */
+  readonly spark: Baked;
+  readonly ring: Baked;
+  /** Hex that is brightest at its rim and clear in the middle, so the number stays readable. */
+  readonly hex: Baked;
+  readonly gull: Baked;
+  /** Paper disc behind the dice total. */
+  readonly badge: Baked;
 }
 
 const TERRAINS: readonly Terrain[] = [
@@ -579,6 +594,50 @@ function dieFace(pk: Packer, theme: Theme, n: number): Baked {
   return pk.add(g, 3);
 }
 
+/** Effect shapes are baked once and drawn as tinted sprites, so a burst costs one draw call. */
+function fxTextures(pk: Packer, theme: Theme): FxTextures {
+  const white = 0xffffff;
+  const mote = new Graphics();
+  for (let r = 16; r > 0; r -= 2) mote.circle(0, 0, r).fill({ color: white, alpha: 0.16 });
+  const spark = new Graphics();
+  spark.circle(0, 0, 7).fill({ color: white, alpha: 0.25 });
+  spark.star(0, 0, 4, 16, 3.2).fill(white);
+  const ring = new Graphics();
+  ring.circle(0, 0, 56).stroke({ width: 12, color: white, alpha: 0.3 });
+  ring.circle(0, 0, 56).stroke({ width: 5, color: white });
+  const hex = new Graphics();
+  const L = createLayout(theme.hexRadius);
+  for (let i = 0; i < 9; i++)
+    hex.poly(L.hexCorners(0.93 - i * 0.045)).stroke({
+      width: 6,
+      color: white,
+      alpha: 0.95 * (1 - i / 9) ** 1.6,
+      join: 'round',
+    });
+  hex.poly(L.hexCorners(0.95)).fill({ color: white, alpha: 0.22 });
+  const gull = new Graphics();
+  for (const [dy, color, width] of [
+    [2.5, 0x5b6770, 3],
+    [0, white, 4],
+  ] as const)
+    gull
+      .moveTo(-22, dy - 5)
+      .quadraticCurveTo(-10, dy - 13, 0, dy)
+      .quadraticCurveTo(10, dy - 13, 22, dy - 5)
+      .stroke({ width, color, cap: 'round', join: 'round' });
+  const badge = new Graphics();
+  badge.circle(2, 4, 34).fill({ color: theme.shadow.color, alpha: 0.35 });
+  badge.circle(0, 0, 34).fill(theme.token.face).stroke({ width: 4, color: theme.token.rim });
+  return {
+    mote: pk.add(mote),
+    spark: pk.add(spark),
+    ring: pk.add(ring),
+    hex: pk.add(hex),
+    gull: pk.add(gull),
+    badge: pk.add(badge),
+  };
+}
+
 /** Tileable open water: soft blotches and short wave strokes. */
 function waterTexture(renderer: Renderer, theme: Theme): Texture {
   const size = 512;
@@ -666,6 +725,7 @@ export async function buildTextures(
   const robber = core?.['robber'] ?? robberTexture(pk, theme);
   const shadow = shadowTexture(pk, theme);
   const dieFaces = [1, 2, 3, 4, 5, 6].map((n) => dieFace(pk, theme, n));
+  const fx = fxTextures(pk, theme);
   await yieldTask();
   const x = await buildExpansionTextures(pk, theme, exp);
   const sea = modules.sea ? await buildSeaTextures(pk, theme, seaFiles) : null;
@@ -688,6 +748,7 @@ export async function buildTextures(
     harborIcon,
     x,
     sea,
+    fx,
     // the sea repeats, which an atlas frame cannot do
     water: waterTexture(renderer, theme),
   };

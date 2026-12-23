@@ -533,7 +533,7 @@
     position: fixed;
     inset-inline-end: 8px;
     inset-block-end: 84px;
-    inline-size: 268px;
+    inline-size: 200px;
   }
   .hud-meter.has-sea .m-sea {
     inline-size: 100%;
@@ -1144,5 +1144,32 @@
 @media (min-width: 1201px) {
   .sea-mode.x-mode .hud-costs {
     max-block-size: calc(100vh - 394px);
+  }
+}
+
+.panel-dock {
+  position: absolute;
+  inset-block-end: 8px;
+  inset-inline-start: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 3;
+}
+.panel-dock [hidden] {
+  display: none;
+}
+.panel-dock .off {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+@media (min-width: 1201px) {
+  .folded {
+    display: none !important;
+  }
+}
+@media (max-width: 1200px) {
+  .panel-dock {
+    display: none;
   }
 }

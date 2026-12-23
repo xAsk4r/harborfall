@@ -2,43 +2,43 @@
  {
   "mode": "base",
   "seed": 1,
-  "actions": 1167,
-  "log": "1f7e6c8d9cc441",
-  "state": "029e5d137bc1d1"
+  "actions": 412,
+  "log": "0e56a4604f3d10",
+  "state": "159b2198532a94"
  },
  {
   "mode": "base",
   "seed": 2,
-  "actions": 1251,
-  "log": "00b358756e3dd9",
-  "state": "10a5bc78bbadcc"
+  "actions": 508,
+  "log": "1d7fa7587c4e60",
+  "state": "0c4512c322f1b2"
  },
  {
   "mode": "base",
   "seed": 3,
-  "actions": 1192,
-  "log": "19175d1053ccf0",
-  "state": "1c083aaec81211"
+  "actions": 398,
+  "log": "1d26fdb4981b25",
+  "state": "0c8f3aac97f082"
  },
  {
   "mode": "expansion",
   "seed": 1,
-  "actions": 2095,
-  "log": "1b2584050621af",
-  "state": "0b1c108ef7dc14"
+  "actions": 625,
+  "log": "01c09d6ef8f3b4",
+  "state": "1e83c7699e57ab"
  },
  {
   "mode": "expansion",
   "seed": 2,
-  "actions": 2461,
-  "log": "08cb31c3d69ef1",
-  "state": "03f093dd819bac"
+  "actions": 494,
+  "log": "129e14446735ca",
+  "state": "14c4e8bd9d1933"
  },
  {
   "mode": "expansion",
   "seed": 3,
-  "actions": 1270,
-  "log": "01d7fb5220bb92",
-  "state": "0cc954e1fa9ae0"
+  "actions": 445,
+  "log": "018e4cdb37f07d",
+  "state": "1de82433209f31"
  }
 ]

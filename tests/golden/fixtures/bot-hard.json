@@ -3,28 +3,28 @@
   "mode": "base",
   "seed": 1,
   "actions": 160,
-  "log": "0f072f99fc59b0",
-  "state": "126d113b012c0f"
+  "log": "1587f0e801339e",
+  "state": "1f7ede70496332"
  },
  {
   "mode": "base",
   "seed": 2,
   "actions": 160,
-  "log": "1014b627182970",
-  "state": "1844c27d8a2abd"
+  "log": "1115b9841f06a7",
+  "state": "0ea2a99e32c439"
  },
  {
   "mode": "expansion",
   "seed": 1,
   "actions": 160,
-  "log": "1b3c29b7317f29",
-  "state": "0b52e7658ef68e"
+  "log": "0b7460d5b4d07d",
+  "state": "1d59f7f9dd8c0e"
  },
  {
   "mode": "expansion",
   "seed": 2,
   "actions": 160,
-  "log": "0ca85579e9dc58",
-  "state": "1b9d4ffaefaf32"
+  "log": "0344003aabd2dc",
+  "state": "1560803a2223ca"
  }
 ]
