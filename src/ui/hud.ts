@@ -198,7 +198,13 @@ export class Hud {
       add('trade', t('hud.trade'), on.trade),
       add('endTurn', t('hud.endTurn'), on.endTurn, 'btn primary'),
     );
+    // On small screens a panel opens as a sheet that covers its own button, so it closes itself.
+    const sheets: (() => void)[] = [];
     const toggle = (target: HTMLElement, label: string) => {
+      const set = (open: boolean) => {
+        target.classList.toggle('open', open);
+        b.setAttribute('aria-expanded', String(open));
+      };
       const b = h('button', {
         cls: 'btn small narrow-only',
         text: label,
@@ -206,11 +212,27 @@ export class Hud {
         attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': target.id },
         on: {
           click: () => {
-            const open = target.classList.toggle('open');
-            b.setAttribute('aria-expanded', String(open));
+            const open = !target.classList.contains('open');
+            for (const close of sheets) close();
+            set(open);
           },
         },
       });
+      target.prepend(
+        h('button', {
+          cls: 'btn small sheet-x',
+          text: `✕ ${t('dlg.close')}`,
+          aria: t('dlg.close'),
+          attrs: { type: 'button' },
+          on: {
+            click: () => {
+              set(false);
+              b.focus();
+            },
+          },
+        }),
+      );
+      sheets.push(() => set(false));
       return b;
     };
     const gear = h('button', {
