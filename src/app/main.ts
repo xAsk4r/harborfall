@@ -6,7 +6,7 @@ import '@fontsource/tajawal/latin-700.css';
 import '../ui/base.css';
 
 import { SEA_MAPS, victoryPoints } from '../engine';
-import { parseTable, showMenu, showTable, t, type Table } from '../ui';
+import { parseTable, setMotion, showMenu, showTable, t, type Table } from '../ui';
 import type { GameHandle } from './game';
 import {
   loadGame,
@@ -24,6 +24,7 @@ const params = new URLSearchParams(location.search);
 const root = document.getElementById('app') as HTMLElement;
 const dev = params.has('dev');
 let game: GameHandle | null = null;
+setMotion({ speed: 'normal', skip: params.has('still') || loadSettings().skip });
 
 const randomSeed = (): number => Math.floor(Math.random() * 1_000_000_000);
 

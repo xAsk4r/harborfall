@@ -79,6 +79,7 @@ import {
   type Modal,
   type Settings,
   type TradeModel,
+  setMotion,
 } from '../ui';
 import {
   DEFAULT_CONFIG,
@@ -285,6 +286,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         raid,
         settings.skip ? 900 : motion.matches || settings.speed === 'fast' ? 2500 : 5000,
       ),
+    onMoment: (m) => hud.moment(m, human),
     onFocus: (f) =>
       hud.announce(
         f ? t('spot.focus', { kind: spotName(f), i: f.index, n: f.total }) : t('spot.none'),
@@ -295,6 +297,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   const applySettings = () => {
     renderer.reducedMotion = motion.matches || settings.skip;
     renderer.speed = settings.speed === 'fast' ? 2.2 : 1;
+    setMotion(settings);
   };
   applySettings();
   const onMotion = () => applySettings();

@@ -4,6 +4,7 @@ export { showTable, type TableHost } from './table/screen';
 export { parseTable, type Table } from './table/model';
 export type { Level, MenuModel, MenuPrefs, Mode } from './menu';
 export { Modal } from './modal';
+export { setMotion } from './motion';
 export {
   TradeDialog,
   discardDialog,

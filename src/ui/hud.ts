@@ -19,8 +19,11 @@ import {
   type ExpHandlers,
 } from './expansion';
 import type { HudHandlers, HudModel, PlayerPanel } from './model';
+import type { Moment } from '../render/moment';
+import { Moments } from './moments';
 
 import './hud.css';
+import './motion.css';
 
 const SEAT = DEFAULT_THEME.players;
 /** The seat emblems painted on the board pieces, repeated on the player panels. */
@@ -170,6 +173,9 @@ export class Hud {
   private readonly btn: Record<string, HTMLButtonElement> = {};
   private panels: HTMLElement[] = [];
   private logCount = -1;
+  private readonly moments = new Moments((who) => this.anchorFor(who));
+  /** Points last shown per seat, to notice when someone scores. */
+  private readonly shownVp = new Map<PlayerId, number>();
 
   constructor(host: HTMLElement, on: HudHandlers) {
     const act = h('div', {
@@ -284,6 +290,7 @@ export class Hud {
       this.live,
       this.toastBox,
       this.devBox,
+      this.moments.root,
     );
     host.append(this.root);
     // award icons and late images change the top panels' height: keep the rows below them clear
@@ -301,6 +308,31 @@ export class Hud {
     this.toastBox.classList.add('show');
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => this.toastBox.classList.remove('show'), 3500);
+  }
+
+  /** Answers a beat of the board's playback; `viewer` is the person at the screen, if any. */
+  moment(m: Moment, viewer: PlayerId | null): void {
+    if (m.kind === 'roll' || m.kind === 'landed') {
+      // the panel must not give the result away while the dice are still in the air
+      this.diceBox.classList.toggle('rolling', m.kind === 'roll');
+      if (m.kind === 'landed') this.moments.pop(this.diceBox);
+    } else if (m.kind === 'turn') {
+      this.moments.pulse(m.player);
+      if (m.player === viewer) this.moments.banner(m.player, '⚓', t('fx.yourTurn'));
+    } else if (m.kind === 'arrive') {
+      this.moments.pulse(m.who);
+      if (m.who === viewer) this.moments.pop(this.hand);
+    } else {
+      const title = t(
+        m.kind === 'army' ? 'hud.largest' : this.sea ? 'hud.longestRoute' : 'hud.longest',
+      );
+      const who = t('fx.award', { name: playerName(m.player) });
+      this.moments.pulse(m.player);
+      // the ribbon lets the light run along the road first
+      if (m.kind === 'army') this.moments.banner(m.player, '⚔', title, who);
+      else this.moments.banner(m.player, '🛤', title, who, 900);
+      this.announce(`${title}: ${who}`);
+    }
   }
 
   /** Spoken text for screen readers (board focus, prompts). */
@@ -497,6 +529,11 @@ export class Hud {
     this.devBox.hidden = m.dev === null;
     this.devBox.textContent = m.dev ?? '';
     this.updateX(m);
+    for (const p of m.players) {
+      const was = this.shownVp.get(p.id);
+      this.shownVp.set(p.id, p.vp);
+      if (was !== undefined && p.vp > was) this.moments.gain(p.id, p.vp - was);
+    }
   }
 
   /** The viewer's points and pieces: phones have no own-player panel, so this is where they show. */
@@ -588,8 +625,11 @@ export class Hud {
 
   /** Canvas-space point where cards for `who` should land. */
   anchorFor = (who: PlayerId | 'bank'): { x: number; y: number } | null => {
-    const target = who === 'bank' ? this.bank : (this.panels[who] ?? this.hand);
-    const r = target.getBoundingClientRect();
+    // an empty hand takes no room, and phones have no own-player panel
+    const boxes =
+      who === 'bank' ? [this.bank] : [this.panels[who], this.hand, this.me, this.status];
+    const r = boxes.map((e) => e?.getBoundingClientRect()).find((b) => b && b.width > 0);
+    if (!r) return null;
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   };
 
