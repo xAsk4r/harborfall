@@ -294,15 +294,27 @@ export function dropBoon(t: Table, seat: number, index: number): Table {
   };
 }
 
-/** Buying is a build: the player's own turn, after the roll. */
-export const canBuyDev = (t: Table, seat: number): boolean =>
-  seat === t.current && t.dice !== null && t.devDeck.length > 0;
+/**
+ * With 5 or 6 players, everyone but the player who just finished may build or buy between turns,
+ * including the player about to roll.
+ */
+export const specialBuild = (t: Table): boolean =>
+  t.seats.length > 4 && t.turn > 1 && t.dice === null;
+
+/** Buying is a build: your own turn after the roll, or the special building phase. */
+export function canBuyDev(t: Table, seat: number): boolean {
+  if (t.devDeck.length === 0) return false;
+  if (!specialBuild(t)) return seat === t.current && t.dice !== null;
+  return seat !== (t.current + t.seats.length - 1) % t.seats.length;
+}
 
 export function buyDev(t: Table, seat: number): Table {
   const [card, ...rest] = t.devDeck;
   const s = t.seats[seat];
   if (card === undefined || s === undefined || !canBuyDev(t, seat)) return t;
-  const dev = [...s.dev, { card, used: false, bought: t.turn }];
+  // between turns counts as the turn before, so the next player may use it straight away
+  const bought = specialBuild(t) ? t.turn - 1 : t.turn;
+  const dev = [...s.dev, { card, used: false, bought }];
   return { ...setSeat(t, seat, { dev }), devDeck: rest };
 }
 

@@ -117,6 +117,39 @@ describe('tabletop wrong moves', () => {
   });
 });
 
+describe('tabletop special building phase', () => {
+  // seat 0 has just finished, so seat 1 is on turn and has not rolled
+  const between = (players: number) =>
+    nextTurn(roll(newTable(names.slice(0, players), 'base', rng(7)), rng(8)));
+
+  it.each([5, 6])('sells to all but the player who just finished (%i players)', (players) => {
+    const t = between(players);
+    expect(buyDev(t, 0)).toBe(t);
+    for (let i = 1; i < players; i++) expect(buyDev(t, i).seats[i]?.dev).toHaveLength(1);
+  });
+
+  it('lets the next player use on their turn what they bought before it', () => {
+    let t = between(5);
+    t = buyDev({ ...t, devDeck: ['knight'] }, 1);
+    expect(toggleDev(t, 1, 0).seats[1]?.dev[0]?.used).toBe(true);
+  });
+
+  it('closes once the dice are rolled', () => {
+    const t = roll(between(5), rng(9));
+    expect(buyDev(t, 2)).toBe(t);
+    const own = buyDev({ ...t, devDeck: ['knight'] }, 1);
+    expect(own.seats[1]?.dev).toHaveLength(1);
+    expect(toggleDev(own, 1, 0)).toBe(own);
+  });
+
+  it('is not there before the first roll or with four players', () => {
+    const first = newTable(names.slice(0, 5), 'base', rng(7));
+    expect(buyDev(first, 2)).toBe(first);
+    const small = between(4);
+    for (let i = 0; i < 4; i++) expect(buyDev(small, i)).toBe(small);
+  });
+});
+
 describe('tabletop last roll', () => {
   it('stays beside the player who rolled it after the turn passes', () => {
     const first = roll(newTable(names.slice(0, 3), 'base', rng(4)), rng(6));

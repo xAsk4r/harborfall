@@ -21,6 +21,7 @@ import {
   nextTurn,
   roll,
   setSeat,
+  specialBuild,
   type Rng,
   type Seat,
   type Table,
@@ -329,7 +330,7 @@ export function showTable(el: HTMLElement, host: TableHost): void {
         );
       else if (d.event !== null) notes.push(t('table.event', { track: trackName(d.event) }));
       note.textContent = notes.join(t('log.sep'));
-    } else if (now.seats.length > 4 && now.turn > 1) note.textContent = t('table.special');
+    } else if (specialBuild(now)) note.textContent = t('table.special');
     const main =
       d === null
         ? button(
