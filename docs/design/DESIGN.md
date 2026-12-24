@@ -1,0 +1,226 @@
+# Design direction A: on open sea
+
+Draft for Phase 2. The prototypes show it: run `npm run dev` and open `/docs/design/prototypes/?dir=a&screen=game` (or `menu`, `table`, `private`). Pictures are in `prototypes/shots/`.
+
+## 1. The idea
+
+Every screen floats on the same painted sea. The island is the largest thing on it. Each material has one job, so a player learns the interface by touch:
+
+| Material    | Meaning                            | Used for                                                                          | Never for                              |
+| ----------- | ---------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------- |
+| Sea         | The place                          | Background of every screen                                                        | Text without a sheet, except the title |
+| Parchment   | Something to read                  | Panels, dialogs, sheets, status line, costs                                       | Buttons                                |
+| Timber      | Something to press                 | The rail and ordinary buttons                                                     | Text blocks                            |
+| Brass       | The next step, or what is selected | One primary button on each screen, selected options, ring around the current seat | Decoration                             |
+| Seat colour | Who                                | Seal, panel edge, pieces, ribbon                                                  | Anything unrelated to a player         |
+
+There is one rail on every screen. It holds the actions, and the primary button always sits at its left end. In table mode the rail stands on the left short side, so it belongs to nobody at the table.
+
+## 2. Where each thing is changed
+
+The team is still discussing the interface, so each kind of change has one home. The prototypes already work this way, and Phase 2 keeps it:
+
+| To change                  | Edit only                 | In the prototype |
+| -------------------------- | ------------------------- | ---------------- |
+| Colours, type, materials   | tokens and materials file | `a/look.css`     |
+| Places and sizes of panels | layout file               | `a/layout.css`   |
+| Faces of cards             | card file                 | `a/cards.css`    |
+| What a component contains  | component functions       | `parts.ts`       |
+
+Both prototype directions use the same markup and differ only in these three CSS files. TypeScript never contains a colour or a position. The board renderer reads its colours from the same tokens, so seats are defined once.
+
+## 3. Colour roles
+
+| Role                                 | Token                                | Value                           |
+| ------------------------------------ | ------------------------------------ | ------------------------------- |
+| Ink: text and outlines               | `--ink`                              | `#2b1b0e`                       |
+| Soft ink: small explanations         | `--ink-soft`                         | `#56432a`                       |
+| Parchment                            | `--paper`                            | `#f1e4c6`                       |
+| Parchment, light: cards, cost strips | `--paper-hi`                         | `#fcf5e3`                       |
+| Parchment, line                      | `--paper-lo`                         | `#d9c496`                       |
+| Timber                               | `--timber`                           | `#7d5232`                       |
+| Timber, lit edge                     | `--timber-lit`                       | `#a06c42`                       |
+| Timber, outline                      | `--timber-d`                         | `#3a210f`                       |
+| Text on timber and sea               | `--cream`                            | `#fff2d2`                       |
+| Brass, light, base, dark             | `--brass-hi`, `--brass`, `--brass-d` | `#ffe39a`, `#e3ab3d`, `#8a5a14` |
+| Good                                 | `--good`                             | `#2f7d46`                       |
+| Bad, and the numbers 6 and 8         | `--bad`                              | `#b3261e`                       |
+| Focus ring                           | `--focus`                            | `#0b57d0`                       |
+| Commerce, and its text               | `--commerce`, `--commerce-d`         | `#d99f22`, `#7d5507`            |
+| Council, and its text                | `--council`, `--council-d`           | `#2f63a5`, `#1d3f6d`            |
+| Academy, and its text                | `--academy`, `--academy-d`           | `#2f7f4a`, `#1b5230`            |
+
+Contrast, computed from the flat colours (the textures vary a little around them):
+
+| Pair                             | Ratio      | Use                                                 |
+| -------------------------------- | ---------- | --------------------------------------------------- |
+| Ink on parchment                 | 13.2       | all text                                            |
+| Soft ink on parchment            | 7.5        | small text                                          |
+| Cream on timber                  | 6.0        | button text                                         |
+| Cream on lit timber              | 4.0        | large text only                                     |
+| Brass ink on brass, darkest part | 5.9        | primary button                                      |
+| Track text on light parchment    | 6.1 to 9.7 | track names                                         |
+| Bad on parchment                 | 5.2        | text allowed                                        |
+| Good on parchment                | 4.0        | bars and icons, not small text                      |
+| Focus blue on timber             | 1.05       | not enough alone, so the ring is double (section 8) |
+
+### Seats
+
+Six identities, the same in both modes. Each has a colour, a cloth pattern and an emblem, so colour is never the only sign.
+
+| Seat     | Base      | Light     | Dark      | Pattern     | Emblem         |
+| -------- | --------- | --------- | --------- | ----------- | -------------- |
+| 1 Blue   | `#3b6ea5` | `#7fa9d6` | `#274b73` | plain       | circle         |
+| 2 Yellow | `#e0a82e` | `#ffe08d` | `#8a6110` | stripes     | triangle       |
+| 3 Green  | `#4c8c3b` | `#8fc67b` | `#2d5a22` | dots        | square         |
+| 4 Red    | `#c4453b` | `#ec8d80` | `#7d2720` | cross-hatch | diamond        |
+| 5 Violet | `#7a4fa3` | `#b592d6` | `#4c2d6b` | waves       | star           |
+| 6 Ivory  | `#e9dfc8` | `#b9a57c` | `#6d5c39` | bands       | double chevron |
+
+Seats 1 to 4 keep the values of `src/render/theme.ts`. Seats 5 and 6 exist in table mode only.
+
+## 4. Type
+
+| Face                  | Job                                                      | Why                                                                                    |
+| --------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Rakkas 400            | Game title, large numbers, number tokens, primary button | A heavy Arabic display face, shaped like a painted sign. Its figures match its letters |
+| Tajawal 500, 700, 800 | Everything else, including names that players type       | Already in the project. Clear at 13 px                                                 |
+
+Rakkas is under the SIL Open Font License and is hosted with the game: Arabic and Latin files, with the licence beside them. Letter joining and vowel marks were checked in the screenshots («أنهِ الدور», «ابنِ وتاجر»).
+
+| Step    | Face and size            | Line height | Use                                                           |
+| ------- | ------------------------ | ----------- | ------------------------------------------------------------- |
+| Total   | Rakkas 92 (phone 62)     | 1           | Sum of the dice in table mode                                 |
+| Title   | Rakkas 60 (phone 40)     | 1.2         | Game title. Live text, any length, up to two lines            |
+| Score   | Rakkas 38 to 42          | 1           | Victory points                                                |
+| Primary | Rakkas 31                | 1.15        | Primary button                                                |
+| Name    | Tajawal 800, 24 to 44    | 1.3         | Player name on the private screen, cut with "…" when too long |
+| Heading | Tajawal 800, 18          | 1.4         | Panel and dialog titles                                       |
+| Strong  | Tajawal 700, 16          | 1.4         | Status line, button text, names in panels                     |
+| Body    | Tajawal 500, 15          | 1.55        | Explanations, card text                                       |
+| Small   | Tajawal 500 or 700, 13.5 | 1.45        | Counts and labels. Nothing goes below 12.5                    |
+
+Rules: no letter-spacing in Arabic. No Rakkas below 24 px, except the count badge on cards. Numbers with a colon or a sign are isolated left to right. No text inside images.
+
+## 5. Spacing, corners, depth
+
+- Spacing steps: 4, 8, 12, 16, 24, 32 px. The prototype has some values in between; Phase 2 rounds them to the steps.
+- Corners: 4 px for pictures inside a frame, 8 px for cards, panels and buttons, a full circle for seals, tokens and icon discs.
+- Light comes from the top left, as in every painting. Edges are 2 px of ink. Shadows are hard, 2 to 5 px down and to the right, without blur.
+
+| Level | What                             | Shadow                                   |
+| ----- | -------------------------------- | ---------------------------------------- |
+| 0     | Sea and island                   | none                                     |
+| 1     | Panels                           | 3 px, 5 px                               |
+| 2     | Rail                             | upward shade over the sea                |
+| 3     | Buttons and cards on the rail    | 2 px, 4 px, and a dark lower edge        |
+| 4     | Dialogs                          | 6 px, 8 px, and the sea darkened by 45 % |
+| 5     | Toasts, ribbons, cards in flight | 6 px, 8 px                               |
+
+## 6. Icons
+
+- Interface icons: 24-unit grid, a 2-unit line in the current text colour, round ends, no fill. The set is in `parts.ts` and replaces every Unicode glyph.
+- Goods: the existing SVG icons in `src/assets/art/svg`. They appear everywhere goods are named: costs, trades, cards, log.
+- Pieces: the painted pieces themselves are the pictures on the build buttons.
+- An icon without a word has a label for screen readers and a tooltip. Pressable areas are at least 44 px on phones and tablets.
+
+## 7. Board
+
+- Island with harbors: at least 65 % of the window height on a desktop. The prototype reaches 74 %.
+- Layers from below: sea, pale shallow water, foam line, beach, painted hexes, harbors, tokens, roads, pieces.
+- Token: cream disc, Rakkas numeral, dots below. 6 and 8 are red. In table mode 6 and 9 are underlined.
+- Rolled hex: a yellow rim with an ink edge and a soft glow. The painting stays untouched. Other hexes are darkened by 34 %.
+- The board is never mirrored, and panels never resize it. A panel may cover sea, but not a hex or a harbor.
+
+## 8. Components and states
+
+Every pressable thing has these states:
+
+| State          | Look                                                                                                |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| Normal         | Timber, lit upper edge, dark lower edge                                                             |
+| Pointer over   | 12 % lighter                                                                                        |
+| Pressed        | Moves down 2 px                                                                                     |
+| Keyboard focus | Two rings: 3 px cream, then 3 px blue. One of them shows on every material                          |
+| Selected       | Brass face, ink edge. Screen readers hear "pressed"                                                 |
+| Disabled       | Grey timber, no shadow. It stays focusable and says why: missing goods are hollow with a red number |
+| Waiting        | The label stays, and a small rope ring turns at its side                                            |
+
+| Component            | Contents and special states                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Primary button       | Brass, at most one on a screen. Roll before the dice, then end turn, in the same place                                                      |
+| Build tile           | Piece, name, cost on a parchment strip. Normal, missing goods, selected, no pieces left («نفدت القطع», proposed)                            |
+| Player panel         | Seal, name, points, cards, progress cards, knights, levels. Waiting, current turn (brass ring), thinking, award holder (ribbon at the seal) |
+| Seat tab, table mode | Seal, name, last roll. Current, waiting, received a card (scroll mark), private screen open                                                 |
+| Goods card           | Painted window, icon, count, name. Normal, raised, selected, just arrived                                                                   |
+| Progress card        | Track colour, picture, name; full text when open. Playable, not now, over the limit (red edge)                                              |
+| Dialog               | Parchment, heading, close button, buttons at the bottom. Opens from the thing that caused it. Escape closes it when closing is allowed      |
+| Choice strip         | A parchment strip above the rail: the question, options, back, cancel. The board keeps its size and stays in use                            |
+| Stepper              | Minus, number, plus, each 48 px. Ends disabled                                                                                              |
+| Switch and segments  | Sun-bleached track, ink knob; the selected segment is brass                                                                                 |
+| Text field           | Light parchment, ink edge, seal of the seat beside it, aligned to the right. Error: red edge and a sentence below                           |
+| Raider track         | Painted scene, seven steps with the ship, attack against defence (bot mode only). Safe, in danger (red step pulses once), arrived           |
+| Dice                 | Ivory and red dice, an event die with the ship or a gate. Hidden, landed, faded after the turn                                              |
+| Status line          | One parchment tag above the primary button                                                                                                  |
+| Toast                | Parchment tag at the top centre for 3.5 s. Information in ink, error with a red edge and icon                                               |
+| Notice               | A line at the top of a sheet for failed loading or a damaged save, with the action that solves it                                           |
+| Empty                | A dashed card outline, and a sentence if nothing else is there                                                                              |
+| Loading              | Sea and title at once; a small ship crosses the shallow water below                                                                         |
+
+## 9. Actions in the bot game
+
+The code can show 13 action buttons. The rail groups them into at most seven places:
+
+| Place | Base game        | With cities and knights                        | With the sea                            |
+| ----- | ---------------- | ---------------------------------------------- | --------------------------------------- |
+| 1     | Road             | Road                                           | Road, or ship where the coast allows it |
+| 2     | Settlement       | Settlement                                     | Settlement                              |
+| 3     | City             | City                                           | City                                    |
+| 4     | Development card | Knights                                        | the same                                |
+| 5     | none             | Rampart                                        | the same                                |
+| 6     | Trade            | Trade, with commodity exchange as a tab inside | the same                                |
+| 7     | none             | none                                           | Move ship                               |
+
+"Discard a progress card" moves to the card itself. The primary place holds "roll", then "end turn".
+
+## 10. Layout by screen size
+
+Only the sizes marked * are drawn as prototypes. The other rules are proposals to test in Phase 2.
+
+| Screen   | Desktop, 1366x768 *                                                                                                                         | Tablet, 1024x768                                                                            | Phone, 390x844 *                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Menu     | Island left, cropped by the edge. Title and options right, 500 px. Rail 100 px                                                              | Same, options 420 px, island cropped further                                                | Title, island, options, rail with two rows                                                   |
+| Bot game | Opponents and log right, 238 px. Raid and tracks left, 250 px. Rail 94 px. Hand rises from the rail                                         | Side columns 200 px, raid shown as steps, tracks as three discs                             | Opponent chips, raid and track discs, island, status, hand, build tiles, rail 76 px          |
+| Table    | Rail 214 px on the left. Seats at the top and bottom edges, the top ones upside down. Raid panel right. Total shown twice, once upside down | * Same rail. Raid steps move into the rail; settings, help and menu stand at the right edge | Seats top and bottom, steps and tools below the top seats, rail 176 px above the lower seats |
+| Private  | One sheet: points and tracks right, cards in a 2 by 2 grid left. Rail 92 px                                                                 | Same, cards in one column                                                                   | Points, tracks, then cards in a row that scrolls sideways                                    |
+
+More rules:
+
+- Nothing important depends on scrolling. The primary button is visible at every size.
+- A tablet on a table: names at least 21 px, total at least 92 px, targets at least 48 px, no hover-only information, no action at the far edges where hands rest.
+- Five and six seats: three tabs on each long side, each 200 px wide, last roll below the name.
+- Between 701 and 1100 px the tablet rules apply; at 700 px and below, the phone rules.
+- In portrait on a tablet, use the phone order with desktop sizes.
+
+## 11. Motion
+
+`docs/ANIMATIONS.md` stays in force. Additions for Phase 3:
+
+1. Motion explains a change: where a card came from, whose turn begins, what the dice did. Nothing moves only to decorate, except the slow sea.
+2. Answers to a press take 100 to 150 ms, panels and dialogs 200 to 300 ms, a change of screen 400 to 600 ms. The dice and the raid are the only longer moments, and both can be skipped.
+3. Things are heavy: they arrive quickly and settle with one small bounce. Parchment unrolls, timber drops, cards slide.
+4. The sea never stops between screens. The menu island sails into the position of the game board while panels arrive from their own edges. This replaces the hard cut.
+5. Table mode updates its elements instead of rebuilding the page, so the ship, the ring and the total can move.
+6. Only `transform` and `opacity` are animated. The frame budget of the baseline remains the limit.
+7. With reduced motion, or "skip animations", every change is immediate and nothing is lost.
+
+## 12. Words
+
+Existing strings stay. Proposed new ones, to be approved before Phase 2:
+
+| Place                          | Proposed text                                      | Why                                                |
+| ------------------------------ | -------------------------------------------------- | -------------------------------------------------- |
+| Private screen, primary button | «أخفِ أغراضي» instead of «إغلاق»                    | It answers «اعرض أغراضي» and says what happens     |
+| Table mode, close the session  | «أنهوا اللعبة»                                     | Opens the closing screen, if it is approved        |
+| Saved table cannot be read     | «تعذّرت قراءة الطاولة المحفوظة، ابدؤوا طاولة جديدة» | Today it disappears without a word                 |
+| Failed load, button            | «أعد تحميل الصفحة»                                 | The message names the solution, the button does it |

@@ -1,0 +1,21 @@
+# Design overhaul, Phase 1 handoff (branch `design-overhaul`, from `phone-close`)
+
+- Nothing under `src/` changed. Nothing was pushed or published.
+- Read first: `docs/design/DESIGN.md` (direction A), then `screens.md` (74 screens and states, parity table), `baseline.md`, `ART-REQUESTS.md`.
+- Direction A "open sea" (recommended): one painted sea on every screen, parchment to read, timber to press, brass for the next step. One rail holds the actions. Rakkas for title and numbers, Tajawal for the rest.
+- Direction B "map table": an inked chart on a wooden table, all information in one ledger column, wax seal as primary button, Amiri and Tajawal.
+- See them: `npm run dev`, then `/docs/design/prototypes/?dir=a|b&screen=menu|game|table|private`. Pictures: `docs/design/prototypes/shots/`.
+- Retake and check: `npx playwright test -c docs/design/tools prototypes` (or `baseline`). Rebuild materials: `npx tsx docs/design/tools/kit.ts`.
+- One markup for both directions. Looks: `look.css`. Places: `layout.css`. Card faces: `cards.css`. Phase 2 keeps this split.
+- Island with harbors at 1366x768: 74 % of the height in both (today 53 %). Primary button visible in all 16 pictures.
+- Baseline: 380 tests; Lighthouse 99 menu, 89 base, 72 expansion, 84 sea; slow frames 0.65 % and 1.28 % (limit 5 %).
+- Drawn stand-ins: timber, parchment, rampart. The sea is grown from existing paintings.
+- Not drawn yet: dialogs, choice strip, raid, results, setup, sea maps, five and six seats, menu and bot game on a tablet. DESIGN.md has rules for them, not pictures.
+- Not tested on a real phone or tablet.
+
+Waiting for the owner:
+
+1. Direction A, B, or A with parts of B.
+2. Table mode: closing screen from the points players entered, yes or no.
+3. The four proposed texts in DESIGN.md, section 12.
+4. New paintings: supply them, or continue with the stand-ins.
