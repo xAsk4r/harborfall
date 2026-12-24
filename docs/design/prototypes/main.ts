@@ -1,0 +1,23 @@
+// ?dir=a|b  &screen=menu|game|table|private
+import { bots, menu, personal, tabletop } from './screens';
+import '@fontsource/tajawal/400.css';
+import '@fontsource/tajawal/500.css';
+import '@fontsource/tajawal/700.css';
+import '@fontsource/tajawal/800.css';
+import './base.css';
+
+const q = new URLSearchParams(location.search);
+const dir = q.get('dir') === 'b' ? 'b' : 'a';
+const SCREENS = { menu, game: bots, table: tabletop, private: personal };
+const name = (q.get('screen') ?? 'menu') as keyof typeof SCREENS;
+// looks, places and card faces: one file each per direction
+if (dir === 'a')
+  await Promise.all([import('./a/look.css'), import('./a/layout.css'), import('./a/cards.css')]);
+else await Promise.all([import('./b/look.css'), import('./b/layout.css'), import('./b/cards.css')]);
+document.body.className = `${dir} ${name}`;
+document.body.innerHTML = (SCREENS[name] ?? menu)();
+await document.fonts.ready;
+await Promise.all(
+  [...document.images].map((i) => (i.complete ? null : i.decode().catch(() => null))),
+);
+document.documentElement.dataset['ready'] = '1';

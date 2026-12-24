@@ -1,0 +1,166 @@
+/* Direction A card faces: a painted window in a parchment frame. Change card faces here only. */
+.a .card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--paper-hi);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 2px 3px 0 rgba(12, 20, 26, 0.35);
+  overflow: hidden;
+}
+.a .card .face {
+  display: grid;
+  place-items: center;
+  border-bottom: 2px solid var(--ink);
+  position: relative;
+}
+.a .card .name {
+  line-height: 1.2;
+  text-align: center;
+}
+
+.a .goods-card {
+  width: 60px;
+  height: 92px;
+}
+.a .goods-card .face {
+  width: 100%;
+  height: 60px;
+  background: url(../../../../src/assets/art/core.webp) no-repeat 0 0 / 437px;
+}
+.a .goods-card .goods {
+  width: 38px;
+  height: 38px;
+  filter: drop-shadow(0 0 1px #fff8e6) drop-shadow(0 0 1px #fff8e6)
+    drop-shadow(1px 2px 0 rgba(20, 10, 0, 0.5));
+}
+.a .wood .face {
+  background-position: -28px -22px;
+}
+.a .grain .face {
+  background-position: -150px -22px;
+}
+.a .wool .face {
+  background-position: -270px -22px;
+}
+.a .brick .face {
+  background-position: -28px -128px;
+}
+.a .ore .face {
+  background-position: -150px -128px;
+}
+.a .fabric .face {
+  background: radial-gradient(circle at 35% 25%, #f0c55b, var(--commerce));
+}
+.a .ingot .face {
+  background: radial-gradient(circle at 35% 25%, #6c9bd6, var(--council));
+}
+.a .scroll .face {
+  background: radial-gradient(circle at 35% 25%, #63b17d, var(--academy));
+}
+.a .goods-card .name {
+  font-size: 13px;
+  font-weight: 700;
+  padding-top: 5px;
+}
+.a .goods-card .count {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  border: 2px solid var(--ink);
+  background: var(--paper-hi);
+  font: 400 18px/20px var(--display);
+  text-align: center;
+}
+
+.a .boon-card .face {
+  background: var(--t);
+}
+.a .boon-card .face img {
+  -webkit-mask: radial-gradient(circle, #000 58%, transparent 71%);
+  mask: radial-gradient(circle, #000 58%, transparent 71%);
+}
+.a .hand .boon-card {
+  width: 60px;
+  height: 92px;
+  background: var(--td);
+}
+.a .hand .boon-card .face {
+  width: 100%;
+  height: 54px;
+}
+.a .hand .boon-card .face img {
+  width: 50px;
+  height: 50px;
+}
+.a .hand .boon-card .name {
+  font:
+    700 11.5px/1.15 Tajawal,
+    sans-serif;
+  color: #fff8e6;
+  padding: 4px 2px 0;
+}
+.a .hand .boon-card .text {
+  display: none;
+}
+
+.a .cards .boon-card {
+  width: 100%;
+  height: 100%;
+}
+.a .cards .face {
+  width: 100%;
+  height: 38%;
+  min-height: 84px;
+}
+.a .cards .face img {
+  height: 88%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.a .cards .face::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1.5px solid rgba(255, 240, 205, 0.7);
+  border-radius: 4px;
+}
+.a .cards .name {
+  font-size: 21px;
+  margin-top: 10px;
+  color: var(--td);
+}
+.a .cards .text {
+  flex: 1;
+  padding: 4px 12px;
+  font-size: 15.5px;
+  line-height: 1.6;
+  text-align: center;
+}
+.a .cards .use {
+  margin: 0 10px 12px;
+  font-size: 13.5px;
+}
+.a .empty-card {
+  background: rgba(120, 88, 40, 0.08);
+  border: 2px dashed #a98d5b;
+  box-shadow: none;
+}
+
+/* in a fan the next card covers the end of this one: keep the picture and the word in the open part */
+.a .hand .card:not(:last-child) .face,
+.a .hand .card:not(:last-child) .name {
+  padding-inline-end: 11px;
+}
+.a .hand .goods-card .name {
+  font-size: 12.5px;
+  width: 100%;
+}
+.a .boon-card .face img {
+  -webkit-mask: radial-gradient(circle, #000 48%, transparent 69%);
+  mask: radial-gradient(circle, #000 48%, transparent 69%);
+}

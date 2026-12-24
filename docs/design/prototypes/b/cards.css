@@ -1,0 +1,125 @@
+/* Direction B card faces: inked paper slips, a number first. Change card faces here only. */
+.b .card {
+  background: var(--paper-hi);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  box-shadow: 2px 3px 0 rgba(42, 24, 8, 0.3);
+}
+.b .goods-card {
+  width: 58px;
+  height: 88px;
+  display: grid;
+  justify-items: center;
+  align-content: space-between;
+  padding: 3px 2px 4px;
+  border-top: 7px solid var(--c, var(--ink));
+}
+.b .goods-card .face {
+  order: 2;
+}
+.b .goods-card .goods {
+  width: 32px;
+  height: 32px;
+}
+.b .goods-card .count {
+  order: 1;
+  font: 700 27px/0.95 var(--display);
+}
+.b .goods-card .name {
+  order: 3;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.b .wood {
+  --c: #2f5f38;
+}
+.b .brick {
+  --c: #a5502f;
+}
+.b .wool {
+  --c: #7fae4b;
+}
+.b .grain {
+  --c: #d9a93a;
+}
+.b .ore {
+  --c: #6b7078;
+}
+.b .fabric {
+  --c: var(--commerce);
+}
+.b .ingot {
+  --c: var(--council);
+}
+.b .scroll {
+  --c: var(--academy);
+}
+
+.b .boon-card .face {
+  display: grid;
+  place-items: center;
+}
+.b .boon-card .face img {
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+}
+.b .hand .boon-card {
+  width: 72px;
+  height: 88px;
+  display: grid;
+  justify-items: center;
+  align-content: space-between;
+  padding: 5px 3px 4px;
+  border-top: 7px solid var(--t);
+}
+.b .hand .boon-card img {
+  width: 42px;
+  height: 42px;
+}
+.b .hand .boon-card .name {
+  font:
+    700 12px/1.15 Tajawal,
+    sans-serif;
+  text-align: center;
+}
+.b .hand .boon-card .text {
+  display: none;
+}
+
+.b .cards .boon-card {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 2px 14px;
+  align-content: start;
+  padding: 12px 14px;
+  border-inline-start: 9px solid var(--t);
+}
+.b .cards .face {
+  grid-row: 1 / 3;
+  align-self: start;
+}
+.b .cards .face img {
+  width: 72px;
+  height: 72px;
+}
+.b .cards .name {
+  font:
+    800 20px/1.35 Tajawal,
+    sans-serif;
+  color: var(--td);
+}
+.b .cards .text {
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+.b .cards .use {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: 6px;
+}
+.b .empty-card {
+  border: 1.5px dashed var(--rule);
+  background: transparent;
+  box-shadow: none;
+}

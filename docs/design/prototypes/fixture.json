@@ -1,0 +1,233 @@
+{
+  "game": {
+    "hexes": [
+      { "x": 300, "y": -173.2, "terrain": "fields", "token": 11 },
+      { "x": 300, "y": 0, "terrain": "pasture", "token": 6 },
+      { "x": 300, "y": 173.2, "terrain": "mountains", "token": 12 },
+      { "x": 150, "y": -259.8, "terrain": "fields", "token": 6 },
+      { "x": 150, "y": -86.6, "terrain": "desert", "token": 0 },
+      { "x": 150, "y": 86.6, "terrain": "forest", "token": 10 },
+      { "x": 150, "y": 259.8, "terrain": "hills", "token": 5 },
+      { "x": 0, "y": -346.4, "terrain": "hills", "token": 3 },
+      { "x": 0, "y": -173.2, "terrain": "hills", "token": 4 },
+      { "x": 0, "y": 0, "terrain": "fields", "token": 10 },
+      { "x": 0, "y": 173.2, "terrain": "pasture", "token": 8 },
+      { "x": 0, "y": 346.4, "terrain": "pasture", "token": 11 },
+      { "x": -150, "y": -259.8, "terrain": "mountains", "token": 8 },
+      { "x": -150, "y": -86.6, "terrain": "forest", "token": 2 },
+      { "x": -150, "y": 86.6, "terrain": "forest", "token": 5 },
+      { "x": -150, "y": 259.8, "terrain": "mountains", "token": 4 },
+      { "x": -300, "y": -173.2, "terrain": "fields", "token": 3 },
+      { "x": -300, "y": 0, "terrain": "forest", "token": 9 },
+      { "x": -300, "y": 173.2, "terrain": "pasture", "token": 9 }
+    ],
+    "harbors": [
+      {
+        "x": 375,
+        "y": 129.9,
+        "a": { "x": 400, "y": 173.2 },
+        "b": { "x": 350, "y": 86.6 },
+        "type": "wood"
+      },
+      {
+        "x": 375,
+        "y": -129.9,
+        "a": { "x": 400, "y": -173.2 },
+        "b": { "x": 350, "y": -86.6 },
+        "type": "generic"
+      },
+      {
+        "x": 225,
+        "y": -303.1,
+        "a": { "x": 250, "y": -259.8 },
+        "b": { "x": 200, "y": -346.4 },
+        "type": "generic"
+      },
+      {
+        "x": -75,
+        "y": -389.7,
+        "a": { "x": -50, "y": -433 },
+        "b": { "x": -100, "y": -346.4 },
+        "type": "grain"
+      },
+      {
+        "x": -300,
+        "y": -259.8,
+        "a": { "x": -250, "y": -259.8 },
+        "b": { "x": -350, "y": -259.8 },
+        "type": "brick"
+      },
+      {
+        "x": -375,
+        "y": -43.3,
+        "a": { "x": -350, "y": -86.6 },
+        "b": { "x": -400, "y": 0 },
+        "type": "generic"
+      },
+      {
+        "x": -300,
+        "y": 259.8,
+        "a": { "x": -250, "y": 259.8 },
+        "b": { "x": -350, "y": 259.8 },
+        "type": "generic"
+      },
+      {
+        "x": -75,
+        "y": 389.7,
+        "a": { "x": -50, "y": 433 },
+        "b": { "x": -100, "y": 346.4 },
+        "type": "wool"
+      },
+      {
+        "x": 150,
+        "y": 346.4,
+        "a": { "x": 200, "y": 346.4 },
+        "b": { "x": 100, "y": 346.4 },
+        "type": "ore"
+      }
+    ],
+    "robber": { "x": 0, "y": 173.2 },
+    "roads": [
+      { "a": { "x": 350, "y": -86.6 }, "b": { "x": 250, "y": -86.6 }, "seat": 3 },
+      { "a": { "x": 250, "y": -86.6 }, "b": { "x": 200, "y": 0 }, "seat": 3 },
+      { "a": { "x": 250, "y": 86.6 }, "b": { "x": 200, "y": 0 }, "seat": 3 },
+      { "a": { "x": 200, "y": 0 }, "b": { "x": 100, "y": 0 }, "seat": 3 },
+      { "a": { "x": 200, "y": 173.2 }, "b": { "x": 100, "y": 173.2 }, "seat": 3 },
+      { "a": { "x": 100, "y": -346.4 }, "b": { "x": 50, "y": -259.8 }, "seat": 1 },
+      { "a": { "x": 100, "y": -173.2 }, "b": { "x": 50, "y": -86.6 }, "seat": 0 },
+      { "a": { "x": 50, "y": -259.8 }, "b": { "x": -50, "y": -259.8 }, "seat": 1 },
+      { "a": { "x": 50, "y": -86.6 }, "b": { "x": -50, "y": -86.6 }, "seat": 0 },
+      { "a": { "x": -50, "y": -259.8 }, "b": { "x": -100, "y": -173.2 }, "seat": 1 },
+      { "a": { "x": -50, "y": 86.6 }, "b": { "x": -100, "y": 173.2 }, "seat": 0 },
+      { "a": { "x": -100, "y": -173.2 }, "b": { "x": -200, "y": -173.2 }, "seat": 2 },
+      { "a": { "x": -200, "y": 0 }, "b": { "x": -250, "y": 86.6 }, "seat": 2 },
+      { "a": { "x": -200, "y": 173.2 }, "b": { "x": -250, "y": 86.6 }, "seat": 2 },
+      { "a": { "x": -200, "y": 173.2 }, "b": { "x": -250, "y": 259.8 }, "seat": 2 },
+      { "a": { "x": -350, "y": -259.8 }, "b": { "x": -400, "y": -173.2 }, "seat": 1 },
+      { "a": { "x": -350, "y": -86.6 }, "b": { "x": -400, "y": -173.2 }, "seat": 1 }
+    ],
+    "buildings": [
+      { "x": 350, "y": -86.6, "kind": "settlement", "seat": 3, "wall": false, "capital": null },
+      { "x": 250, "y": 86.6, "kind": "city", "seat": 3, "wall": true, "capital": null },
+      { "x": 100, "y": 0, "kind": "settlement", "seat": 3, "wall": false, "capital": null },
+      { "x": 100, "y": 173.2, "kind": "city", "seat": 3, "wall": true, "capital": null },
+      { "x": -50, "y": -259.8, "kind": "city", "seat": 1, "wall": true, "capital": null },
+      { "x": -50, "y": -86.6, "kind": "city", "seat": 0, "wall": true, "capital": null },
+      { "x": -100, "y": 173.2, "kind": "city", "seat": 0, "wall": false, "capital": null },
+      { "x": -200, "y": -173.2, "kind": "city", "seat": 2, "wall": false, "capital": "academy" },
+      { "x": -250, "y": 86.6, "kind": "city", "seat": 2, "wall": false, "capital": null },
+      { "x": -250, "y": 259.8, "kind": "settlement", "seat": 2, "wall": false, "capital": null },
+      { "x": -350, "y": -86.6, "kind": "city", "seat": 1, "wall": false, "capital": null }
+    ],
+    "knights": [
+      { "x": -100, "y": -173.2, "seat": 2, "level": 2, "active": true },
+      { "x": 200, "y": 0, "seat": 3, "level": 2, "active": true },
+      { "x": 50, "y": -86.6, "seat": 0, "level": 2, "active": true },
+      { "x": -50, "y": 86.6, "seat": 0, "level": 2, "active": true },
+      { "x": -200, "y": 0, "seat": 2, "level": 1, "active": true },
+      { "x": -350, "y": -259.8, "seat": 1, "level": 2, "active": true },
+      { "x": 200, "y": 173.2, "seat": 3, "level": 2, "active": true },
+      { "x": 250, "y": -86.6, "seat": 3, "level": 1, "active": true },
+      { "x": 50, "y": -259.8, "seat": 1, "level": 1, "active": true }
+    ],
+    "turn": 69,
+    "dice": [1, 3],
+    "raiders": 6,
+    "strength": 8,
+    "defense": 15,
+    "players": [
+      { "vp": 7, "cards": 14, "boons": 3, "strength": 4, "levels": [2, 1, 2], "longest": false },
+      { "vp": 4, "cards": 14, "boons": 2, "strength": 3, "levels": [0, 2, 2], "longest": false },
+      { "vp": 7, "cards": 13, "boons": 2, "strength": 3, "levels": [1, 3, 4], "longest": false },
+      { "vp": 6, "cards": 6, "boons": 1, "strength": 5, "levels": [2, 1, 3], "longest": false }
+    ],
+    "hand": { "wood": 2, "brick": 1, "wool": 1, "grain": 3, "ore": 2 },
+    "commodities": { "fabric": 3, "ingot": 1, "scroll": 1 },
+    "boons": ["canal_works", "envoy", "trade_winds"],
+    "tracks": [
+      { "track": "commerce", "level": 2, "cost": 3, "commodity": "fabric", "owner": null },
+      { "track": "council", "level": 1, "cost": 2, "commodity": "ingot", "owner": null },
+      { "track": "academy", "level": 2, "cost": 3, "commodity": "scroll", "owner": 2 }
+    ],
+    "legal": [
+      "end_turn",
+      "build_road",
+      "build_settlement",
+      "propose_trade",
+      "improve",
+      "build_knight",
+      "move_knight",
+      "chase_robber",
+      "play_boon"
+    ]
+  },
+  "table": {
+    "board": {
+      "hexes": [
+        { "x": -1, "y": -1.7320508075688772, "terrain": "wool", "token": 4 },
+        { "x": 0, "y": -1.7320508075688772, "terrain": "brick", "token": 9 },
+        { "x": 1, "y": -1.7320508075688772, "terrain": "ore", "token": 8 },
+        { "x": -1.5, "y": -0.8660254037844386, "terrain": "wood", "token": 6 },
+        { "x": -0.5, "y": -0.8660254037844386, "terrain": "wool", "token": 5 },
+        { "x": 0.5, "y": -0.8660254037844386, "terrain": "grain", "token": 12 },
+        { "x": 1.5, "y": -0.8660254037844386, "terrain": "ore", "token": 11 },
+        { "x": -2, "y": 0, "terrain": "grain", "token": 10 },
+        { "x": -1, "y": 0, "terrain": "wood", "token": 2 },
+        { "x": 0, "y": 0, "terrain": "wood", "token": 3 },
+        { "x": 1, "y": 0, "terrain": "grain", "token": 4 },
+        { "x": 2, "y": 0, "terrain": "brick", "token": 6 },
+        { "x": -1.5, "y": 0.8660254037844386, "terrain": "wool", "token": 11 },
+        { "x": -0.5, "y": 0.8660254037844386, "terrain": "ore", "token": 8 },
+        { "x": 0.5, "y": 0.8660254037844386, "terrain": "brick", "token": 9 },
+        { "x": 1.5, "y": 0.8660254037844386, "terrain": "desert", "token": 0 },
+        { "x": -1, "y": 1.7320508075688772, "terrain": "wool", "token": 10 },
+        { "x": 0, "y": 1.7320508075688772, "terrain": "grain", "token": 5 },
+        { "x": 1, "y": 1.7320508075688772, "terrain": "wood", "token": 3 }
+      ],
+      "harbors": [
+        { "x": -2, "y": 0, "side": 4, "res": "wood" },
+        { "x": -1, "y": -1.7320508075688772, "side": 3, "res": null },
+        { "x": 0, "y": -1.7320508075688772, "side": 4, "res": null },
+        { "x": 1, "y": -1.7320508075688772, "side": 0, "res": "wool" },
+        { "x": 2, "y": 0, "side": 5, "res": null },
+        { "x": 1.5, "y": 0.8660254037844386, "side": 0, "res": "ore" },
+        { "x": 1, "y": 1.7320508075688772, "side": 2, "res": null },
+        { "x": -1, "y": 1.7320508075688772, "side": 1, "res": "grain" },
+        { "x": -1.5, "y": 0.8660254037844386, "side": 2, "res": "brick" }
+      ]
+    },
+    "seats": [
+      {
+        "name": "سعد",
+        "last": 8,
+        "vp": 6,
+        "levels": { "commerce": 3, "council": 1, "academy": 2 },
+        "boons": ["canal_works", "envoy", "trade_winds"]
+      },
+      {
+        "name": "نورة",
+        "last": 5,
+        "vp": 0,
+        "levels": { "commerce": 0, "council": 0, "academy": 0 },
+        "boons": []
+      },
+      {
+        "name": "فهد",
+        "last": 11,
+        "vp": 0,
+        "levels": { "commerce": 0, "council": 0, "academy": 0 },
+        "boons": []
+      },
+      {
+        "name": "ريم",
+        "last": 6,
+        "vp": 0,
+        "levels": { "commerce": 0, "council": 0, "academy": 0 },
+        "boons": []
+      }
+    ],
+    "current": 0,
+    "dice": { "a": 2, "b": 6, "event": "sail" },
+    "raiders": 5
+  }
+}
