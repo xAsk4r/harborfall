@@ -1173,3 +1173,15 @@
     display: none;
   }
 }
+.sheet-x {
+  display: none;
+}
+.open > .sheet-x {
+  display: block;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  align-self: flex-start;
+  flex: none;
+  margin-block-end: 6px;
+}

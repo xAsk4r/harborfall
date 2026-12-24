@@ -150,7 +150,6 @@ export function boardSvg(board: Board, rolled: number): SVGElement {
   const [minY, maxY] = [Math.min(...ys) - 56, Math.max(...ys) + 56];
   const svg = s('svg', {
     viewBox: `${minX} ${minY} ${maxX - minX} ${maxY - minY}`,
-    class: 'tb-board',
     role: 'img',
     'aria-label': t('table.board'),
   });
