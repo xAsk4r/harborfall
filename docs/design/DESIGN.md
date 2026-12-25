@@ -208,7 +208,7 @@ More rules:
 - Nothing important depends on scrolling. The primary button is visible at every size.
 - A tablet on a table: names at least 19 px (14 with six players), total 58 px, targets at least 44 px, no information that needs a pointer to rest on it.
 - No card of a table is on the screen (since Phase 3 of `TABLE-PLAN.md`): players hold real ones, so there is no private screen and no cover.
-- Closing screen of table mode: places by the points on the map, equal points share a place, city levels beside them. It has the look of the results of the bot game, and opens when the player on turn declares the win or from «أنهوا اللعبة».
+- Closing screen of table mode: places by the points on the map, equal points share a place, city levels beside them, and below how often each number was thrown. It has the look of the results of the bot game, and opens when the player on turn declares the win or from «أنهوا اللعبة».
 - Bottom row of a table from the right: the action tiles over the players, then the last roll and the brass button. Settings, help and menu at the top left with undo beside the tiles; side buttons at the right edge. What to pay stands above the tiles.
 - Table mode has a setting with two arrangements. **One side** is the default: all places in the bottom row. **Around the table**: every second place sits at the top edge, upside down, for people who sit opposite, and windows, messages and questions turn to the player they are for.
 - Folded table mode keeps the players' points, the current player, the dice and the next step. The side buttons shrink to one that brings everything back. The island grows on a desktop and a tablet; on a phone its width is the limit, so only the tools go away.

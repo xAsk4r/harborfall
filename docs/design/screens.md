@@ -225,7 +225,7 @@ Every row above has a working effect in both modes, or the reason why not. Detai
 | Element or moment                | Screens               | Reason                                                         |
 | -------------------------------- | --------------------- | -------------------------------------------------------------- |
 | Hands, bank, trading, discarding | H2, H5, H6, C4, D1–D9 | Players hold and trade real cards. The device names the amount |
-| Drawing and playing cards        | H5, H6, C8            | The decks are real. «لعبت بطاقة» on the map comes in Phase 4   |
+| Drawing and playing cards        | H5, H6, C8            | The decks are real. «لعبت بطاقة» only changes the map          |
 
 ### Facts the device never shows in table mode
 
