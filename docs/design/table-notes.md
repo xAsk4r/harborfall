@@ -1,5 +1,7 @@
 # Table mode: the owner's notes of 2026-12-25
 
+> Later the same day the owner moved every piece onto the device and replaced the game's cards with real ones. [TABLE-PLAN.md](TABLE-PLAN.md) is the current plan; this file is the record of the round before it.
+
 The owner sent notes on playing with friends and asked to take what suits the game, not all of it. This file says what became of each note. The prototypes show the result: `/docs/design/prototypes/?dir=a&screen=table`. Nothing under `src/` changed.
 
 Add to the address: `open=player`, `develop`, `raid`, `costs` or `cards` to open a sheet, `fold=1`, `around=1`, `seats=6`, `stress=1`.
