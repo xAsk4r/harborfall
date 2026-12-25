@@ -195,7 +195,7 @@ Every row above has a working effect in both modes, or the reason why not. Detai
 | Settings, help, leaving       | Yes: as dialogs, and the way back to the menu | Yes                                                        |                                                               |
 | Zoom                          | No                                            | No                                                         | It follows the fingers; anything slower would lag behind them |
 | Sea ambience                  | Yes                                           | Yes: the same times                                        |                                                               |
-| Results                       | Yes: salute, confetti, row by row             | Yes: confetti, row by row                                  | No salute on the board: there are no pieces on it             |
+| Results                       | Yes: salute, confetti, row by row             | Yes: confetti, row by row, turned to the winner            | No salute on the board: there are no pieces on it             |
 | Debug strip                   | No                                            | No                                                         | Developers only                                               |
 
 ### Not in table mode, because the pieces are physical

@@ -33,7 +33,7 @@ breaks the limits below.
 3. **A tap hurries the current playback** to four times the speed, on the board and at the table.
 4. **"Less motion" means none.** The skip setting, `?still` and `prefers-reduced-motion` switch
    everything off: `document.getAnimations()` is empty and every screen shows its end state at once.
-   The fast setting halves the times of the page and speeds the board up 2.2 times.
+   The fast setting plays the page and the board 2.2 times as fast.
 5. **Animations never touch the game state.** They read events, or the difference between two states,
    that already happened. Skipping them changes nothing.
 6. **One thing at a time asks for attention**: a new ribbon, shown card or landing ship replaces the
@@ -61,12 +61,16 @@ breaks the limits below.
 | Points                     | "+1" rises from the panel of whoever scored                                                                                        | "+n" rises from the place, when players enter it                                                    |
 | Longest road, largest army | Ribbon; for the road, light runs along the network                                                                                 | None: the device cannot see the pieces                                                              |
 | Building, robber, ships    | Pieces fall, squash and settle; the robber leaps; spray where a hull stops                                                         | None: the pieces are real                                                                           |
-| Victory                    | Buildings hop under fireworks, then confetti and the results, row by row                                                           | Confetti and the closing screen, row by row                                                         |
+| Victory                    | Buildings hop under fireworks, then confetti and the results, row by row                                                           | Confetti and the closing screen, row by row, turned to the winner                                   |
 | Panels and sheets          | Unroll from their own edge and fade away                                                                                           | The same                                                                                            |
 | Dialogs                    | Settle in; a picture of them sinks away while the real one is already gone                                                         | The same. A private screen turns over like a card, both ways                                        |
 | Folding the tools          | None                                                                                                                               | The island grows into the room, or gives it back                                                    |
 | Buttons                    | Lift, give way and return; the next step has a breathing halo while the game waits for it                                          | The same                                                                                            |
 | At rest                    | The water drifts, the sun glints, now and then gulls cross                                                                         | The same, with the same times                                                                       |
+
+Menu, game, saved game, a new game from the results and the way back all go through `goTo()`. Two steps
+that look like screens stay on theirs and do not: the setup unrolls on the menu's own sheet, and the
+results are a dialog over the board, so that the winner's buildings and the confetti stay in view.
 
 Sounds are only ids until there are files (`src/render/sound.ts`). Table mode plays `dice`, `card`,
 `robber` (the raiders sail) and `win` at the moments the bot game does. With `?dev=1` a test reads what

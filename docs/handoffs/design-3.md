@@ -10,7 +10,9 @@
 - Frames over 16.7 ms, each run alone (limit 5 %): raids 0.57 %, sea 1.78 %, table of six 0.33 % at 1366x768 and 3.77 % at 1920x1080. The last was 10.7 % until the light, the map and the sea became whole layers; read "Notes for changes" before animating anything large.
 - Frames of every moment: `docs/design/motion/*.jpg`, made by `docs/design/tools/motion.spec.ts` with a stopped clock.
 - New specs: `e2e/table-motion.spec.ts`, `e2e/perf-table.spec.ts`; new cases in `e2e/motion.spec.ts`.
-- Results of 2026-12-25: lint, texts, typecheck and 422 unit tests pass, 98.4 % of engine lines covered. The full browser run is not finished yet.
+- Results of 2026-12-25: lint, texts, typecheck and 422 unit tests pass, 98.4 % of engine lines covered. The one full browser run (code of `c2d429a`): 151 passed, one failed (a name of six players cut at 1536x730), fixed since. After the last changes only the table looks, `motion`, `table-motion` and `table` were run again: 42 passed. The four frame-time runs passed before those changes.
 - The first download grew from 303 to 319 kB of JavaScript (before gzip). Lighthouse was not measured.
-- Open: no real phone, tablet or 4K screen was tried; at 1920x1080 the worst single frames take about 50 ms, when a roll begins or a dialog opens. The closing screen does not turn to a winner across the table. The bot game's panels still do not grow on big screens (Phase 2).
+- Fast speed is one value now, 2.2 times for page and board (the page was 2 times).
+- Waiting for the owner: two new texts, end of DESIGN section 12, besides those of Phase 2.
+- Open: no real phone, tablet or 4K screen was tried; at 1920x1080 the worst single frames take about 50 ms, when a roll begins or a dialog opens. The bot game's panels still do not grow on big screens (Phase 2).
 - Standing rules of the owner: table mode first (laptop and big screen, then iPad, then phone); few tests, one worker; no push and no merge without asking.

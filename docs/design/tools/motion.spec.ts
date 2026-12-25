@@ -229,6 +229,24 @@ test('table won', async ({ page }) => {
   );
   await f.sheet(`${OUT}/table-won.jpg`, 1900);
 });
+test('table won across the table', async ({ page }) => {
+  const f = await film(page);
+  let t = newTable(NAMES, 'base', seeded(4));
+  for (const [i, vp] of [7, 10, 5, 8].entries()) t = setSeat(t, i, { vp });
+  await open(page, { ...t, around: true, current: 1, dice: { a: 2, b: 3, event: null } });
+  await act(page, 'tb-seat-1').click();
+  await act(page, 'tb-cards').click();
+  await act(page, 'tb-reveal').click();
+  await act(page, 'tb-win').click();
+  await page.waitForTimeout(400);
+  await f.shoot(
+    'a win is declared across the table',
+    1200,
+    on('tb-win-yes'),
+    [0, 0.12, 0.3, 0.6, 1],
+  );
+  await f.sheet(`${OUT}/table-won-far.jpg`, 1900);
+});
 for (const [name, viewport] of Object.entries({
   screen: { width: 1920, height: 1080 },
   ipad: { width: 1180, height: 820 },
