@@ -98,9 +98,6 @@
 .menu .choices {
   grid-template-columns: 1fr 1fr;
 }
-.menu .segments {
-  display: grid;
-}
 /* the two ways to play need no heading for the eye */
 .menu [data-group='play'] legend {
   position: absolute;

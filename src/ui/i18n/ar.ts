@@ -310,7 +310,6 @@ export const ar = {
   'victory.longest': 'أطول سلسلة',
   'victory.knights': 'فرسان',
   'victory.produced': 'موارد مُنتَجة',
-  'victory.player': 'اللاعب',
   'victory.rolls': 'توزيع رميات النرد',
   'victory.again': 'لعبة جديدة',
   'victory.menu': 'القائمة الرئيسية',
@@ -486,7 +485,6 @@ export const ar = {
   'x.improve': 'طوّر',
   'x.improveAria': 'طوّر {track} بـ {cost} {com}',
   'x.needsCity': 'تحتاج إلى مدينة متاحة',
-  'x.comAria': '{n} {com}',
   'x.boons': 'البطاقات الخارقة',
   'x.boonAria': 'بطاقة خارقة من دفعة {deck}: {name}. {text}',
   'x.boonCount': '{n} من {max}',
@@ -568,7 +566,6 @@ export const ar = {
   'raid.noneLost': 'لم تخسر أي مدينة',
   'raid.skip': 'تخطَّ',
   'raid.continue': 'متابعة',
-  'raid.aria': 'هجوم الغزاة',
   'xtut.title': 'المدن والفرسان: شرح سريع',
   'xtut.ship':
     'سفينة الغزاة تتقدّم كلما ظهرت السفينة على نرد الحدث. عند الخانة 7 تهاجم: قوتها عدد المدن على الجزيرة، ودفاعكم مجموع الفرسان النشطين.',

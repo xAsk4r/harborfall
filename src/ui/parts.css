@@ -425,9 +425,6 @@ legend,
   display: grid;
   gap: var(--s8);
 }
-.segments .choices {
-  display: flex;
-}
 .choice,
 .segment,
 .switch {
@@ -537,8 +534,8 @@ legend,
   }
 }
 
-/* a line that says something for a moment */
-.toast {
+/* a line that says something for a moment; two classes, because screens reset their paragraphs */
+.toast.panel {
   position: fixed;
   inset-block-start: 14px;
   inset-inline: 0;

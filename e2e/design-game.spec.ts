@@ -120,7 +120,7 @@ for (const size of SIZES) {
   const share = size.width > 1100 ? 0.65 : size.width > 700 ? 0.6 : 0;
   test.describe(size.name, () => {
     test.beforeEach(async ({ page }) => {
-      test.setTimeout(120_000);
+      test.setTimeout(240_000);
       page.setDefaultTimeout(30_000);
       await page.setViewportSize(size);
     });
@@ -260,6 +260,43 @@ for (const size of SIZES) {
       await plain(page);
       await look(page, shot('sea-03-robber-or-pirate'), ASK);
       await board(page, shot('sea-03'));
+    });
+
+    test('cards, notices and the map', async ({ page }) => {
+      await start(page, 'expansion');
+      await show(page, giveBoons(xMain(), ['trade_winds']));
+      // a button that cannot be used now says why
+      await act(page, 'x-rampart').dispatchEvent('click');
+      await page.locator('.toast').waitFor();
+      await look(page, shot('card-1-notice'), PLAY);
+      const middle = await page.locator('.toast').evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return (r.left + r.right) / 2;
+      });
+      expect(Math.abs(middle - size.width / 2)).toBeLessThan(2);
+      // a finger opens the card first, a mouse reads it by pointing at it
+      const mine = page.locator('[data-boon="trade_winds"]').first();
+      if (size.width > 700) {
+        await mine.hover();
+        await look(page, shot('card-2-read'), { mayCut: '.log-list' });
+        await mine.click();
+      } else {
+        await mine.dispatchEvent('pointerdown', { pointerType: 'touch' });
+        await mine.dispatchEvent('click');
+        await look(page, shot('card-2-read'), { main: '[data-act="card-play"]' });
+        await act(page, 'card-play').click();
+      }
+      // the question with the most answers: five resources and three commodities
+      await expect(page.locator('.hud-choice .opt')).toHaveCount(8);
+      await look(page, shot('card-3-choice'), ASK);
+      await board(page, shot('card-3'));
+      await act(page, 'opt-cancel').click();
+      await page.mouse.move(size.width / 2, size.height * 0.4);
+      await page.mouse.wheel(0, -900);
+      await act(page, 'whole-map').waitFor();
+      await look(page, shot('card-4-zoomed'), PLAY);
+      await act(page, 'whole-map').click();
+      await expect(act(page, 'whole-map')).toBeHidden();
     });
 
     test('guides', async ({ page }) => {

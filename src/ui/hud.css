@@ -647,6 +647,34 @@
   padding-inline: var(--s8);
 }
 
+/* many answers stay in one row, so the strip does not grow over the island */
+.many .hud-choice {
+  padding: 4px var(--s12);
+}
+.many .hud-choice h2 {
+  font-size: 15px;
+  line-height: 1.25;
+}
+.many .hud-choice p {
+  font-size: 13px;
+  line-height: 1.25;
+}
+.many .hud-choice .opts {
+  flex: none;
+  gap: 4px;
+}
+.many .hud-choice .opt.pictured {
+  flex-direction: column;
+  gap: 0;
+  min-inline-size: 58px;
+  padding: 2px 6px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.many .opt .goods {
+  inline-size: 26px;
+  block-size: 26px;
+}
 /* a question: it takes the band, and the status gives way */
 .hud-choice {
   z-index: 6;
@@ -1260,6 +1288,18 @@
   }
   .many .hud-hands {
     display: none;
+  }
+  .many .hud-choice {
+    padding: 6px 10px 8px;
+  }
+  .many .hud-choice .ask {
+    flex: 1 1 0;
+  }
+  .many .hud-choice .opts {
+    display: grid;
+    flex: 1 1 100%;
+    grid-template-columns: repeat(4, 1fr);
+    order: 1;
   }
   .hud-choice {
     gap: 6px;
