@@ -50,6 +50,7 @@ npm run format
 npm test            # vitest run
 npm run coverage    # vitest run --coverage
 npm run sim -- --games 1000 --seed 1   # RandomBot simulation + invariants
+npm run sim:table -- --games 500 --seed 1  # random tables with real cards, undo and corrections
 npm run bench -- --games 500 --seed 1  # HeuristicBot benchmark
 ```
 

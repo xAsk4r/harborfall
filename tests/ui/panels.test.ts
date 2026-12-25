@@ -38,9 +38,9 @@ describe('panels', () => {
     expect(looks.log).toBe('open');
     looks = press(looks, 'costs', 'desktop');
     expect(looks).toEqual({ raid: 'open', tracks: 'open', log: 'compact', costs: 'open' });
-    looks = press(start(['table-raid', 'table-costs'], 'phone'), 'table-raid', 'phone');
-    looks = press(looks, 'table-costs', 'phone');
-    expect(looks).toEqual({ 'table-raid': 'closed', 'table-costs': 'open' });
-    expect(press(looks, 'table-costs', 'phone')['table-costs']).toBe('closed');
+    looks = press(start(['table-raid', 'table-book'], 'phone'), 'table-raid', 'phone');
+    looks = press(looks, 'table-book', 'phone');
+    expect(looks).toEqual({ 'table-raid': 'closed', 'table-book': 'open' });
+    expect(press(looks, 'table-book', 'phone')['table-book']).toBe('closed');
   });
 });

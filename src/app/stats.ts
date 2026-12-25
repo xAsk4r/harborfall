@@ -8,6 +8,17 @@ import {
 } from '../engine';
 import type { VictoryModel } from '../ui';
 
+/** How often each total from 2 to 12 was thrown. */
+export function countRolls(events: readonly GameEvent[]): number[] {
+  const rolls = Array<number>(11).fill(0);
+  for (const e of events) {
+    if (e.type !== 'dice_rolled') continue;
+    const i = e.dice[0] + e.dice[1] - 2;
+    rolls[i] = (rolls[i] ?? 0) + 1;
+  }
+  return rolls;
+}
+
 /** End-of-game numbers. Counts come from the final state and the event history. */
 export function buildStats(
   state: GameState,
@@ -15,15 +26,10 @@ export function buildStats(
   humanSeat: number | null,
 ): VictoryModel {
   const produced = [0, 0, 0, 0];
-  const rolls = Array<number>(11).fill(0);
   for (const batch of events) {
     for (const e of batch) {
       if (e.type === 'resources_produced')
         produced[e.player] = (produced[e.player] ?? 0) + e.amount;
-      if (e.type === 'dice_rolled') {
-        const i = e.dice[0] + e.dice[1] - 2;
-        rolls[i] = (rolls[i] ?? 0) + 1;
-      }
     }
   }
   const winner = state.winner ?? state.current;
@@ -31,7 +37,7 @@ export function buildStats(
     winner,
     youWon: humanSeat === winner,
     turns: state.turnNumber,
-    rolls,
+    rolls: countRolls(events.flat()),
     rows: PLAYER_IDS.map((id) => ({
       id,
       vp: victoryPoints(state, id),

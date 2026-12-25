@@ -1,5 +1,5 @@
 /**
- * An island drawn in SVG from plain data: the board of table mode and the picture on the menu. Units
+ * An island drawn in SVG from plain data, for the picture on the menu, which loads before Pixi. Units
  * are the board's own, 100 to a hex corner. Colours come from the theme through island.css.
  */
 import type { HarborType } from '../engine';
@@ -39,12 +39,6 @@ export interface IslandPieces {
   })[];
   readonly robber?: Pt;
 }
-export interface Island {
-  readonly svg: SVGElement;
-  /** Lights the hexes with this number and darkens the others; 0 puts everything back. */
-  light(total: number): void;
-}
-
 const R = 100;
 const H = (R * Math.sqrt(3)) / 2;
 const n1 = (v: number): string => v.toFixed(1);
@@ -126,8 +120,8 @@ function tile(h: IslandHex): SVGElement {
   return sprite('core', `tile.${h.terrain}`, { box });
 }
 
-/** The number disc: 6 and 8 are red. `underline` tells a 6 from a 9 for people sitting opposite. */
-function token(h: IslandHex, disc: string, underline: boolean): SVGElement {
+/** The number disc: 6 and 8 are red. */
+function token(h: IslandHex, disc: string): SVGElement {
   const n = h.token;
   const pips = 6 - Math.abs(7 - n);
   return s(
@@ -137,9 +131,6 @@ function token(h: IslandHex, disc: string, underline: boolean): SVGElement {
     s('circle', { class: 'disc', cx: h.x, cy: h.y, r: 38, fill: `url(#${disc})` }),
     s('circle', { class: 'ring', cx: h.x, cy: h.y, r: 32.5 }),
     s('text', { x: h.x, y: h.y + 11 }, String(n)),
-    ...(underline && (n === 6 || n === 9)
-      ? [s('rect', { class: 'pip', x: h.x - 13, y: h.y + 13, width: 26, height: 3.4, rx: 1.5 })]
-      : []),
     ...Array.from({ length: pips }, (_, i) =>
       s('circle', { class: 'pip', cx: h.x + (i - (pips - 1) / 2) * 9, cy: h.y + 24, r: 3.3 }),
     ),
@@ -242,12 +233,9 @@ let count = 0;
 export function island(
   d: { readonly hexes: readonly IslandHex[]; readonly harbors: readonly IslandHarbor[] },
   o: {
-    /** Accessible name; a picture without one is decoration. */
-    readonly label?: string;
-    readonly underline?: boolean;
     readonly pieces?: IslandPieces;
   } = {},
-): Island {
+): SVGElement {
   const land = d.hexes.filter((h) => h.terrain !== 'sea');
   const sea = d.hexes.filter((h) => h.terrain === 'sea');
   const signs = d.harbors.map((h) => ({ h, at: signAt(h, land) }));
@@ -263,42 +251,17 @@ export function island(
   const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
   const [x1, y1] = [Math.max(...xs), Math.max(...ys)];
   const disc = `disc-${count++}`;
-  // the middle of the land is laid first (0), its edge last (1); see `.opening` in motion.css
+  // the middle of the land is laid first (0), its edge last (1); see `.menu.first` in motion.css
   const far = (h: Pt) => Math.hypot(h.x - (x0 + x1) / 2, h.y - (y0 + y1) / 2);
   const order = [...land].sort((a, b) => far(a) - far(b));
   const rank = (h: IslandHex) =>
     `--i:${(order.indexOf(h) / Math.max(1, land.length - 1)).toFixed(3)}`;
-  const dims = new Map<IslandHex, SVGElement>();
-  const glows = new Map<IslandHex, SVGElement>();
-  const discs = new Map<IslandHex, SVGElement>();
-  const tiles = land.map((h) => {
-    const dim = s('path', { class: 'dim', d: hexPath(h, R * 0.985) });
-    dims.set(h, dim);
-    return s('g', { class: 'tile', style: rank(h) }, tile(h));
-  });
-  // each fades as one: a fade per tile would paint the whole map again for every frame
-  const shade = s('g', { class: 'dims' }, ...dims.values());
-  const rims = land
-    .filter((h) => h.token > 0)
-    .map((h) => {
-      const rim = hexPath(h, R * 0.93);
-      const g = s(
-        'g',
-        { class: 'glow' },
-        s('path', { class: 'lit-halo', d: hexPath(h, R * 0.95) }),
-        s('path', { class: 'lit-ink', d: rim }),
-        s('path', { class: 'lit', d: rim }),
-      );
-      glows.set(h, g);
-      return g;
-    });
-  const shine = s('g', { class: 'glows' }, ...rims);
   const svg = s(
     'svg',
     {
       class: 'island',
       viewBox: [x0, y0, x1 - x0, y1 - y0].map(n1).join(' '),
-      ...(o.label ? { role: 'img', 'aria-label': o.label } : { 'aria-hidden': 'true' }),
+      'aria-hidden': 'true',
     },
     s(
       'defs',
@@ -315,34 +278,17 @@ export function island(
       ? [s('path', { class: 'sea-cell', d: sea.map((h) => hexPath(h, R * 0.99)).join('') })]
       : []),
     coast(land),
-    ...tiles,
-    shade,
+    ...land.map((h) => s('g', { class: 'tile', style: rank(h) }, tile(h))),
     s('path', { class: 'hex-edge', d: land.map((h) => hexPath(h, R * 0.985)).join('') }),
     ...signs.map(({ h, at }) => harbor(h, at)),
-    shine,
     ...land
       .filter((h) => h.token > 0)
       .map((h) => {
-        const g = token(h, disc, o.underline ?? false);
+        const g = token(h, disc);
         g.setAttribute('style', rank(h));
-        discs.set(h, g);
         return g;
       }),
     ...(o.pieces ? pieces(o.pieces) : []),
   );
-  return {
-    svg,
-    light(total) {
-      const on = total > 0;
-      for (const layer of [shade, shine]) layer.classList.toggle('on', on);
-      for (const h of land) {
-        const won = on && h.token === total;
-        discs.get(h)?.classList.toggle('on', won);
-        // going out, the layers fade with what they last showed
-        if (!on) continue;
-        dims.get(h)?.classList.toggle('on', !won);
-        glows.get(h)?.classList.toggle('on', won);
-      }
-    },
-  };
+  return svg;
 }

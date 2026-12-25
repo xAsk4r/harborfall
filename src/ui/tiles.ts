@@ -1,6 +1,7 @@
 /** The build and trade buttons: a picture, a word, and what it costs. */
 import type { PlayerId } from '../engine';
 import { ART_IMAGES } from '../render/artManifest';
+import { GAME_SEATS } from '../render/theme';
 import { COSTS, purse, whyNot, type TileId } from './actions';
 import { h } from './dom';
 import { fmtHand, t, type Key } from './i18n';
@@ -10,7 +11,7 @@ import { explain, guarded, price } from './parts';
 import { drawing, sprite } from './svg';
 
 /** Short words on the button; the full name of the action is its accessible name. */
-const WORDS: Readonly<Record<TileId, readonly [short: Key, full: Key]>> = {
+export const TILE_WORDS: Readonly<Record<TileId, readonly [short: Key, full: Key]>> = {
   road: ['hud.road', 'hud.road'],
   ship: ['hud.ship', 'hud.ship'],
   settlement: ['hud.settlement', 'hud.settlement'],
@@ -30,19 +31,23 @@ const picture = (id: 'ui-crates'): HTMLElement =>
 const BEAM =
   '<path class="beam-ink" d="M8 34 52 12"/><path class="beam" d="M8 34 52 12"/><path class="beam-hi" d="M9.5 30.5 50 10.4"/>';
 
-function pictureOf(id: TileId, seat: PlayerId): Node[] {
+/** A painted piece; the two extra seats of a table have a sheet of their own. */
+const piece = (atlas: 'core' | 'expansion' | 'sea', id: string, seat: number): SVGElement =>
+  sprite(seat < GAME_SEATS ? atlas : 'guests', id, { cls: 'pic' });
+
+export function pictureOf(id: TileId, seat: PlayerId): Node[] {
   switch (id) {
     case 'road':
       return [drawing('pic', '0 0 60 44', BEAM)];
     case 'ship':
-      return [sprite('sea', `ship.${seat}`, { cls: 'pic' })];
+      return [piece('sea', `ship.${seat}`, seat)];
     case 'moveShip':
-      return [sprite('sea', `ship.${seat}`, { cls: 'pic' }), icon('move')];
+      return [piece('sea', `ship.${seat}`, seat), icon('move')];
     case 'settlement':
     case 'city':
-      return [sprite('core', `${id}.${seat}`, { cls: 'pic' })];
+      return [piece('core', `${id}.${seat}`, seat)];
     case 'x-knights':
-      return [sprite('expansion', `knight.${seat}.1`, { cls: 'pic' })];
+      return [piece('expansion', `knight.${seat}.1`, seat)];
     case 'x-rampart':
       return [drawing('pic wall', '0 0 60 44', WALL)];
     case 'buyDev':
@@ -64,7 +69,7 @@ export function buildTile(
   press: () => void,
   say: (why: string) => void,
 ): Tile {
-  const [short, full] = WORDS[id];
+  const [short, full] = TILE_WORDS[id];
   const cost = COSTS[id];
   const bill = h('span', { cls: 'bill' });
   const mode = id === 'road' || id === 'ship' || id === 'settlement' || id === 'city' ? id : null;

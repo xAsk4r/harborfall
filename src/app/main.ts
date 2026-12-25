@@ -13,30 +13,28 @@ import '../ui/parts.css';
 import '../ui/cards.css';
 import '../ui/motion.css';
 
-import { SEA_MAPS, victoryPoints } from '../engine';
+import { SEA_MAPS, startTable, victoryPoints, type TableSession } from '../engine';
 import {
   goTo,
   loadingScreen,
-  newTable,
   settled,
   setMotion,
   showMenu,
-  showTable,
   startSea,
   t,
   type Settings,
-  type Table,
 } from '../ui';
-import { sound } from '../render/sound';
+import { listen } from './listen';
 import type { GameHandle } from './game';
 import {
+  clearTable,
   loadGame,
   loadMenuPrefs,
   loadSettings,
-  loadTable,
+  loadTableSession,
   saveMenuPrefs,
   saveSettings,
-  saveTable,
+  saveTableSession,
   tutorialSeen,
   type GameConfig,
   type Restored,
@@ -47,15 +45,9 @@ document.title = t('app.title');
 const params = new URLSearchParams(location.search);
 const root = document.getElementById('app') as HTMLElement;
 const dev = params.has('dev');
-// there are no sound files yet: this is how a test hears which effects would have played
-if (dev) {
-  const heard: string[] = [];
-  Object.assign(window, { __sfx: heard });
-  sound.on((id) => heard.push(id));
-}
+const hear = listen(loadSettings(), dev);
 let game: GameHandle | null = null;
-const applyMotion = (s: Settings): void =>
-  setMotion({ speed: s.speed, skip: params.has('still') || s.skip });
+const applyMotion = (s: Settings): void => setMotion({ ...s, skip: params.has('still') || s.skip });
 applyMotion(loadSettings());
 const sea = startSea();
 
@@ -80,23 +72,12 @@ async function begin(
     mode: restored?.state.mode ?? chosen.mode,
     ...(map === undefined ? {} : { map }),
   };
-  const loading = loadingScreen();
-  await goTo('in', () => {
-    game?.destroy();
-    game = null;
-    sea.asleep(false);
-    root.replaceChildren(loading);
-  });
-  try {
+  await lay(async (host, onReady) => {
     // the Pixi renderer and the bots load only now, so the menu paints without them
     const { startGame } = await import('./game');
-    // the game measures itself on the page, so it is built there, out of sight
-    const stage = document.createElement('div');
-    stage.className = 'stage building';
-    root.append(stage);
     const settings = loadSettings();
-    game = await startGame({
-      host: stage,
+    return startGame({
+      host,
       seed,
       restored,
       ...setup,
@@ -105,17 +86,38 @@ async function begin(
       settings: params.has('still') ? { ...settings, skip: true } : settings,
       human: params.has('demo') ? null : 0,
       dev,
-      // the ship first arrives on the loading screen, however quick the computer is
-      onReady: async () => {
-        await settled();
-        await goTo('in', () => {
-          loading.remove();
-          stage.classList.remove('building');
-          sea.asleep(true);
-        });
-      },
+      onReady,
+      changeSettings,
       onMenu: () => showMainMenu(),
       onAgain: () => void begin(randomSeed(), null, false, restored?.config ?? config, setup),
+    });
+  });
+}
+
+/** The loading screen, and behind it the game; both kinds of game come in the same way. */
+async function lay(
+  build: (host: HTMLElement, onReady: () => Promise<void>) => Promise<GameHandle>,
+): Promise<void> {
+  const loading = loadingScreen();
+  await goTo('in', () => {
+    game?.destroy();
+    game = null;
+    sea.asleep(false);
+    root.replaceChildren(loading);
+  });
+  try {
+    // the game measures itself on the page, so it is built there, out of sight
+    const stage = document.createElement('div');
+    stage.className = 'stage building';
+    root.append(stage);
+    game = await build(stage, async () => {
+      // the ship first arrives on the loading screen, however quick the computer is
+      await settled();
+      await goTo('in', () => {
+        loading.remove();
+        stage.classList.remove('building');
+        sea.asleep(true);
+      });
     });
   } catch (e) {
     console.error(e);
@@ -124,29 +126,31 @@ async function begin(
 }
 
 /** The tabletop session is saved after every change, so it survives a reload. */
-const openTable = (table: Table, fresh: boolean): void =>
-  void goTo('in', () => layTable(table, fresh));
-
-function layTable(table: Table, fresh: boolean): void {
-  showTable(root, {
-    table,
-    fresh,
-    rng: Math.random,
-    settings: loadSettings(),
-    save: saveTable,
-    changeSettings,
-    exit: () => showMainMenu(),
-    restart: () => {
-      saveTable(null);
-      saveMenuPrefs({ ...loadMenuPrefs(), play: 'table' });
-      showMainMenu();
-    },
+const beginTable = (session: TableSession, fresh: boolean): Promise<void> =>
+  lay(async (host, onReady) => {
+    const { openTable } = await import('./table');
+    const settings = loadSettings();
+    return openTable({
+      host,
+      session,
+      fresh,
+      settings: params.has('still') ? { ...settings, skip: true } : settings,
+      dev,
+      onReady,
+      changeSettings,
+      onMenu: () => showMainMenu(),
+      onRestart: () => {
+        clearTable();
+        saveMenuPrefs({ ...loadMenuPrefs(), play: 'table' });
+        showMainMenu();
+      },
+    });
   });
-}
 
 const changeSettings = (next: Settings): void => {
   saveSettings(next);
   applyMotion(next);
+  hear(next);
 };
 
 const showMainMenu = (failed = false): void => void goTo('out', () => menu(failed));
@@ -156,21 +160,16 @@ function menu(failed: boolean): void {
   game = null;
   sea.asleep(false);
   const { restored, present } = loadGame();
-  const stored = loadTable();
+  const { session, problem } = loadTableSession();
   showMenu(root, {
     saved: restored
       ? { turn: restored.state.turnNumber, vp: victoryPoints(restored.state, 0) }
       : null,
     corrupt: present && restored === null,
     failed,
-    table: stored.table
-      ? {
-          names: stored.table.seats.map((s) => s.name),
-          current: stored.table.seats[stored.table.current]?.name ?? '',
-        }
-      : stored.present
-        ? 'unreadable'
-        : 'none',
+    table: session
+      ? { names: session.names, current: session.names[session.state.current] ?? '' }
+      : (problem ?? 'none'),
     showTutorial: !tutorialSeen(),
     prefs: loadMenuPrefs(),
     settings: loadSettings(),
@@ -187,11 +186,13 @@ function menu(failed: boolean): void {
     onContinue: () => restored && void begin(restored.seed, restored, false),
     onNewTable: (setup, prefs) => {
       saveMenuPrefs(prefs);
-      const table = newTable(setup.names, setup.mode, Math.random, setup.islands);
-      saveTable(table);
-      openTable(table, true);
+      // from here on the stored table is this one, whatever stood there before
+      clearTable();
+      const table = startTable({ seed: randomSeed(), ...setup });
+      saveTableSession(table);
+      void beginTable(table, true);
     },
-    onContinueTable: () => stored.table && openTable(stored.table, false),
+    onContinueTable: () => session && void beginTable(session, false),
     onSettings: changeSettings,
     onReload: () => location.reload(),
   });

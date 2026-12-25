@@ -27,11 +27,10 @@ import {
   bankCount,
   commodityTotal,
   knightAt,
-  knightSpot,
+  knightSpots,
   knightsOf,
   moveCard,
   stealOne,
-  vertexEmpty,
   withExp,
 } from './util';
 
@@ -199,9 +198,7 @@ export function surrenderKnight(s: GameState, a: Of<'surrender_knight'>): StepRe
   const free = (lv: number) =>
     knightsOf(next, c.by).filter((x) => x.level === lv).length < KNIGHTS_PER_LEVEL;
   const level = free(k.level) ? k.level : free(1) ? 1 : null;
-  const options = [...Array(s.vertices.length).keys()].filter(
-    (v) => vertexEmpty(next, v) && knightSpot(next, c.by, v),
-  );
+  const options = knightSpots(next, c.by);
   if (level === null || options.length === 0) return { state: settle(next, null, events), events };
   const knight: Knight = {
     vertex: a.vertex,
@@ -213,7 +210,14 @@ export function surrenderKnight(s: GameState, a: Of<'surrender_knight'>): StepRe
   };
   return {
     state: withExp(next, {
-      choice: { kind: 'relocate', owner: c.by, from: a.vertex, knight, options },
+      choice: {
+        kind: 'relocate',
+        owner: c.by,
+        from: a.vertex,
+        knight,
+        options,
+        ...(s.table === undefined ? {} : { surrendered: true as const }),
+      },
     }),
     events,
   };

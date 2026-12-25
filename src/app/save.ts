@@ -2,22 +2,30 @@ import {
   applyAction,
   createGame,
   hashState,
+  parseTableSession,
   SEA_MAPS,
+  tableSessionToText,
   type Action,
   type GameEvent,
   type GameMode,
   type GameState,
+  type TableSession,
 } from '../engine';
 // type-only: the bot code itself loads with the game, not with the menu
 import type { Difficulty } from '../bots';
-import type { MenuPrefs, Settings, Table } from '../ui';
-import { parseTable } from '../ui';
+import type { MenuPrefs, Settings } from '../ui';
+import { EXTRAS, type TableLook } from '../ui/table/view';
 
 const SAVE_KEY = 'harborfall.save.v1';
 const SETTINGS_KEY = 'harborfall.settings.v1';
 const TUTORIAL_KEY = 'harborfall.tutorial.v1';
 const MENU_KEY = 'harborfall.menu.v1';
+/** Tables of the first version, with real pieces. They are only recognised, never opened. */
 const TABLE_KEY = 'harborfall.table.v1';
+const TABLE_LOOK_KEY = 'harborfall.table.view.v1';
+const TABLE_SESSION_KEY = 'harborfall.table.v2';
+/** The players' own rules: kept for every table, and never cleared with one. */
+const TABLE_NOTES_KEY = 'harborfall.table.notes.v1';
 const X_TUTORIAL_KEY = 'harborfall.tutorial.expansion.v1';
 const SEA_TUTORIAL_KEY = 'harborfall.tutorial.sea.v1';
 
@@ -100,21 +108,49 @@ export function clearSave(): void {
   }
 }
 
-/** The tabletop session. `present` with no table means the stored one cannot be read. */
-export function loadTable(): { readonly table: Table | null; readonly present: boolean } {
-  const raw = read(TABLE_KEY);
-  return { table: raw === null ? null : parseTable(raw), present: raw !== null };
-}
-
-/** Null forgets the session. */
-export function saveTable(table: Table | null): void {
-  if (table !== null) return void write(TABLE_KEY, JSON.stringify(table));
+/** Forgets every stored table, of either version. */
+export function clearTable(): void {
   try {
     localStorage.removeItem(TABLE_KEY);
+    localStorage.removeItem(TABLE_SESSION_KEY);
   } catch {
     /* nothing to clear */
   }
 }
+
+/**
+ * The table that waits on this device. `problem` says that what is stored cannot be opened: the
+ * person is offered a new table.
+ */
+export function loadTableSession(): {
+  readonly session: TableSession | null;
+  readonly problem: 'old' | 'damaged' | null;
+} {
+  const raw = read(TABLE_SESSION_KEY);
+  if (raw === null) return { session: null, problem: read(TABLE_KEY) === null ? null : 'old' };
+  const r = parseTableSession(raw);
+  return r.ok ? { session: r.session, problem: null } : { session: null, problem: r.reason };
+}
+
+/** False when the device could not store it. */
+export const saveTableSession = (t: TableSession): boolean =>
+  write(TABLE_SESSION_KEY, tableSessionToText(t));
+
+export const loadTableNotes = (): string => read(TABLE_NOTES_KEY) ?? '';
+export const saveTableNotes = (text: string): boolean => write(TABLE_NOTES_KEY, text);
+
+/** How this device shows a table; it stays for every table played on it. */
+export function loadTableLook(): TableLook {
+  try {
+    const l = JSON.parse(read(TABLE_LOOK_KEY) ?? 'null') as Partial<TableLook> | null;
+    const hidden: readonly unknown[] = Array.isArray(l?.hidden) ? l.hidden : [];
+    return { around: l?.around === true, hidden: EXTRAS.filter((x) => hidden.includes(x)) };
+  } catch {
+    return { around: false, hidden: [] };
+  }
+}
+
+export const saveTableLook = (l: TableLook): void => void write(TABLE_LOOK_KEY, JSON.stringify(l));
 
 /** Accepts only a well-formed config; anything else (old saves, edits) falls back to Normal. */
 function parseConfig(raw: unknown): GameConfig {
@@ -176,7 +212,13 @@ export function loadGame(): { restored: Restored | null; present: boolean } {
   }
 }
 
-const DEFAULT_SETTINGS: Settings = { speed: 'normal', skip: false };
+const DEFAULT_SETTINGS: Settings = {
+  speed: 'normal',
+  skip: false,
+  sound: true,
+  volume: 70,
+  sea: true,
+};
 
 export function loadSettings(): Settings {
   try {
@@ -184,6 +226,12 @@ export function loadSettings(): Settings {
     return {
       speed: s?.speed === 'fast' ? 'fast' : 'normal',
       skip: s?.skip === true,
+      sound: s?.sound !== false,
+      volume:
+        typeof s?.volume === 'number' && s.volume >= 0 && s.volume <= 100
+          ? s.volume
+          : DEFAULT_SETTINGS.volume,
+      sea: s?.sea !== false,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -213,7 +261,7 @@ export function loadMenuPrefs(): MenuPrefs {
       mode: p?.mode === 'expansion' ? 'expansion' : 'base',
       levels: levels ? (p.levels as MenuPrefs['levels']) : DEFAULT_PREFS.levels,
       ...(typeof p?.map === 'string' && Object.hasOwn(SEA_MAPS, p.map) ? { map: p.map } : {}),
-      ...(p?.play === 'table' ? { play: 'table' as const } : {}),
+      ...(p?.play === 'table' || p?.play === 'bots' ? { play: p.play } : {}),
     };
   } catch {
     return DEFAULT_PREFS;

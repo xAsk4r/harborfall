@@ -429,6 +429,34 @@ export function toggle(o: {
   return { el, input };
 }
 
+/** A share from 0 to 100, set by dragging. `onChange` comes once the hand lets go. */
+export function slider(o: {
+  readonly id: string;
+  readonly label: string;
+  readonly value: number;
+  readonly onChange: (v: number) => void;
+}): { readonly el: HTMLElement; readonly input: HTMLInputElement } {
+  const input = h('input', {
+    attrs: { type: 'range', id: o.id, min: '0', max: '100', step: '5', value: String(o.value) },
+  });
+  const out = h('output', { attrs: { for: o.id } });
+  const show = () => {
+    out.textContent = `${input.value}%`;
+    input.style.setProperty('--part', `${input.value}%`);
+  };
+  show();
+  input.addEventListener('input', show);
+  input.addEventListener('change', () => o.onChange(Number(input.value)));
+  const el = h(
+    'label',
+    { cls: 'slider', attrs: { for: o.id } },
+    h('b', { text: o.label }),
+    input,
+    out,
+  );
+  return { el, input };
+}
+
 /** A line that says something for a moment: news, or why a button does nothing now. */
 export function toaster(): {
   readonly el: HTMLElement;

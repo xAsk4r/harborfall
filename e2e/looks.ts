@@ -92,14 +92,15 @@ export async function look(page: Page, name: string, o: Rules = {}): Promise<voi
         const out = r.left < -1 || r.right > w + 1 || r.top < -1 || r.bottom > h + 1;
         if (s.textOverflow === 'ellipsis' && !out) return [];
         const wide = s.display !== 'inline' && e.scrollWidth > e.clientWidth + 1;
-        return out || wide ? [label(e)] : [];
+        // a row of tabs is pulled sideways
+        return (out || wide) && !e.closest('[role="tablist"]') ? [label(e)] : [];
       });
       const tiny = words
         .filter((e) => parseFloat(getComputedStyle(e).fontSize) < 12)
         .map((e) => `${label(e)} ${getComputedStyle(e).fontSize}`);
       // a button that sticks out of its sheet sideways cannot be reached by scrolling down
       const beyond = all.flatMap((e) => {
-        const sheet = e.matches('button') ? e.closest('.modal, .panel') : null;
+        const sheet = e.matches('button:not([role="tab"])') ? e.closest('.modal, .panel') : null;
         if (!sheet) return [];
         const [r, q] = [e.getBoundingClientRect(), sheet.getBoundingClientRect()];
         return r.left < q.left - 1 || r.right > q.right + 1 ? [label(e)] : [];

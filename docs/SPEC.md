@@ -253,7 +253,7 @@ Victory-point cards are never played; they count for the owner immediately (so b
 ### 7.3 Awards
 
 - **Longest road**: longest trail (no edge reused, vertices may repeat so loops count) via DFS; a vertex holding an opponent building cannot be passed through (a road may still end or start there). Needs ≥ 5.
-  Holder keeps the award while their length ≥ 5 and ≥ everyone else's (ties keep). Otherwise the unique player with the longest length ≥ 5 takes it; if the top length is tied (and the old holder is not in the tie) or nobody has ≥ 5, nobody holds it. Recomputed after every road and every settlement placed.
+  Holder keeps the award while their length ≥ 5 and ≥ everyone else's (ties keep). Otherwise the unique player with the longest length ≥ 5 takes it; if the top length is tied (and the old holder is not in the tie) or nobody has ≥ 5, nobody holds it. Recomputed after every road and every settlement placed, and when raiders take a city: with no settlement piece left the corner empties, and a road it cut is whole again.
 - **Largest army**: ≥ 3 played knights; a challenger needs strictly more than the holder.
 - VP = settlements + 2·cities + VP cards + 2 per award. Win check: active player only, after each of their actions.
 
@@ -291,7 +291,7 @@ Art direction lives in `docs/ART.md`; every visual number lives in `src/render/t
 - **Textures** (`textures.ts`): land tiles and pieces come from WebP atlases (`artManifest.ts`, Phase 10, see `ART.md`); tokens, cards, dice, the open sea and any art whose file fails to load are baked from Graphics. No external URLs.
 - **No rules in render.** The renderer draws a `RenderState` (board, vertices, edges, robber) and animates engine events. Clickable spots come only from `pickableActions(getLegalActions(...), buildMode)` (`targets.ts`); build actions show only in their build mode.
 - **Event → animation**: `dice_rolled` → two dice tumble ~1 s and land on the engine's faces, the sum pops up, and hexes with that number keep a bright rim while the other land is darkened until the turn ends (a 7 darkens nothing); `resources_produced` / `setup_resources_granted` / `bank_traded` / `card_stolen` / `dev_card_bought` / `monopoly_taken` → cards fly on arcs between hex, hand panel and bank; `built` / `setup_*_placed` → piece drops, squashes and settles with dust; `robber_moved` → lift, arc, heavy landing; `game_won` → the winner's buildings hop (1.15 s). Beats the HUD answers (turn, longest road, largest army, dice in the air, card arrived) go out through `RendererOptions.onMoment` (`moment.ts`). The panels keep the old state until the dice land, and show what the roll brought once the board has played it. A card that an opponent plays is shown beside their panel. A tap on the board plays the rest of the batch four times as fast. Full list, rules and sources: `docs/ANIMATIONS.md`. `prefers-reduced-motion` (or `?still=1`, or the skip setting) makes every tween jump to its end and switches off particles, banners and CSS motion.
-- **Sound**: `sound.play('dice'|'build'|'trade'|'robber'|'card'|'win')` hooks, no audio files; `sound.on(fn)` subscribes.
+- **Sound**: `sound.play(id)` is the only entry; ids, files and volumes are in `src/render/sounds.ts`, played with Web Audio from the first tap on (`src/render/audio.ts`). Settings shared by both modes: sound (on), volume (70), sea (on). Sources: `docs/design/SOUNDS.md`.
 - **Input**: drag to pan, wheel or pinch to zoom (0.8×–3× of fit), double-click to refit. Portrait screens fit the island and crop the sea frame.
 - **App** (`src/app/main.ts`): seat 0 is human, 1–3 HeuristicBots. Discards, steals and trade answers for the human are auto-played by the HeuristicBot for now; dev-card play and player trades have no UI yet (Phase 5). URL flags: `?demo=1` (4 bots), `&seed=N`, `&perf=30` (rAF frame-time probe → `window.__perf`), `&dev=1` or key D (dev overlay comparing highlights with `getLegalActions`), `&still=1`.
 
@@ -686,7 +686,7 @@ The look is described in `docs/design/DESIGN.md`. What the screens do:
 - **Shared parts**: both modes use the same buttons, dialogs, dice, seals and card faces
   (`parts.ts`, `modal.ts`, `cards.ts`), and the same theme. `theme.ts` is the only home of colours;
   `tests/ui/colours.test.ts` keeps it so.
-- **Panels** (`panels.ts`): raiders, city tracks, log and costs, and the sheets of table mode. The
+- **Panels** (`panels.ts`): raiders, city tracks, log and costs, and the sheets of a table. The
   list says where each one stands on a desktop, a tablet and a phone and whether it starts open,
   compact or closed. The costs start closed and the log compact; what the player folds is remembered.
 - **Actions** (`actions.ts`): every tile shows a picture, a word and its price. A tile that cannot be
@@ -699,16 +699,73 @@ The look is described in `docs/design/DESIGN.md`. What the screens do:
 - A counter offer of the player's own is written inside the offer dialog; the button that sends it
   joins the others below while it is being written.
 
-## Trade manners and tabletop mode
+## 19. Table rules (engine): real cards, pieces on the device
+
+Friends around one screen. The device holds the map, every piece and the dice; the cards are real. The rules live in the engine (`src/engine/table`), the decisions and their reasons in `docs/design/TABLE-PLAN.md` section 11. The screen is described in 19.6.
+
+### 19.1 Seats, boards, state
+
+- `createGame({ seed, mode, table: { seats, hexes, islands } })`: 2–6 seats, 19 or 30 hexes (30 by default for five and six seats). A table has no `map` option. `PlayerId` is 0–5; the seats of a game are `seatsOf(state)`, and a bot game always has four.
+- `state.table = { points }` marks a table and is absent from a bot game, whose states, saves and hashes are unchanged. Hands stay empty, the bank full and all decks empty: at a table they count nothing.
+- The 30-hex island: rows of 3, 4, 5, 6, 5, 4, 3; forest, pasture and fields 6 each, hills and mountains 5 each, 2 deserts; tokens 2 and 12 twice, the others three times; 11 harbors (5 generic, wool twice, the rest once). The robber starts on the first desert.
+- With islands: two rings of sea and four islands of two hexes with 2 gold, 2 pasture and one of each other land, never a 6 or 8. The main island is the same deal as without islands. Everyone starts on it, and it is home to all. Ships, pirate and island points follow section 15; nothing is hidden.
+- Setup order (forward, then back) and pieces per player are those of 1.1, 1.3 and 11.1.
+
+### 19.2 What the hands must do is told, never checked
+
+The device never knows a hand, so it never asks for one, never waits for one and never refuses because of one. These events exist only at a table:
+
+| Event                                        | Says                                                                                                                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `payment_due`                                | The price of what was just built, bought, woken or strengthened. A free road has none                                                                     |
+| `resources_produced`, `commodities_produced` | (also in bot games) What each seat takes. No bank shortage: the piles cannot be seen                                                                      |
+| `land_blocked`                               | For the rolled land under the robber: who lost which cards or gold picks                                                                                  |
+| `gold_due`, `academy_due`                    | Cards of the player's choice: per gold building, and for academy level 3 with no income                                                                   |
+| `discard_limits`                             | After a 7: 7 cards for each seat, plus 2 per rampart                                                                                                      |
+| `rob_due`                                    | Whom to draw a card from after the robber or pirate moved; with `each`, one from everyone named (Tax Collector)                                           |
+| `raid_shares`, `boon_due`                    | Knight strength per seat when the raiders land; who takes a progress card, of which colour (any, for tied defenders)                                      |
+| `card_by_hand`                               | A card for the hands was played, with what the map can count: how many cards, whose points qualify                                                        |
+| `win_ready`                                  | The seat on turn has reached the target                                                                                                                   |
+| `capital_due`                                | A capital nobody was given: which of several cities, or which of two seats was first, only the table knows. `capitalsDue(state)` lists what is still open |
+
+So a table never enters the phases `discard`, `steal` and `gold`, and `exp_choice` only for `pillage`, `relocate`, `surrender` and `capital`. Buying and trading cards are refused with `CARDS_OUTSIDE`.
+
+### 19.3 Rules that differ from the bot game
+
+- **Cards.** Any card may be played by the seat on turn at its usual time; the device cannot know who holds it. One development card a turn is enforced, "not on the turn it was bought" is not. `guideCard(state, player, card, picks)` answers with the next choice on the map and its options, or with the action to play; what follows is a normal phase (`move_robber`, `road_building`, `exp_choice`). Cards for the hands only use `play_by_hand`.
+- **Points and the end.** Points on the map are counted as in 1.5 and 11.1. `add_points` adds those of real cards for any seat at any time, never below zero in total. Nothing ends by itself: `declare_win` does, for the seat on turn, with 10 points (13 in cities and knights; 12 and 15 with islands).
+- **Special building**, five and six seats: between "end turn" and the roll, from the second turn on, everyone but the player who just finished may build and buy pieces and development levels. No moves and no cards. What was bought then may act in the coming turn.
+- **Corrections.** `correct { player, fix }` in any phase before the end: add or remove a road, ship, building, rampart or knight; move the robber, pirate, caravan or a capital; set a number token, level, medals, knights played or the raiders' step; give a tied award. Reach, price and turn are not asked. The device then repairs what depends on it: pieces left, both awards (the army can go down too), ramparts, capitals, island points, a pending question. A capital follows its level: it goes to the only seat at the highest level when that seat has one city for it, and otherwise `capital_due` asks. An award may be taken away only while it is tied. Refused are only maps no table could show: two pieces on one spot, the distance rule, more pieces than the box holds, a merchant on land without a card, knights during setup, or a game that could not go on.
+- `getLegalActions` lists the moves of the game. `correct` and `add_points` are possible everywhere and are left out: `applyAction` judges them.
+
+### 19.4 Session: undo, log, save
+
+`startTable`, `stepTable`, `undoTable` and `canUndo` wrap the state with names, the steps since the last roll and a log. Undo takes back one step at a time by replaying the rest, so the state comes back byte for byte: across "end turn", but never past a roll (also one made by Fate Weaver); before the first roll, back to the start of setup. The log keeps the undone step and adds the undo.
+
+`parseTableSession` never throws. It opens a save only when its hash, its board, its invariants and a replay of its steps agree; otherwise it answers `old` (a table of another version) or `damaged`, and the person is offered a new table. Stored under `harborfall.table.v2`.
+
+### 19.5 Invariants and tests
+
+On top of the others: no card in any hand or deck, no trade, none of the card phases above, added points whole and not negative. `npm run sim:table -- --games 500` plays random tables of all 20 kinds with corrections and undos mixed in, and checks invariants and undo at every step; `tests/engine/table/payout.test.ts` compares the payout with the bot game on 200 positions.
+
+### 19.6 On screen
+
+`src/app/table.ts` runs the session and draws the map with the bot game's `BoardRenderer`; it is loaded after the menu. `src/app/tableModel.ts` turns a session into what the page shows (`src/ui/table/view.ts`), and `src/ui/table/` draws it. The screen asks `getLegalActions` and never decides what is legal.
+
+- **Setup** names the player, says what to place and lights the legal spots. Small spots ask for a confirming tap on a touch screen, as in the bot game.
+- **Action tiles** carry the piece, its name and its price. A tile that cannot be used says why. After a placement one line names the player and the real cards to pay; undoing the placement removes it.
+- **The window after a roll** opens while the dice still lie on the map, and stays until someone presses its button or goes on; only then do the dice go to their corner. It has one row per player: what they take, in goods and in the matching playing cards, what the robber blocked, gold and academy choices, the hand limits after a 7, who draws from which colour at a gate, and the outcome of a raid (its scene plays first). When nobody gets anything, a short message replaces it. The last total stays visible, pale once the turn has passed, with the seal of whoever threw it, and opens the window again.
+- **The strip** shows points counted from the map and badges for the longest road, the largest army and defender points. A press on a player shows pieces left, tracks and exchange rates.
+- **Undo** has its own tile. **Correction mode** is in the settings: a player, a tool, then a spot or a number. Both are written in the log.
+- **Settings** show or hide each side element on its own (raiders, log, development, notebook, the players' badges, the turn tag, the window after a roll) and choose the arrangement: one side, or around the table, where every second place, and whatever is said to it, turns by 180 degrees. Both are remembered on the device (`harborfall.table.view.v1`).
+- **The end**: the screen says when the seat on turn has enough points; that player declares the win, or the table ends the game from the settings. The closing screen shows where the points of each player come from: the map, and the card points the table declared, and below them how often each number was thrown. It can be taken back.
+- The device does not deal or keep any card. Development and special cards come from the real decks; `src/ui/table/links.ts` says which Uno card stands for which card.
+- The screen stays on while a table is open, where the browser allows it (`src/app/awake.ts`).
+- **«لعبت بطاقة»** lists the cards of this game by their real colour and sign (`src/app/tableCards.ts`, `src/ui/table/cards.ts`). A card says what it does; pressing on follows its steps on the map through `guideCard`. A card that cannot be played now says why.
+- **The notebook** (`src/ui/table/book.ts`, pages in `pages.ts`) has eleven pages: before you play, playing cards, green, blue, yellow, red, costs, order of a turn, setup, the 7 and the raiders, our notes. Counts, prices and limits are read from the engine. The notes stay on the device (`harborfall.table.notes.v1`) and outlive a table.
+
+## Trade manners
 
 - A bot proposes at most one player trade per turn and always honours an acceptance of its own terms. Bots counter only the human's offers. The human may write any counter offer.
 - A knight blocks its corner for bot planning, as it does for building.
-- Tabletop mode (`src/ui/table`) is separate from the engine: pieces and resource cards are physical. It shows a random 19-hex board (30 for 5-6 players), rolls the dice (event die and raider track in the expansion), and keeps each player's points, track levels and cards. Points and levels are entered by hand and lie open to everyone, like the special cards of cities and knights. Development cards of the base game are secret: everyone sees how many are unplayed, and their names stay behind a hand-over screen. It cannot see the pieces, so building is not checked and it never finds a winner by itself: the player on turn declares the win, or the table ends the game from the settings, and the closing screen ranks the entered points (a declared winner comes first, equal points share a place). Both can be taken back. The online mode is not built.
-- Its dice are thrown over the map. The total, the lit land and the raider count are told when they lie still or are home; until then the next step is blocked, and a tap hurries them. Announcements turn to the player on turn. The private screen turns over like a card and is covered again before it closes.
-- What tabletop mode does block:
-  - A second roll in the same turn.
-  - Buying a development card outside your own turn after the roll. With 5-6 players there is also the special building phase: from the second turn on, between "next turn" and the roll, everyone except the player who just finished may buy, including the player about to roll. (This is the 5th-edition rule; newer editions replace it with paired players, which is not used.)
-  - Playing a development card outside your turn, a second one in the same turn, or one bought during this turn. A card bought between turns counts as bought before the turn. A play can be taken back until the turn passes.
-  - Progress cards: drawing by hand past 4, and using or dropping one off your turn unless you hold more than 4.
 - A bot proposes a player trade only when it is exactly one card short of what it is saving for.
-- The tabletop board can add two rings of sea with four small islands (gold included). One button folds the tools away so the board can grow. Players sit on one side of the device, or every second one across the table, whose place, total and cards are then turned by 180 degrees.

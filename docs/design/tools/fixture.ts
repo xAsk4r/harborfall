@@ -13,7 +13,7 @@ import {
   type PlayerId,
   type Track,
 } from '../../../src/engine';
-import { newTable, setSeat } from '../../../src/ui/table/model';
+import { newTable, setSeat } from './old-table';
 import { createLayout } from '../../../src/render/layout';
 import { giveBoons, mainAt } from '../../../e2e/xstage';
 

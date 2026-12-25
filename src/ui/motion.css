@@ -66,14 +66,6 @@
 .tb + .hud-fx .banner {
   zoom: var(--k);
 }
-.landfall {
-  position: absolute;
-  inset-block-start: calc(24% + 70px * var(--k));
-  inset-inline: 0;
-  margin-inline: auto;
-  block-size: clamp(120px, 26vh, 320px);
-  filter: drop-shadow(4px 8px 0 var(--cast-piece));
-}
 /* a card someone just laid, large enough to read its name */
 .played {
   position: absolute;
@@ -101,25 +93,8 @@
     0 0 0 calc(4px * var(--k)) var(--brass),
     0 0 0 calc(6px * var(--k)) var(--ink);
 }
-.fan .slot,
-.card-grid {
+.fan .slot {
   perspective: 900px;
-}
-.modal-backdrop:has(.tb-cards) {
-  perspective: 1600px;
-}
-/* the back that closes over a private screen before it goes */
-.modal.secret::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  border-radius: inherit;
-  background:
-    url(../assets/art/ui-rose.webp) center / auto min(46%, 300px) no-repeat,
-    var(--timber) url(../assets/art/ui-planks.webp) center / 700px;
-  opacity: 0;
-  pointer-events: none;
 }
 .pulse {
   position: absolute;
@@ -173,26 +148,8 @@
       animation-delay: calc(-1 * var(--ms-step));
     }
 
-    /* the opening of a game: land, numbers, then the interface (openings.ts) */
-    .opening .coast,
-    .opening .sea-cell {
-      animation: fx-fade var(--ms-tile) var(--ease-arrive) backwards;
-    }
-    .opening .tile {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: fx-tile var(--ms-tile) calc(var(--i) * var(--ms-tiles)) var(--ease-settle)
-        backwards;
-    }
-    .opening :is(.hex-edge, .harbor) {
-      animation: fx-fade var(--ms-tile) var(--ms-tiles) var(--ease-arrive) backwards;
-    }
-    .opening .token {
-      animation: fx-number var(--ms-number) calc(var(--ms-numbersAt) + var(--i) * var(--ms-numbers))
-        var(--ease-settle) backwards;
-    }
-
-    .opening:not(.bare) > :not(.tb-board, .hud-room, .hud-fx) {
+    /* the opening of a game: the land and its numbers come first, then the interface */
+    .opening:not(.bare) > :not(.hud-room, .hud-fx) {
       animation: fx-fade var(--ms-fade) var(--ease-arrive);
     }
 
@@ -203,7 +160,8 @@
     .modal-backdrop.swap {
       animation: none;
     }
-    .modal {
+    .modal,
+    .tb .window {
       animation: fx-dialog calc(var(--ms-dialog) * var(--mo)) var(--ease-settle);
     }
     .modal-backdrop.leaving {
@@ -212,17 +170,6 @@
     .modal-backdrop.leaving > .modal {
       animation: fx-sink calc(var(--ms-leave) * var(--mo)) var(--ease-leave) forwards;
     }
-    /* a private screen turns its back on the table first, and only then fades */
-    .modal-backdrop.leaving:has(.secret) {
-      animation-delay: calc((var(--ms-flip) - var(--ms-leave)) * var(--mo));
-    }
-    .modal-backdrop.leaving > .modal.secret {
-      animation: fx-cover calc(var(--ms-flip) * var(--mo)) linear forwards;
-    }
-    .modal-backdrop.leaving > .modal.secret::after {
-      animation: fx-back calc(var(--ms-flip) * var(--mo)) linear forwards;
-    }
-
     /* the bars fade in once; their contents may move */
     .hud-side,
     .hud-bottom,
@@ -252,15 +199,6 @@
     .tb [data-look='open'] {
       animation: fx-sheet calc(var(--ms-sheet) * var(--mo)) var(--ease-arrive);
     }
-    .tb .result {
-      transition:
-        opacity calc(var(--ms-leave) * var(--mo)),
-        visibility calc(var(--ms-leave) * var(--mo));
-    }
-    .tb .result.out {
-      opacity: 0;
-    }
-
     /* whose turn it is: the place rises, and its ring lights when the travelling one arrives */
     .place {
       transition:
@@ -274,20 +212,6 @@
     .place.current::before {
       transition: opacity calc(var(--ms-step) * var(--mo))
         calc((var(--ms-slide) - var(--ms-step)) * var(--mo));
-    }
-
-    /* the roll on the land: what pays lights up and its number hops, the rest steps back */
-    .dims,
-    .glows {
-      transition: opacity calc(var(--ms-fade) * var(--mo)) var(--ease-arrive);
-      will-change: opacity;
-    }
-    /* painted once and then only moved; a map that is zoomed in is painted sharp instead */
-    .tb-board:not(.zoomed) .island {
-      will-change: transform;
-    }
-    .token.on {
-      animation: fx-hop calc(var(--ms-pulse) * var(--mo)) var(--ease-glide);
     }
 
     /* the longship on the sea road, and the same step on the small discs */
@@ -351,17 +275,17 @@
     }
 
     /* the final table counts up, from the last place to the first */
-    .victory .standings li {
+    .victory .standings > li {
       animation: fx-line calc(var(--ms-line) * var(--mo)) var(--ease-arrive) backwards;
       animation-delay: calc(3 * var(--ms-step) * var(--mo));
     }
-    .victory .standings li:nth-last-child(1) {
+    .victory .standings > li:nth-last-child(1) {
       animation-delay: var(--ms-now);
     }
-    .victory .standings li:nth-last-child(2) {
+    .victory .standings > li:nth-last-child(2) {
       animation-delay: calc(var(--ms-step) * var(--mo));
     }
-    .victory .standings li:nth-last-child(3) {
+    .victory .standings > li:nth-last-child(3) {
       animation-delay: calc(2 * var(--ms-step) * var(--mo));
     }
     .victory .stats tbody tr {
@@ -434,12 +358,6 @@
     translate: 0 calc(-1 * var(--go-sheet));
   }
 }
-@keyframes fx-number {
-  from {
-    opacity: 0;
-    scale: 1.7;
-  }
-}
 @keyframes fx-leave {
   to {
     opacity: 0;
@@ -455,37 +373,6 @@
   from {
     opacity: 0;
     translate: var(--way);
-  }
-}
-@keyframes fx-hop {
-  40% {
-    translate: 0 calc(-1 * var(--go-sheet));
-    scale: 1.18;
-  }
-}
-/* away to its edge, back with the other side up, and there it stays */
-@keyframes fx-cover {
-  29% {
-    rotate: y 90deg;
-    animation-timing-function: step-end;
-  }
-  29.1% {
-    rotate: y -90deg;
-    animation-timing-function: linear;
-  }
-  58%,
-  to {
-    rotate: y 0deg;
-  }
-}
-@keyframes fx-back {
-  29% {
-    opacity: 0;
-    animation-timing-function: step-end;
-  }
-  29.1%,
-  to {
-    opacity: 1;
   }
 }
 @keyframes fx-dialog {
@@ -533,7 +420,7 @@
   view-transition-name: screen;
 }
 @media (min-width: 701px) and (orientation: landscape) {
-  :root[data-going] :is(.hero, .tb-board) > .island {
+  :root[data-going] .hero > .island {
     view-transition-name: isle;
   }
 }

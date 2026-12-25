@@ -28,8 +28,9 @@ breaks the limits below.
    land, raider count) tells the result before the dice lie still, and nobody can throw twice.
 2. **Nothing makes the player wait** except the opening of a game (at most 1.6 s, one tap ends it)
    and the salute to the winner. The playback waits for dice, falling pieces and flying cards; dust,
-   rings, glows, ribbons and pulses run beside it and take no clicks. A roll takes no longer than
-   before: 1590 ms until the board answers, 900 ms until the table is free again.
+   rings, glows, ribbons and pulses run beside it and take no clicks. The board of a bot game answers a
+   throw after at most 1590 ms. A table throws for 1000 ms and leaves 900 ms to read the dice before its
+   window opens (`read`).
 3. **A tap hurries the current playback** to four times the speed, on the board and at the table.
 4. **"Less motion" means none.** The skip setting, `?still` and `prefers-reduced-motion` switch
    everything off: `document.getAnimations()` is empty and every screen shows its end state at once.
@@ -39,42 +40,48 @@ breaks the limits below.
 6. **One thing at a time asks for attention**: a new ribbon, shown card or landing ship replaces the
    last (`Moments.attend`). Idle motion stays subtle and rests while the tab is hidden.
 7. **Interface transitions take 150 to 400 ms.** A press answers sooner.
-8. **At the table, private stays private.** Effects show only what the strip already shows to all:
-   entered points, who received a card, the raider count. A private screen has no contents before its
-   cover stands on its edge, and is covered again before it fades.
+8. **At the table, everything is for all.** Nothing on the screen is private: the cards are real. What
+   is said turns to the player it is for.
 
 ## What moves
 
-| Moment                     | Bot game                                                                                                                           | Table mode                                                                                          |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| From screen to screen      | The island and the ship sail to their next place, the rest comes from where the player goes; a plain fade without view transitions | The same                                                                                            |
-| Opening of a game          | The land is laid from the middle outwards, the numbers settle, the interface arrives                                               | The same, for a new table only                                                                      |
-| Dice                       | Thrown with ever lower bounces, dust and one nudge of the board; the sum pops up on a disc (7 is red)                              | Thrown from the place of whoever is on turn, upright for them; then they go home beside the total   |
-| Rolled land                | Lights up and its number jumps, other land steps back until the turn ends                                                          | The same                                                                                            |
-| Production                 | Cards leave the hex, trail glints and land with sparks; a rich roll takes no longer than a small one                               | None: the cards are real                                                                            |
-| Panels after a roll        | Hold the old state until the board has played what happened                                                                        | Total when the dice lie still, note, cards and raiders when they are home                           |
-| Turn change                | Ribbon for the person at the screen; a pulse on the panel of a bot                                                                 | The brass ring travels to the next place, then a ribbon that faces that player                      |
-| Drawing a card             | Flies to the hand face down and turns over there                                                                                   | A card back is dealt to each place that receives one; on the private screen a drawn card turns over |
-| Playing a card             | Rises out of the hand; an opponent's card turns over beside their panel, for all to read                                           | Rises out of that player's cards                                                                    |
-| Raider ship advances       | Sails one step on its track                                                                                                        | The same, and the count on the button pops                                                          |
-| Raid                       | Scene: the ship comes in, the forces, the result, the thanks                                                                       | The ship lands, and a ribbon asks the players to compare. The device cannot know who won            |
-| Points                     | "+1" rises from the panel of whoever scored                                                                                        | "+n" rises from the place, when players enter it                                                    |
-| Longest road, largest army | Ribbon; for the road, light runs along the network                                                                                 | None: the device cannot see the pieces                                                              |
-| Building, robber, ships    | Pieces fall, squash and settle; the robber leaps; spray where a hull stops                                                         | None: the pieces are real                                                                           |
-| Victory                    | Buildings hop under fireworks, then confetti and the results, row by row                                                           | Confetti and the closing screen, row by row, turned to the winner                                   |
-| Panels and sheets          | Unroll from their own edge and fade away                                                                                           | The same                                                                                            |
-| Dialogs                    | Settle in; a picture of them sinks away while the real one is already gone                                                         | The same. A private screen turns over like a card, both ways                                        |
-| Folding the tools          | None                                                                                                                               | The island grows into the room, or gives it back                                                    |
-| Buttons                    | Lift, give way and return; the next step has a breathing halo while the game waits for it                                          | The same                                                                                            |
-| At rest                    | The water drifts, the sun glints, now and then gulls cross                                                                         | The same, with the same times                                                                       |
+| Moment                     | Bot game                                                                                                                           | Table mode                                                                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| From screen to screen      | The island and the ship sail to their next place, the rest comes from where the player goes; a plain fade without view transitions | The same                                                                                                                                                 |
+| Opening of a game          | The land is laid from the middle outwards, the numbers settle, the interface arrives                                               | The same, for a new table only                                                                                                                           |
+| Dice                       | Thrown with ever lower bounces, dust and one nudge of the board; the sum pops up on a disc (7 is red)                              | The same throw, sum disc and nudge, in the free sea above the middle. The dice lie there while the window is open, and go to their corner when it closes |
+| Rolled land                | Lights up and its number jumps, other land steps back until the turn ends                                                          | The same                                                                                                                                                 |
+| Production                 | Cards leave the hex, trail glints and land with sparks; a rich roll takes no longer than a small one                               | None: the cards are real. A window says what each player takes                                                                                           |
+| Panels after a roll        | Hold the old state until the board has played what happened                                                                        | The same                                                                                                                                                 |
+| Turn change                | Ribbon for the person at the screen; a pulse on the panel of a bot                                                                 | The brass ring travels to the next place, then a ribbon that faces that player                                                                           |
+| Drawing a card             | Flies to the hand face down and turns over there                                                                                   | None: the cards are real                                                                                                                                 |
+| Playing a card             | Rises out of the hand; an opponent's card turns over beside their panel, for all to read                                           | None: the cards are real. What the card changes on the map moves as any other piece                                                                      |
+| Raider ship advances       | Sails one step on its track                                                                                                        | The same, and the count on the button pops                                                                                                               |
+| Raid                       | Scene: the ship comes in, the forces, the result, the thanks                                                                       | The same scene, then the falling cities on the map, then the window with the outcome in the row of each player                                           |
+| Points                     | "+1" rises from the panel of whoever scored                                                                                        | "+1" rises from the place, away from whoever reads it                                                                                                    |
+| Longest road, largest army | Ribbon; for the road, light runs along the network                                                                                 | The same, and a badge at the place                                                                                                                       |
+| Building, robber, ships    | Pieces fall, squash and settle; the robber leaps; spray where a hull stops                                                         | The same                                                                                                                                                 |
+| Victory                    | Buildings hop under fireworks, then confetti and the results, row by row                                                           | The same salute, then the closing screen, row by row, turned to the winner                                                                               |
+| Panels and sheets          | Unroll from their own edge and fade away                                                                                           | The same                                                                                                                                                 |
+| Dialogs                    | Settle in; a picture of them sinks away while the real one is already gone                                                         | The same                                                                                                                                                 |
+| Folding the tools          | None                                                                                                                               | The island grows into the room, or gives it back                                                                                                         |
+| Buttons                    | Lift, give way and return; the next step has a breathing halo while the game waits for it                                          | The same                                                                                                                                                 |
+| At rest                    | The water drifts, the sun glints, now and then gulls cross                                                                         | The same, with the same times                                                                                                                            |
 
 Menu, game, saved game, a new game from the results and the way back all go through `goTo()`. Two steps
 that look like screens stay on theirs and do not: the setup unrolls on the menu's own sheet, and the
 results are a dialog over the board, so that the winner's buildings and the confetti stay in view.
 
-Sounds are only ids until there are files (`src/render/sound.ts`). Table mode plays `dice`, `card`,
-`robber` (the raiders sail) and `win` at the moments the bot game does. With `?dev=1` a test reads what
-would have played in `window.__sfx`.
+Sounds belong to the motion they come with: a piece is heard when it touches the board, a die at each
+touch of the table. `sound.play(id)` is the only way to make one; both modes play the same ids at the
+same moments. What the board does faster is heard faster (`sound.pace`): a little higher in
+pitch, and as short as the motion. With `?dev=1` a test reads what played in `window.__sfx`,
+and when in `window.__sfxAt`.
+
+- `src/render/sounds.ts`: the one map of ids to files, volumes and takes, and the levels of the mix.
+- `src/render/audio.ts`: the player. `src/app/listen.ts`: connects it to the page: first tap, hidden
+  tab, buttons. An element names another sound than a button's in `data-sound`.
+- `docs/design/SOUNDS.md`: every file, its source and licence.
 
 ## Where it lives
 
@@ -83,15 +90,17 @@ would have played in `window.__sfx`.
 - `src/ui/screens.ts`: `goTo()`, the one way from screen to screen. `src/ui/openings.ts` and
   `src/render/opening.ts`: the opening of a game.
 - `src/ui/motion.css`: all CSS motion, behind one gate. `src/ui/sea.ts`: the sea of the page.
-- `src/ui/moments.ts`: ribbons, the ring, dealt and shown cards, pulses, in a layer without clicks.
+- `src/ui/moments.ts`: ribbons, the ring, shown cards, pulses, in a layer without clicks.
   `src/ui/paper.ts`: cards that turn over or leave. `src/ui/cues.ts`: a line of moments that a tap
-  hurries. `src/ui/table/dice.ts`: the dice of table mode.
+  hurries. The board of a table is the bot game's own (`src/render/scene.ts`).
 - `src/render/fx.ts`: tweens, and the pure poses `bouncePose` (dice, both modes) and `dropPose`.
   `juice.ts`: pooled particles (at most 260), rings, glows, route light, board nudge. `ambient.ts`:
   water, glints, gulls. `moment.ts`: which events the HUD answers; ids only.
 - `e2e/motion.spec.ts` and `e2e/table-motion.spec.ts` check rules 1, 3, 4 and 8, `e2e/perf-*.spec.ts`
   the frame times. `docs/design/tools/motion.spec.ts` stops the clock and writes the contact sheets
-  in `docs/design/motion/`: `npx playwright test -c docs/design/tools/film.config.ts -g "table roll"`.
+  in `docs/design/motion/`: `npx playwright test -c docs/design/tools/film.config.ts -g "game roll"`.
+  Its pictures of a table show the mode before the pieces moved to the device; to take them again, check
+  out `e54cfea`.
 
 ## Notes for changes
 
@@ -99,9 +108,12 @@ would have played in `window.__sfx`.
   table, the size of numbers, the zoom of the map.
 - The bars around the board are measured with `getBoundingClientRect` to fit it. They may fade, but
   moving or scaling them would refit the board in mid-animation.
-- Large things move as one layer. A fade per tile, or a map drawn anew at every size, cost a tenth of
-  all frames on a 1920 x 1080 table; the drifting sea alone repainted the screen on every frame, so it
+- Large things move as one layer. A fade per tile cost a tenth of all frames on a 1920 x 1080 table; the
+  drifting sea alone repainted the screen on every frame, so it
   steps 30 times a second (`driftStep`), at 6 px a second.
+- The board of a table is drawn at most every 13 ms (`frame`): all frames at 60 and 75 Hz, half of them
+  at 144 Hz. Drawing all 144 on a built-in graphics chip made 13 % of the frames late at 1920 x 1080; now
+  it is under 4 %.
 - Things in `zoom: var(--k)` measure in their own pixels: divide by `rect.width / offsetWidth`.
 - Effects of the board draw white baked sprites and tint them, so a burst adds sprites, not redraws.
 - The nudge moves `world.pivot`, because `world.position` belongs to panning and fitting.

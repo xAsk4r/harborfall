@@ -1,4 +1,13 @@
-import { bankRatio, canPay, changePhase, fail, payBank, type StepResult } from '../core';
+import {
+  affords,
+  bankRatio,
+  buyBlock,
+  changePhase,
+  fail,
+  payBank,
+  turnPhase,
+  type StepResult,
+} from '../core';
 import type { Action, GameEvent, GameState, PlayerId } from '../types';
 import {
   CAPITAL_LEVEL,
@@ -48,7 +57,7 @@ export function improveBlock(s: GameState, p: PlayerId, track: Track): StepResul
   if (level + 1 >= CAPITAL_LEVEL && capitalOwner(s, track) !== p && freeCities(s, p).length === 0)
     return fail('EXPANSION_RULE', 'you need a city that could become a capital');
   const cost = improveCost(s, p, track);
-  if (countCard(s, p, TRACK_COMMODITY[track]) < cost)
+  if (s.table === undefined && countCard(s, p, TRACK_COMMODITY[track]) < cost)
     return fail('CANNOT_AFFORD', `need ${cost} ${TRACK_COMMODITY[track]}`);
   return null;
 }
@@ -81,11 +90,11 @@ export function placeCapital(s: GameState, a: Of<'place_capital'>): StepResult {
     metropolis: { ...X(s).metropolis, [c.track]: a.vertex },
     choice: null,
   });
-  return { state: changePhase(next, 'main', events), events };
+  return { state: changePhase(next, turnPhase(s), events), events };
 }
 
 export function improve(s: GameState, a: Of<'improve'>): StepResult {
-  const bad = guard(s, a.player) ?? improveBlock(s, a.player, a.track);
+  const bad = buyBlock(s, a.player, 'cannot do that now') ?? improveBlock(s, a.player, a.track);
   if (bad) return bad;
   const level = (X(s).improvements[a.player]?.[a.track] ?? 0) + 1;
   let next = moveCard(s, a.player, TRACK_COMMODITY[a.track], -improveCost(s, a.player, a.track));
@@ -109,15 +118,14 @@ export function improve(s: GameState, a: Of<'improve'>): StepResult {
 }
 
 export function buildRampart(s: GameState, a: Of<'build_rampart'>): StepResult {
-  const bad = guard(s, a.player);
+  const bad = buyBlock(s, a.player, 'cannot do that now');
   if (bad) return bad;
   const b = s.vertices[a.vertex];
   if (b === null || b === undefined || b.owner !== a.player || b.kind !== 'city')
     return fail('EXPANSION_RULE', 'a rampart goes under one of your cities');
   if (X(s).ramparts.includes(a.vertex)) return fail('OCCUPIED', 'this city has a rampart');
   if (rampartsOf(s, a.player) >= MAX_RAMPARTS) return fail('NO_PIECES', 'no ramparts left');
-  const me = s.players[a.player] as GameState['players'][number];
-  if (!canPay(me.hand, RAMPART_COST)) return fail('CANNOT_AFFORD', 'need 2 brick');
+  if (!affords(s, a.player, RAMPART_COST)) return fail('CANNOT_AFFORD', 'need 2 brick');
   const next = withExp(payBank(s, a.player, RAMPART_COST), {
     ramparts: [...X(s).ramparts, a.vertex],
   });

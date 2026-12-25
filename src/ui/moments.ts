@@ -1,11 +1,10 @@
 import type { PlayerId } from '../engine';
-import { ART_IMAGES } from '../render/artManifest';
 import type { CardId } from './cards';
 import { card } from './cards';
 import { h } from './dom';
 import { icon, type IconId } from './icons';
 import { GO, MS, curve, motionMs, type Ms } from './motion';
-import { cardBack, turnOver } from './paper';
+import { turnOver } from './paper';
 import { seatVars } from './parts';
 
 type Who = PlayerId | 'bank';
@@ -23,8 +22,6 @@ export interface Ribbon {
   readonly wait?: Ms;
   /** Whoever should read it sits across the table. */
   readonly flip?: boolean;
-  /** The longship runs in from open water first, and lies there while people read. */
-  readonly landfall?: boolean;
 }
 
 /** Physical sides: every place here is a spot on the screen, the same in both writing directions. */
@@ -62,24 +59,7 @@ export class Moments {
       ),
     );
     const wait = o.wait === undefined ? 0 : motionMs(o.wait);
-    const ship = o.landfall
-      ? h('img', { cls: 'landfall', attrs: { src: ART_IMAGES['longship'], alt: '' } })
-      : null;
-    this.attend(h('div', { cls: o.flip ? 'view flip' : 'view' }, ship, el));
-    if (ship) {
-      const come = motionMs('raidShip') / (wait + ms);
-      this.run(
-        ship,
-        [
-          { opacity: 0, translate: '-60vw 0', rotate: '-6deg' },
-          { opacity: 1, translate: '-40vw 0', rotate: '-4deg', offset: come * 0.3 },
-          { opacity: 1, translate: '0 0', rotate: '0deg', offset: come },
-          { opacity: 1, translate: '0 0', rotate: '0deg', offset: 0.9 },
-          { opacity: 0, translate: `0 ${GO.sink}px`, rotate: '0deg' },
-        ],
-        wait + ms,
-      );
-    }
+    this.attend(h('div', { cls: o.flip ? 'view flip' : 'view' }, el));
     this.run(
       el,
       [
@@ -143,33 +123,6 @@ export class Moments {
     );
   }
 
-  /** A card goes face down from one spot to another; `there` hears when it has come. */
-  deal(from: Point, to: Point, nth: number, there: () => void): void {
-    const ms = motionMs('card');
-    if (ms === 0) return there();
-    const el = stand(h('div', { cls: 'dealt' }, cardBack()), to);
-    this.root.append(el);
-    const [dx, dy] = [from.x - to.x, from.y - to.y];
-    const steps = 12;
-    this.run(
-      el,
-      Array.from({ length: steps + 1 }, (_, i) => {
-        const k = i / steps;
-        const arc = 4 * k * (1 - k);
-        return {
-          opacity: k === 0 ? 0 : k === 1 ? 0.4 : 1,
-          translate: `${dx * (1 - k)}px ${dy * (1 - k) - arc * GO.arc}px`,
-          scale: String(0.5 + 0.75 * arc),
-          rotate: `${(1 - k) * 34}deg`,
-        };
-      }),
-      ms,
-      nth * motionMs('step'),
-      'glide',
-      there,
-    );
-  }
-
   /** A ring spreads from someone's cards or panel. */
   pulse(who: Who): void {
     const ms = motionMs('pulse');
@@ -230,19 +183,6 @@ export class Moments {
       duration: ms,
       easing: curve('arrive'),
     });
-  }
-
-  /** Something that was not there a moment ago lands in its place. */
-  appear(el: HTMLElement): void {
-    const ms = motionMs('pop');
-    if (ms === 0) return;
-    el.animate(
-      [
-        { opacity: 0, scale: '0.4' },
-        { opacity: 1, scale: '1' },
-      ],
-      { duration: ms, easing: curve('settle') },
-    );
   }
 
   /** A line of text that says something new slips into its place. */

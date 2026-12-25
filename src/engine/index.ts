@@ -9,9 +9,11 @@ export {
   victoryTarget,
   TERRAIN_RESOURCE,
   VICTORY_POINTS_TO_WIN,
+  DEV_DECK,
 } from './state';
 export * from './expansion/index';
 export * from './sea/index';
+export * from './table/index';
 export { hashState, canonicalJson } from './hash';
 export { generateBoard, validateBoard } from './boardGen';
 export {
@@ -24,7 +26,7 @@ export {
   type Topology,
 } from './topology';
 export { checkInvariants } from './invariants';
-export { longestRoadLength } from './awards';
+export { LARGEST_ARMY_MIN, LONGEST_ROAD_MIN, longestRoadLength } from './awards';
 export { nextInt } from './rng';
 export { COST as BUILD_COSTS, bankRatio } from './core';
-export { handTotal, emptyHand, PLAYER_COUNT } from './state';
+export { handTotal, emptyHand, PLAYER_COUNT, seatsOf } from './state';

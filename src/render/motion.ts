@@ -38,7 +38,7 @@ const MS = {
   /** The turn ring goes to the next place, the longship to its next step. */
   slide: 320,
   dialog: 340,
-  /** A card or a private screen turns over. */
+  /** A card turns over. */
   flip: 380,
   /** One screen to another. */
   screen: 400,
@@ -62,8 +62,9 @@ const MS = {
   dice: 1000,
   land: 160,
   read: 430,
-  /** The throw of table mode, and the way of the dice to their corner. */
-  toss: 600,
+  /** People around a table read it together: the window with what to take opens after this. */
+  readTable: 900,
+  /** The dice lie on the map as long as that window is open; then they go to their place. */
   home: 300,
 
   // ---- the board ----
@@ -117,6 +118,11 @@ const MS = {
   drift: 213_000,
   /** A layer as large as the screen moves this often: every frame of it repaints everything. */
   driftStep: 33,
+  /**
+   * The board of a table is drawn at most this often: every frame at 60 or 75 Hz, every second one at
+   * 144 Hz. A small graphics chip redraws a big screen no faster, and gets hot trying.
+   */
+  frame: 13,
   glint: 1100,
   /** Between glints: at least, and at most this much more. */
   glintWait: 260,

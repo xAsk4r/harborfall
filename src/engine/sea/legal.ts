@@ -1,5 +1,5 @@
 import { at } from './at';
-import { COST, canPay } from '../core';
+import { COST, affords } from '../core';
 import { topologyFor } from '../topology';
 import { RESOURCES, type Action, type GameState, type PlayerId } from '../types';
 import { S, checkShip, movableShips, pirateTargets, shipDestinations, shipSpot } from './rules';
@@ -43,7 +43,7 @@ export function seaLegal(s: GameState, p: PlayerId, base: Action[]): Action[] {
       ];
     case 'main': {
       const out = [...base];
-      if (canPay(at(s.players, p).hand, COST.ship)) out.push(...ships());
+      if (affords(s, p, COST.ship)) out.push(...ships());
       for (const from of movableShips(s, p))
         for (const to of shipDestinations(s, p, from))
           out.push({ type: 'move_ship', player: p, from, to });

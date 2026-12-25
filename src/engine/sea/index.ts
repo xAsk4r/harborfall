@@ -6,7 +6,14 @@ export * from './types';
 export { MAP_IDS, MAP_SOURCES, SEA_MAPS } from './maps';
 export { parseMap, type MapSource, type MapTile, type SeaMap } from './mapFormat';
 export { validateMap, startVertices, MIN_START_SPOTS } from './validate';
-export { movableShips, shipDestinations, shipsLeft, pirateTargets, robberTargets } from './rules';
+export {
+  boardMap,
+  movableShips,
+  shipDestinations,
+  shipsLeft,
+  pirateTargets,
+  robberTargets,
+} from './rules';
 
 /** The module's actions. Returns undefined for every other action. */
 export function dispatchSea(s: GameState, a: Action): StepResult | undefined {

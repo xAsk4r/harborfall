@@ -108,14 +108,22 @@ export const knightSpot = (s: GameState, p: PlayerId, v: number): boolean =>
       (h) => s.board.hexes[h]?.terrain !== 'sea',
     ));
 
+/** Every empty intersection where a new knight of the player may stand. */
+export const knightSpots = (s: GameState, p: PlayerId): number[] =>
+  s.vertices.flatMap((_, v) => (vertexEmpty(s, v) && knightSpot(s, p, v) ? [v] : []));
+
 export const handOf = (s: GameState, p: PlayerId): Hand =>
   (s.players[p] as GameState['players'][number]).hand;
 export const countCard = (s: GameState, p: PlayerId, c: Card): number =>
   isCommodity(c) ? (X(s).commodities[p] as CommodityHand)[c] : handOf(s, p)[c];
 export const allCards: readonly Card[] = [...RESOURCES, ...COMMODITIES];
 
-/** Moves `n` cards of one kind from the bank to a player (negative: from the player to the bank). */
+/**
+ * Moves `n` cards of one kind from the bank to a player (negative: from the player to the bank).
+ * At a table the players do.
+ */
 export function moveCard(s: GameState, p: PlayerId, card: Card, n: number): GameState {
+  if (s.table !== undefined) return s;
   if (isCommodity(card)) {
     const x = X(s);
     return {

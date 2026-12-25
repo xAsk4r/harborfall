@@ -24,6 +24,12 @@ const ICONS = {
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   pen: '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19zM14.5 6l3.5 3.5"/>',
   hammer: '<path d="M4 8.5C6 5 9 4 13 4v3.5h3l3 2-2.5 3-3-2H13v0M10.5 7.5 13 10v10.5h-3V10z"/>',
+  sword:
+    '<path d="M19.5 4.5 9 15M19.5 4.5l-.6 4L10.5 17 7 13.5 15.5 5.1zM5.5 12 12 18.5M8 16l-4 4"/>',
+  bridge:
+    '<path d="M2.5 9h19M2.5 9v10M21.5 9v10M6 19v-3a6 6 0 0 1 12 0v3M8 9V5.5M16 9V5.5M12 9V5.5"/>',
+  book: '<path d="M6 3.5h12.5v17H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM4 18.5a2 2 0 0 1 2-2h12.5M9 8h6M9 11.5h4"/>',
+  undo: '<path d="M8.5 5 4 9.5 8.5 14M4 9.5h10a5.5 5.5 0 0 1 0 11h-4"/>',
   ship: '<path d="M3 15h18l-3 5H6zM12 15V3M12 4c4 1.5 6 4.5 6 8h-6M10 7c-2 1.3-3.5 3-4 5h4"/>',
 } as const;
 export type Icon = keyof typeof ICONS;
@@ -31,7 +37,7 @@ export const icon = (id: Icon): string =>
   `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg>`;
 
 /** Six seat identities: a colour, a cloth pattern and an emblem, the same in both modes. */
-const EMBLEMS = [
+export const EMBLEMS = [
   '<circle cx="20" cy="20" r="8"/>',
   '<path d="M20 11 29.5 27.5h-19z"/>',
   '<path d="M12.5 12.5h15v15h-15z"/>',

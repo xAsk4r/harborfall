@@ -1,5 +1,5 @@
 import { Container, Graphics, GraphicsPath, Sprite, Text } from 'pixi.js';
-import { SEA_MAPS, type PlayerId, type SeaMap } from '../engine';
+import type { PlayerId, SeaMap } from '../engine';
 import type { Tweener } from './fx';
 import type { Layout } from './layout';
 import type { Baked } from './textures';
@@ -46,6 +46,14 @@ export function seatMarks(
       g.circle(x, y, 1.6);
       continue;
     }
+    if (p.pattern === 'waves' || p.pattern === 'bands') {
+      // straight across, or bent in the middle: neither is the slant of the stripes
+      const bend = p.pattern === 'waves' ? 3.4 : 0;
+      g.moveTo(x - nx * half, y - ny * half);
+      if (bend > 0) g.lineTo(x + ux * bend, y + uy * bend);
+      g.lineTo(x + nx * half, y + ny * half);
+      continue;
+    }
     for (const k of p.pattern === 'hatch' ? [1, -1] : [1])
       g.moveTo(x - k * ux * 3 - nx * half, y - k * uy * 3 - ny * half).lineTo(
         x + k * ux * 3 + nx * half,
@@ -53,6 +61,7 @@ export function seatMarks(
       );
   }
   if (p.pattern === 'dots') g.fill({ color: WHITE, alpha: 0.7 });
+  else if (p.pattern === 'bands') g.stroke({ width: 2.4, color: p.dark, alpha: 0.75 });
   else g.stroke({ width: 1.3, color: WHITE, alpha: 0.6 });
 }
 
@@ -65,11 +74,10 @@ export class SeaLayer {
   private readonly ships = new Map<number, { owner: PlayerId; sprite: Sprite }>();
   private readonly pirate: Sprite;
   private pirateHex = -1;
-  private readonly map: SeaMap;
   private shown: SeaRender | null = null;
 
   constructor(
-    mapId: string,
+    private readonly map: SeaMap,
     private readonly L: Layout,
     private readonly theme: Theme,
     private readonly tex: SeaTextures,
@@ -78,7 +86,6 @@ export class SeaLayer {
     private readonly pieces: Container,
     private readonly fx: Container,
   ) {
-    this.map = SEA_MAPS[mapId] as SeaMap;
     this.pirate = make(tex.pirate);
     this.pirateLayer.addChild(this.pirate);
   }

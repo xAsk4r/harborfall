@@ -32,6 +32,7 @@ test('a corrupted save is rejected and the menu stays usable', async ({ page }) 
     }
   });
   await page.goto('/');
+  await page.check('#play-bots');
   await expect(page.locator('#btn-continue')).toHaveCount(0);
   await expect(page.locator('#btn-new')).toBeVisible();
 });

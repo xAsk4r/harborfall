@@ -1,7 +1,7 @@
 import { updateLongestRoad } from '../awards';
 import { fail, type StepResult } from '../core';
-import { setAt } from '../state';
-import { PLAYER_IDS, type GameEvent, type GameState, type PlayerId } from '../types';
+import { seatsOf, setAt, turnOrder } from '../state';
+import type { GameEvent, GameState, PlayerId } from '../types';
 import { anyDeck } from './deck';
 import { X, withExp } from './util';
 
@@ -14,7 +14,7 @@ export const raiderStrength = (s: GameState): number =>
 
 /** Total strength of each player's active knights. */
 export function contributions(s: GameState): number[] {
-  const out = PLAYER_IDS.map(() => 0);
+  const out = s.players.map(() => 0);
   for (const k of X(s).knights) if (k.active) out[k.owner] = (out[k.owner] as number) + k.level;
   return out;
 }
@@ -62,8 +62,8 @@ export function pillageCity(
     players,
     exp: { ...x, ramparts: x.ramparts.filter((v) => v !== vertex) },
   };
-  // a removed building may have joined a road to a ship
-  return next.sea === undefined ? next : updateLongestRoad(next, events);
+  // a removed building may have joined a road to a ship, or cut a road in two
+  return updateLongestRoad(next, events);
 }
 
 /**
@@ -76,27 +76,30 @@ export function resolveAttack(s: GameState, events: GameEvent[]): GameState {
   const defense = contrib.reduce((a, b) => a + b, 0);
   const defended = defense >= strength; // ties favour the defenders
   events.push({ type: 'raiders_attack', strength, defense, defended });
+  if (s.table !== undefined) events.push({ type: 'raid_shares', shares: contrib });
   let next = s;
   const queue: PlayerId[] = [];
 
   if (defended) {
     const top = Math.max(...contrib);
-    const leaders = PLAYER_IDS.filter((p) => top > 0 && contrib[p] === top);
+    const leaders = seatsOf(s).filter((p) => top > 0 && contrib[p] === top);
     if (leaders.length === 1) {
       const p = leaders[0] as PlayerId;
       next = withExp(next, { medals: setAt(X(next).medals, p, (X(next).medals[p] as number) + 1) });
       events.push({ type: 'guardian_awarded', player: p });
+    } else if (leaders.length > 1 && s.table !== undefined) {
+      for (const player of turnOrder(s, s.current))
+        if (leaders.includes(player)) events.push({ type: 'boon_due', player, track: null });
     } else if (leaders.length > 1 && anyDeck(next)) {
       // tied leaders each draw from a deck of their choice, in turn order
-      const order = PLAYER_IDS.map((i) => ((s.current + i) % PLAYER_IDS.length) as PlayerId);
-      const queue = order
+      const queue = turnOrder(s, s.current)
         .filter((p) => leaders.includes(p))
         .map((player) => ({ player, task: 'draw' as const }));
       next = withExp(next, { choice: { kind: 'boon', queue } });
     }
   } else {
     // players with no pillageable city are immune and ignored when finding the weakest
-    const candidates = PLAYER_IDS.filter((p) => pillageable(next, p).length > 0);
+    const candidates = seatsOf(s).filter((p) => pillageable(next, p).length > 0);
     const low = Math.min(...candidates.map((p) => contrib[p] as number));
     for (const p of candidates.filter((c) => contrib[c] === low)) {
       const options = pillageable(next, p);

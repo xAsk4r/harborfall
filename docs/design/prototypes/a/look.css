@@ -291,3 +291,140 @@ body.a::before {
     background: var(--float-full);
   }
 }
+
+/* ---------- table mode with its pieces ---------- */
+/* stand-ins for violet and ivory pieces, until the art build recolours the paintings */
+.a .lent-4 {
+  filter: url(#violet);
+}
+.a .lent-5 {
+  filter: saturate(0.3) brightness(1.13);
+}
+.a .rampart {
+  fill: var(--stone);
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.a .spot {
+  fill: var(--lit);
+  stroke: var(--mark);
+  stroke-width: 3;
+}
+.a .spot-ink {
+  fill: var(--ink);
+}
+.a .spot-road {
+  fill: none;
+  stroke: var(--lit);
+  stroke-width: 13;
+  stroke-linecap: round;
+}
+.a .build-tile[aria-pressed='true'] {
+  color: var(--ink);
+  background: linear-gradient(174deg, var(--brass-hi), var(--brass));
+  text-shadow: none;
+}
+.a.live .total {
+  color: var(--cream);
+  text-shadow:
+    0 2px 0 var(--ink),
+    2px 0 0 var(--ink),
+    -2px 0 0 var(--ink),
+    0 -2px 0 var(--ink);
+}
+.a.live .window,
+.a.live .book {
+  background: var(--float-full);
+}
+.a.live .window .die {
+  filter: none;
+}
+.a .gains li,
+.a .bank li,
+.a .aside li {
+  border-top: 1px solid var(--paper-lo);
+}
+.a .bank .head {
+  border: 0;
+}
+.a .none,
+.a .got-n small,
+.a .spare,
+.a .page small,
+.a .page .hint {
+  color: var(--ink-soft);
+}
+.a .gate-row.commerce {
+  background: color-mix(in srgb, var(--commerce) 24%, var(--paper-hi));
+}
+.a .gate-row.council {
+  background: color-mix(in srgb, var(--council) 18%, var(--paper-hi));
+}
+.a .gate-row.academy {
+  background: color-mix(in srgb, var(--academy) 18%, var(--paper-hi));
+}
+.a .attack {
+  background: color-mix(in srgb, var(--bad) 9%, var(--paper-hi));
+}
+.a .verdict,
+.a .loss b:not(.who-tag b) {
+  color: var(--bad);
+}
+.a .uno {
+  color: var(--cream);
+  border: 3px solid var(--paper-hi);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.a .uno.green {
+  background: var(--academy);
+}
+.a .uno.blue {
+  background: var(--council);
+}
+.a .uno.yellow {
+  color: var(--ink);
+  background: var(--commerce);
+}
+.a .uno.red {
+  background: var(--die-red);
+}
+.a .rank {
+  background: var(--paper-hi);
+  border: 1.5px solid var(--ink);
+}
+.a .pages {
+  background: var(--slot);
+  border-inline-end: 1px solid var(--paper-lo);
+}
+.a .page-tab {
+  border-inline-start: 6px solid transparent;
+}
+.a .page-tab.p2 {
+  border-color: var(--academy);
+}
+.a .page-tab.p3 {
+  border-color: var(--council);
+}
+.a .page-tab.p4 {
+  border-color: var(--commerce);
+}
+.a .page-tab.p5 {
+  border-color: var(--die-red);
+}
+.a .page-tab.on {
+  background: linear-gradient(174deg, var(--brass-hi), var(--brass));
+}
+.a .entry {
+  background: var(--veil);
+  border: 1px solid var(--paper-lo);
+}
+.a .touch {
+  background: var(--slot);
+  border: 1px solid var(--paper-line);
+}
+.a .review {
+  color: var(--ink);
+  background: var(--lit);
+  border: 1px solid var(--ink);
+}

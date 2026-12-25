@@ -11,7 +11,7 @@
 - e2e stages play bot games without the bots' clock (`unhurried`), or a busy computer would reach another game.
 - **The owner asked for few tests: the browser suites make the computer heavy.** While working, run only the test you touched, with one worker. The full suites once at the end, after telling the owner.
 - `--good` is now `#28703d` (was `#2f7d46`): 4.8:1 on parchment instead of 4.0.
-- Waiting for the owner: the texts at the end of DESIGN section 12.
+- The texts at the end of DESIGN section 12: approved by the owner on 2026-12-25.
 - Not tested on a real phone or tablet.
 - **Table mode comes first:** the group will play it most, on a laptop or a big screen, seldom on a phone. After this phase it was fitted to those screens: `--k` in `parts.css` makes its controls, all dialogs and the menu grow with the window; an upright tablet gives the players a row of their own. Rules in DESIGN section 10, test `the table at …`, pictures 10 to 13. The panels of the bot game do not grow yet.
 - After that work only the menu, table and 1920x1080 bot-game looks and `table.spec.ts` were run again. Run the full suites once before any merge into `main`.

@@ -12,6 +12,7 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "sim": "tsx scripts/sim.ts",
+    "sim:table": "tsx scripts/table-sim.ts",
     "bench": "tsx scripts/bench.ts",
     "e2e": "playwright test"
   },

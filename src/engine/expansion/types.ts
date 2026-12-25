@@ -43,6 +43,8 @@ export type Choice =
       readonly from: number;
       readonly knight: Knight;
       readonly options: readonly number[];
+      /** Only at a table: a surrendered knight, placed on any own route and not from `from`. */
+      readonly surrendered?: true;
     }
   /** Progress-card draws (tie on defence) and off-turn discards down to the hand limit. */
   | { readonly kind: 'boon'; readonly queue: readonly BoonTask[] }

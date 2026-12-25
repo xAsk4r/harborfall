@@ -12,7 +12,7 @@ import {
 } from 'pixi.js';
 import {
   TERRAIN_RESOURCE,
-  SEA_MAPS,
+  boardMap,
   topologyFor,
   type Board,
   type Building,
@@ -32,11 +32,14 @@ import { artRng, createLayout, type Layout } from './layout';
 import { dealStep, momentOf, type Moment } from './moment';
 import { seatMarks, SeaLayer, type SeaRender } from './seaLayer';
 import { sound } from './sound';
+import { growOf, knockOf, marchOf, type SoundId } from './sounds';
 import type { OmenKey } from './expansionArt';
-import { buildTextures, patternRect, type Baked, type TextureSet } from './textures';
-import { DEFAULT_THEME, type Theme } from './theme';
+import { DIE_SIZE, buildTextures, patternRect, type Baked, type TextureSet } from './textures';
+import { DEFAULT_THEME, GAME_SEATS, type Theme } from './theme';
 
 const WHITE = DEFAULT_THEME.fx.white;
+/** An island of more hexes than this belongs to a table of five or six. */
+const LARGE = 24;
 /** Radius of a harbor's sign. */
 const SIGN = 39;
 
@@ -97,6 +100,26 @@ export interface RendererOptions {
   readonly onRaid?: (raid: RaidInfo) => Promise<void>;
   /** A beat of the playback the HUD may answer. Never waited for. */
   readonly onMoment?: (m: Moment) => void;
+  /** How many seats have pieces here; computer games have four. */
+  readonly seats?: number;
+  /** People sit around the board and read it from every side. */
+  readonly round?: boolean;
+  /** This seat is played by the computer: what it does is heard more softly. */
+  readonly quiet?: (p: PlayerId) => boolean;
+  /** Whoever throws sits across the table: the dice come from there and face them. */
+  readonly turned?: () => boolean;
+  /**
+   * Takes over the dice where they came to rest on the page, first die first, and answers with their
+   * way to the place where they stay: 0 is here, 1 is there. Null when they have no such place.
+   */
+  readonly carryDice?: (from: readonly RestingDie[]) => ((k: number) => void) | null;
+  /** Where on the canvas the dice come to rest; the middle when left out. */
+  readonly diceSpot?: () => Point;
+}
+
+export interface RestingDie extends Point {
+  /** Width of the drawing in pixels of the page. */
+  readonly size: number;
 }
 
 export interface DevReport {
@@ -112,6 +135,13 @@ const sprite = (b: Baked): Sprite => {
   s.scale.set(b.scale);
   return s;
 };
+
+const PIECE_SOUNDS = {
+  knight_built: 'knight',
+  caravan_placed: 'settlement',
+  capital_claimed: 'capital',
+  rampart_built: 'wall',
+} as const satisfies Readonly<Record<string, SoundId>>;
 
 /** Pixi scene for the board. Holds no game rules: it draws state and animates events. */
 export class BoardRenderer {
@@ -151,6 +181,8 @@ export class BoardRenderer {
   /** The last roll on the land itself: what paid is lit, the rest steps back. */
   private readonly rolled = new Graphics();
   private rolledSum = 0;
+  /** Takes the dice off the map, where they lie until someone says so. */
+  private lying: (() => Promise<void>) | null = null;
   private harborLayer!: Container;
   private waterSprite!: TilingSprite;
   private vignette = new Graphics();
@@ -189,17 +221,10 @@ export class BoardRenderer {
     this.tex = tex;
     this.tween = new Tweener(app.ticker, opts.reducedMotion ?? false);
     this.juice = new Juice(app.ticker, this.tween, tex.fx, this.world);
+    const map = boardMap(state.board);
     this.sea =
-      tex.sea && state.board.map !== undefined
-        ? new SeaLayer(
-            state.board.map,
-            this.L,
-            this.theme,
-            tex.sea,
-            this.tween,
-            this.buildings,
-            this.worldFx,
-          )
+      tex.sea && map
+        ? new SeaLayer(map, this.L, this.theme, tex.sea, this.tween, this.buildings, this.worldFx)
         : null;
     this.buildStage(state);
   }
@@ -222,12 +247,19 @@ export class BoardRenderer {
     app.canvas.setAttribute('role', 'application');
     if (opts.label) app.canvas.setAttribute('aria-label', opts.label);
     const theme = opts.theme ?? DEFAULT_THEME;
+    if (opts.round) app.ticker.maxFPS = 1000 / theme.motion.ms.frame;
     const tex = await buildTextures(app.renderer, theme, {
       expansion: state.exp !== undefined,
       sea: state.sea !== undefined,
+      seats: opts.seats ?? GAME_SEATS,
+      underline: opts.round ?? false,
     });
     const r = new BoardRenderer(app, state, opts, tex);
-    r.onResize = () => r.fit();
+    r.onResize = () => {
+      // dice that lie on the canvas would stay behind
+      void r.sendDiceHome();
+      r.fit();
+    };
     window.addEventListener('resize', r.onResize);
     return r;
   }
@@ -250,6 +282,12 @@ export class BoardRenderer {
   /** 1 = normal, 2 = twice as fast. */
   set speed(x: number) {
     this.tween.speed = x;
+    this.hurrySounds();
+  }
+
+  /** Sounds go as fast as what they belong to. */
+  private hurrySounds(): void {
+    sound.pace = this.tween.speed * this.tween.rush;
   }
 
   get animating(): boolean {
@@ -334,11 +372,12 @@ export class BoardRenderer {
       c.addChild(g);
       return c;
     }
+    const land = new Set(this.topo.hexes.map((h) => `${h.q},${h.r}`));
     const RING = 7;
     for (let q = -RING; q <= RING; q++) {
       for (let r = -RING; r <= RING; r++) {
         const dist = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
-        if (dist > RING || dist <= 2) continue;
+        if (dist > RING || land.has(`${q},${r}`)) continue;
         const { x, y } = L.axial(q, r);
         g.poly(L.hexCorners(1).map((v, i) => v + (i % 2 ? y : x)));
         g.stroke({ width: 2, color: theme.sea.grid, alpha: Math.max(0.08, 0.5 - dist * 0.06) });
@@ -391,7 +430,7 @@ export class BoardRenderer {
   }
 
   private get hiddenAtStart(): readonly number[] {
-    return this.board.map === undefined ? [] : (SEA_MAPS[this.board.map]?.hidden ?? []);
+    return boardMap(this.board)?.hidden ?? [];
   }
 
   /** Every unexplored or explored hex of the fog zone, as it is known now. */
@@ -415,7 +454,7 @@ export class BoardRenderer {
    */
   private decorationAt(): Map<number, Baked> {
     const out = new Map<number, Baked>();
-    const map = this.board.map === undefined ? undefined : SEA_MAPS[this.board.map];
+    const map = boardMap(this.board);
     const art = this.tex.sea?.decorations ?? [];
     if (!map || art.length === 0) return out;
     const calm = map.tiles.flatMap((t, h) =>
@@ -591,11 +630,18 @@ export class BoardRenderer {
     if (zoom === this.labelZoom) return;
     this.labelZoom = zoom;
     if (!this.sea) {
-      // the island on a phone: only its signs are too small, and they are part of a cached picture
-      const grown = this.app.screen.width <= 700 ? 1.28 : 1;
+      // the island on a phone: only its signs are too small, and they are part of a cached picture.
+      // The large island of a big table is drawn smaller still, numbers and all
+      const phone = this.app.screen.width <= 700;
+      const large = phone && this.topo.hexes.length > LARGE;
+      const grown = large ? 1.35 : phone ? 1.28 : 1;
       if (this.signs[0]?.root.scale.x === grown) return;
       for (const { root } of this.signs) root.scale.set(grown);
       this.harborLayer.updateCacheTexture();
+      if (this.topo.hexes.length <= LARGE) return;
+      for (const s of this.tokensLayer.children)
+        s.scale.set((large ? 1.2 : 1) * (this.tex.token[6] as Baked).scale);
+      this.tokensLayer.updateCacheTexture();
       return;
     }
     const k = Math.min(1.5, Math.max(1, 0.5 / zoom));
@@ -770,7 +816,12 @@ export class BoardRenderer {
   sync(state: RenderState): void {
     state.vertices.forEach((b, v) => {
       const cur = this.shownVertices[v] ?? null;
-      if (b === null) return;
+      if (b === null) {
+        // taken back, or corrected away
+        this.pieceSprites.get(v)?.destroy();
+        this.pieceSprites.delete(v);
+        return;
+      }
       if (cur === null || cur.kind !== b.kind || cur.owner !== b.owner) this.placeBuilding(v, b);
     });
     this.shownVertices = state.vertices.slice();
@@ -887,30 +938,44 @@ export class BoardRenderer {
   }
 
   private async rollDice(d1: number, d2: number, omen: OmenKey | null = null): Promise<void> {
+    const told: SoundId = d1 + d2 === 7 ? 'seven' : 'total';
+    if (this.tween.reduced) return sound.play(told);
     sound.play('dice');
-    if (this.tween.reduced) return;
     const w = this.app.screen.width;
     const h = this.app.screen.height;
+    // a throw made while the last dice still lie there picks them up
+    void this.sendDiceHome();
     const faces: BakedT[] = [...this.tex.dieFace];
+    // in the expansion the first die is the red one that opens the city gates
+    const first: BakedT[] = omen ? [...this.tex.dieRed] : faces;
+    const { carryDice } = this.opts;
+    // the page is read from the right: dice that go to their place there never cross on the way
+    const way = carryDice ? -1 : 1;
     const omenFaces: BakedT[] = (
       ['sail', 'sail', 'sail', 'commerce', 'council', 'academy'] as const
     ).map((f) => this.tex.x.omen[f]);
     const spec = [
-      { final: faces[d1 - 1] as BakedT, set: faces, side: omen ? -2 : -1, red: omen !== null },
-      { final: faces[d2 - 1] as BakedT, set: faces, side: omen ? 0 : 1, red: false },
-      ...(omen ? [{ final: this.tex.x.omen[omen], set: omenFaces, side: 2, red: false }] : []),
+      { final: first[d1 - 1] as BakedT, set: first, side: way * (omen ? -2 : -1) },
+      { final: faces[d2 - 1] as BakedT, set: faces, side: omen ? 0 : way },
+      ...(omen ? [{ final: this.tex.x.omen[omen], set: omenFaces, side: way * 2 }] : []),
     ];
+    // one pot for all of it: turned about the middle, it comes from the other side of the table
+    const pot = new Container({ position: { x: w / 2, y: h / 2 }, pivot: { x: w / 2, y: h / 2 } });
+    const turned = this.opts.turned?.() ?? false;
+    if (turned) pot.rotation = Math.PI;
+    this.screenFx.addChild(pot);
     const dice = spec.map((d, i) => {
-      const s = sprite(this.tex.dieFace[0] as Baked);
+      const s = sprite(d.set[0] as Baked);
       s.anchor.set(0.5);
-      // in the expansion the first die is the red one that opens the city gates
-      if (d.red) s.tint = this.theme.dice.red;
       const shadow = sprite(this.tex.shadow);
       shadow.scale.set(2.2, 2);
-      this.screenFx.addChild(shadow, s);
+      pot.addChild(shadow, s);
       return { s, shadow, ...d, side: d.side, seed: artRng(d1 * 7 + d2 * 13 + i) };
     });
-    const size = Math.max(0.7, Math.min(1.2, Math.min(w, h) / 700));
+    const size = this.diceSize();
+    const spot = this.opts.diceSpot?.() ?? { x: w / 2, y: h / 2 };
+    // where they rest, as the pot sees it
+    const rest = turned ? { x: w - spot.x, y: h - spot.y } : spot;
     const { ms, ease, go } = this.theme.motion;
     let lastFace = 0;
     let hits = 0;
@@ -926,8 +991,8 @@ export class BoardRenderer {
         // flattens for a moment after each contact, stretches while it is fast
         const press = pose.hits > 0 ? Math.max(0, 1 - pose.height * 5) * (1 - k) * 0.5 : 0;
         for (const d of dice) {
-          const tx = w / 2 + d.side * (omen ? 40 : 46) * size;
-          const ty = h / 2;
+          const tx = rest.x + d.side * (omen ? 40 : 46) * size;
+          const ty = rest.y;
           const x = tx - (1 - run) * (w * 0.45);
           const spin = (1 - run) * 11 * (d.side < 0 ? -1 : 1);
           d.s.position.set(x, ty - lift);
@@ -940,7 +1005,7 @@ export class BoardRenderer {
           if (pose.hits > hits)
             this.juice.burst(
               this.screenFx,
-              { x, y: ty + 28 * size },
+              turned ? { x: w - x, y: h - ty } : { x, y: ty + 28 * size },
               {
                 shape: 'mote',
                 n: pose.hits === 1 ? 9 : 5,
@@ -956,6 +1021,7 @@ export class BoardRenderer {
         if (pose.hits > hits) {
           if (hits === 0) this.juice.thud(this.theme.motion.go.dipDice);
           hits = pose.hits;
+          sound.play(knockOf(hits));
         }
       },
       linear,
@@ -965,30 +1031,77 @@ export class BoardRenderer {
       d.s.texture = d.final.texture;
     }
     this.moment({ kind: 'landed' });
-    const total = this.diceTotal(d1 + d2, { x: w / 2, y: h / 2 - 78 * size }, size);
+    sound.play(told);
+    const up = turned ? -1 : 1;
+    const total = this.diceTotal(d1 + d2, { x: spot.x, y: spot.y - up * 78 * size }, size);
+    total.rotation = pot.rotation;
     await this.tween.run(
       ms.land,
       (k) => dice.forEach((d) => d.s.scale.set(size * (1.12 - 0.12 * k), size * (0.88 + 0.12 * k))),
       ease.settle,
     );
-    await this.tween.wait(ms.read);
-    // the dice leave while the board already answers, so the reveal costs no extra time
-    void this.tween
-      .run(ms.fade, (k) => {
-        for (const d of dice) {
-          d.s.alpha = 1 - k;
-          d.shadow.alpha = 1 - k;
-        }
-        total.alpha = 1 - k;
-        total.y -= k * 1.5;
-      })
-      .then(() => {
-        for (const d of dice) {
-          d.s.destroy();
-          d.shadow.destroy();
-        }
-        total.destroy({ children: true });
-      });
+    await this.tween.wait(carryDice ? ms.readTable : ms.read);
+    const leave = async (): Promise<void> => {
+      const carry = carryDice?.(
+        dice.map((d) => ({
+          x: turned ? w - d.s.x : d.s.x,
+          y: turned ? h - d.s.y : d.s.y,
+          size: DIE_SIZE * size,
+        })),
+      );
+      // from here on they are drawn by the page, which lies over the board
+      if (carry) for (const d of dice) d.s.visible = false;
+      const home = carryDice
+        ? this.tween.run(ms.home, carry ?? (() => undefined), ease.glide)
+        : null;
+      // the dice leave while the board already answers, so the reveal costs no extra time
+      void this.tween
+        .run(ms.fade, (k) => {
+          for (const d of dice) {
+            d.s.alpha = 1 - k;
+            d.shadow.alpha = 1 - k;
+          }
+          total.alpha = 1 - k;
+          total.y -= up * k * 1.5;
+        })
+        .then(() => {
+          for (const d of dice) {
+            d.s.destroy();
+            d.shadow.destroy();
+          }
+          pot.destroy();
+          total.destroy({ children: true });
+        });
+      await home;
+    };
+    if (carryDice) {
+      this.lying = leave;
+      this.moment({ kind: 'read' });
+    } else await leave();
+  }
+
+  /** Dice as large as the screen allows. */
+  private diceSize(): number {
+    const { width, height } = this.app.screen;
+    return Math.max(0.7, Math.min(1.2, Math.min(width, height) / 700));
+  }
+
+  /** What a throw takes on the canvas around its resting place, with the total above it. */
+  diceRoom(): { readonly above: number; readonly below: number } {
+    const size = this.diceSize();
+    return { above: 112 * size, below: 40 * size };
+  }
+
+  /** Dice of a throw at a table still lie on the map. */
+  get diceLie(): boolean {
+    return this.lying !== null;
+  }
+
+  /** The dice leave the map for their place by the total. */
+  async sendDiceHome(): Promise<void> {
+    const leave = this.lying;
+    this.lying = null;
+    await leave?.();
   }
 
   /** The sum pops up on a paper disc: red for a seven, which wakes the robber. */
@@ -1071,14 +1184,20 @@ export class BoardRenderer {
 
   /**
    * A piece falls, squashes and settles, with a puff in its owner's color. `at` is where it stands;
-   * `rich` pieces (cities, capitals) land with sparks.
+   * `rich` pieces (cities, capitals) land with sparks. `sfx` is what the board hears of it.
    */
-  private dropIn(obj: Container, at: Point, seat: PlayerId, rich = false): Promise<void> {
-    sound.play('build');
+  private dropIn(
+    obj: Container,
+    at: Point,
+    seat: PlayerId,
+    sfx: SoundId,
+    rich = false,
+  ): Promise<void> {
     const y = obj.y;
     const bx = obj.scale.x;
     const by = obj.scale.y;
     let hit = this.tween.reduced;
+    if (hit) sound.play(sfx);
     return this.tween.run(
       this.theme.motion.ms.drop,
       (k) => {
@@ -1088,6 +1207,7 @@ export class BoardRenderer {
         obj.alpha = Math.min(1, k * 5);
         if (hit || k < DROP_HIT) return;
         hit = true;
+        sound.play(sfx);
         this.landing(at, seat, rich);
       },
       linear,
@@ -1142,6 +1262,7 @@ export class BoardRenderer {
   /** Rings and spray where a hull stops. */
   private splash(at: Point): void {
     const { surf } = this.theme.sea;
+    sound.play('splash');
     this.juice.ring(this.worldFx, at, WHITE, 58, this.theme.motion.ms.pulse, 0.5);
     this.juice.burst(this.worldFx, at, {
       shape: 'mote',
@@ -1184,6 +1305,7 @@ export class BoardRenderer {
         this.robberShadow.alpha = 1 - lift / 120;
         if (hit || t < AIR) return;
         hit = true;
+        sound.play('thump');
         this.landing(dest, null, false);
         this.juice.thud(go.dipRobber);
         // the land he takes goes dark for a moment
@@ -1345,7 +1467,11 @@ export class BoardRenderer {
       await this.playEvents(next, events);
     } finally {
       this.playing -= 1;
-      if (this.playing === 0) this.tween.rush = 1;
+      if (this.playing === 0) {
+        this.tween.rush = 1;
+        sound.quiet = false;
+      }
+      this.hurrySounds();
     }
   }
 
@@ -1360,6 +1486,7 @@ export class BoardRenderer {
     let stagger = 0;
     for (let i = 0; i < events.length; i++) {
       const ev = events[i] as GameEvent;
+      if ('player' in ev) sound.quiet = this.opts.quiet?.(ev.player) ?? false;
       const beat = momentOf(ev);
       if (beat) this.moment(beat);
       switch (ev.type) {
@@ -1374,7 +1501,7 @@ export class BoardRenderer {
         case 'raiders_advanced':
           // the HUD raider panel moves the ship; this keeps the roll's rhythm
           this.shownRaiders = ev.position;
-          sound.play('robber');
+          sound.play(marchOf(ev.position));
           await this.tween.wait(m.ms.advance);
           break;
         case 'raiders_attack': {
@@ -1391,7 +1518,9 @@ export class BoardRenderer {
           this.shownRaiders = 0;
           break;
         }
+        case 'boon_due':
         case 'boon_drawn':
+          if (ev.track === null) break;
           sound.play('card');
           flights.push(
             this.flyCard(
@@ -1404,6 +1533,7 @@ export class BoardRenderer {
           );
           break;
         case 'commodities_produced':
+          sound.play('deal');
           for (let k = 0; k < Math.min(ev.amount, 4); k++)
             flights.push(
               this.flyCard(
@@ -1429,16 +1559,31 @@ export class BoardRenderer {
                   ? `capital:${ev.track}`
                   : `rampart:${ev.vertex}`;
           const s = shown.get(key);
-          if (s) await this.dropIn(s, { x: s.x, y: s.y }, ev.player, ev.type === 'capital_claimed');
+          if (s)
+            await this.dropIn(
+              s,
+              { x: s.x, y: s.y },
+              ev.player,
+              PIECE_SOUNDS[ev.type],
+              ev.type === 'capital_claimed',
+            );
           break;
         }
+        case 'improved':
+          // the capital that comes with it has a sound of its own
+          if (!events.some((e) => e.type === 'capital_claimed')) sound.play(growOf(ev.level));
+          break;
         case 'knight_activated':
         case 'knight_promoted':
+          sound.play('knight');
           this.syncExp(next.exp);
           this.flash(this.L.vertex(ev.vertex), this.theme.highlight.color);
           break;
         case 'knight_moved':
         case 'knight_relocated':
+          sound.play('knight');
+          this.syncExp(next.exp);
+          break;
         case 'knights_deactivated':
           this.syncExp(next.exp);
           break;
@@ -1457,20 +1602,29 @@ export class BoardRenderer {
               this.flyCard(ev.resource, from, this.anchor(ev.player), stagger++ * step, ev.player),
             );
           }
-          sound.play('card');
+          sound.play('deal');
           break;
         }
+        case 'payment_due':
+          sound.play('deal');
+          break;
         case 'setup_settlement_placed': {
           lastVertex = ev.vertex;
           const b = next.vertices[ev.vertex];
           if (b) {
             this.shownVertices[ev.vertex] = b;
-            await this.dropIn(this.placeBuilding(ev.vertex, b), this.L.vertex(ev.vertex), b.owner);
+            await this.dropIn(
+              this.placeBuilding(ev.vertex, b),
+              this.L.vertex(ev.vertex),
+              b.owner,
+              b.kind,
+            );
           }
           break;
         }
         case 'setup_resources_granted': {
           const hexes = (this.topo.vertexHexes[lastVertex] as readonly number[] | undefined) ?? [];
+          sound.play('deal');
           for (const h of hexes) {
             const t = next.board.hexes[h];
             const r = t ? TERRAIN_RESOURCE[t.terrain] : null;
@@ -1499,7 +1653,7 @@ export class BoardRenderer {
             g.pivot.set(mid.x, mid.y);
             g.position.set(mid.x, mid.y);
             this.worldFx.addChild(g);
-            await this.dropIn(g, mid, ev.player);
+            await this.dropIn(g, mid, ev.player, 'road');
             g.destroy();
             this.shownEdges[edge] = ev.player;
             this.redrawRoads();
@@ -1509,24 +1663,24 @@ export class BoardRenderer {
             if (b) {
               this.shownVertices[ev.at] = b;
               const s = this.placeBuilding(ev.at, b);
-              await this.dropIn(s, this.L.vertex(ev.at), b.owner, b.kind === 'city');
+              await this.dropIn(s, this.L.vertex(ev.at), b.owner, b.kind, b.kind === 'city');
             }
           }
           break;
         }
         case 'setup_ship_placed':
         case 'ship_built':
-          sound.play('sail');
+          sound.play('ship');
           await this.sea?.shipBuilt(ev.player, ev.edge);
           this.splash(this.L.edge(ev.edge));
           break;
         case 'ship_moved':
-          sound.play('sail');
+          sound.play('ship');
           await this.sea?.shipMoved(ev.player, ev.from, ev.to);
           this.splash(this.L.edge(ev.to));
           break;
         case 'pirate_moved':
-          sound.play('robber');
+          sound.play('pirate');
           await this.sea?.pirateMoved(ev.hex);
           this.splash(this.L.hex(ev.hex));
           this.juice.thud(this.theme.motion.go.dipDice);
@@ -1556,6 +1710,7 @@ export class BoardRenderer {
           await this.moveRobber(ev.hex);
           break;
         case 'card_stolen':
+          sound.play('card');
           flights.push(
             this.flyCard(
               ev.resource ?? 'dev',
@@ -1567,12 +1722,19 @@ export class BoardRenderer {
           );
           break;
         case 'player_discarded':
+          sound.play('card');
           for (let i = 0; i < Math.min(ev.count, 6); i++)
             flights.push(
               this.flyCard('dev', this.anchor(ev.player), this.anchor('bank'), i * step),
             );
           break;
+        case 'dev_card_played':
+        case 'boon_played':
+        case 'card_by_hand':
+          sound.play('card');
+          break;
         case 'dev_card_bought':
+          sound.play('card');
           flights.push(
             this.flyCard('dev', this.anchor('bank'), this.anchor(ev.player), 0, ev.player),
           );
@@ -1595,6 +1757,7 @@ export class BoardRenderer {
           break;
         case 'monopoly_taken':
         case 'resources_gained':
+          sound.play('card');
           flights.push(
             this.flyCard(
               ev.type === 'monopoly_taken' ? ev.resource : 'dev',
@@ -1606,7 +1769,15 @@ export class BoardRenderer {
           );
           break;
         case 'longest_road_changed':
-          if (ev.holder !== null) this.sweepRoute(ev.holder, next);
+          if (ev.holder === null) break;
+          sound.play('route');
+          this.sweepRoute(ev.holder, next);
+          break;
+        case 'largest_army_changed':
+          if (ev.holder !== null) sound.play('army');
+          break;
+        case 'turn_started':
+          sound.play('turn');
           break;
         case 'game_won':
           sound.play('win');
@@ -1637,6 +1808,9 @@ export class BoardRenderer {
     this.setArmed(null);
     const { theme, L } = this;
     const gold = theme.highlight.color;
+    // people around a table look from further away: dark edges keep the marks off the pale beach
+    const far = this.opts.round ?? false;
+    const ink = theme.token.ink;
     // on a small map view marks and mouse areas grow in world units, so they keep a usable size
     const zoom = this.world.scale.x;
     const k = Math.min(1.7, Math.max(1, 0.42 / zoom));
@@ -1669,9 +1843,13 @@ export class BoardRenderer {
       g.moveTo(-half, 0)
         .lineTo(half, 0)
         .stroke({ width: 16 * k, color: gold, alpha: 0.35, cap: 'round' });
+      if (far)
+        g.moveTo(-half, 0)
+          .lineTo(half, 0)
+          .stroke({ width: 16 * k, color: ink, cap: 'round' });
       g.moveTo(-half, 0)
         .lineTo(half, 0)
-        .stroke({ width: 6 * k, color: gold, alpha: 1, cap: 'round' });
+        .stroke({ width: (far ? 9 : 6) * k, color: gold, alpha: 1, cap: 'round' });
       const w = reach(12);
       g.hitArea = new Polygon([-half - 6, -w, half + 6, -w, half + 6, w, -half - 6, w]);
       g.position.set(x, y);
@@ -1681,6 +1859,7 @@ export class BoardRenderer {
     for (const v of targets.vertices) {
       const g = new Graphics();
       g.circle(0, 0, 19 * k).fill({ color: gold, alpha: 0.3 });
+      if (far) g.circle(0, 0, 14 * k).stroke({ width: 11 * k, color: ink });
       g.circle(0, 0, 14 * k).stroke({ width: 5 * k, color: gold });
       g.circle(0, 0, 4.5 * k).fill(theme.highlight.hover);
       g.hitArea = new Circle(0, 0, reach(24));
@@ -1913,7 +2092,10 @@ export class BoardRenderer {
       pinch = 0;
     };
     app.stage.on('pointertap', (e: FederatedPointerEvent) => {
-      if (this.playing > 0 && !this.dragged) this.tween.rush = this.theme.motion.rush;
+      if (this.playing > 0 && !this.dragged) {
+        this.tween.rush = this.theme.motion.rush;
+        this.hurrySounds();
+      }
       if (e.pointerType === 'touch' && !this.dragged) this.tapNearest(e.global.x, e.global.y);
     });
     app.stage.on('pointerup', up);

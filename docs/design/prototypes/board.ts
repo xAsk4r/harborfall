@@ -18,6 +18,9 @@ export interface BoardData {
   readonly knights?: readonly (Pt & { seat: number; level: number; active: boolean })[];
   /** Total just rolled: those hexes light up and the others step back. */
   readonly rolled?: number;
+  /** Places the pressed tile may build on. */
+  readonly spots?: readonly Pt[];
+  readonly links?: readonly { a: Pt; b: Pt }[];
 }
 type Atlas = keyof typeof ART_ATLASES;
 const SIZE: Readonly<Record<Atlas, readonly [number, number]>> = {
@@ -91,9 +94,23 @@ function harbor(h: BoardData['harbors'][number]): string {
   return `<g class="harbor">${pier}<g class="plate" style="transform-origin:${p.x}px ${p.y}px"><circle class="cast" cx="${p.x + 4}" cy="${p.y + 6}" r="39"/><circle class="sign" cx="${p.x}" cy="${p.y}" r="39"/>${sign}</g></g>`;
 }
 
+/** Seats five and six have no paintings yet: another seat's piece, recoloured by a filter. */
+const LENT: Readonly<Record<number, number>> = { 4: 0, 5: 1 };
+function piece(atlas: Atlas, kind: string, seat: number, rest: string, p: Pt, k: number): string {
+  const lent = LENT[seat];
+  const art = sprite(atlas, `${kind}.${lent ?? seat}${rest}`, p.x, p.y, k);
+  return lent === undefined ? art : `<g class="lent-${seat}">${art}</g>`;
+}
+/** A low ring of stone around the foot of a walled city. */
+const wall = (p: Pt): string =>
+  `<path class="rampart" d="M${p.x - 50} ${p.y - 6}v16q50 26 100 0v-16l-9 5v-7h-11v11q-7 2-13 2v-8h-12v9h-10v-9h-12v8q-7 0-13-2v-11h-11v7z"/>`;
+
 const RING = { commerce: 'coins', council: 'shield', academy: 'gear' } as const;
 
-export function boardSvg(d: BoardData, o: { underline?: boolean; label: string }): string {
+export function boardSvg(
+  d: BoardData,
+  o: { underline?: boolean; label: string; box?: string },
+): string {
   const coast = d.hexes.map((h) => hexPath(h, R)).join('');
   const lit = (n: number) => d.rolled !== undefined && n === d.rolled;
   const tiles = d.hexes
@@ -122,20 +139,15 @@ export function boardSvg(d: BoardData, o: { underline?: boolean; label: string }
     ...(d.buildings ?? []).map((b) => ({
       y: b.y,
       svg:
-        sprite('core', `${b.kind}.${b.seat}`, b.x, b.y, 0.95) +
+        piece('core', b.kind, b.seat, '', b, 0.95) +
+        (b.wall ? wall(b) : '') +
         (b.capital === null
           ? ''
           : `<circle class="capital" cx="${b.x + 34}" cy="${b.y - 52}" r="19"/><image href="${art(`track-${RING[b.capital as 'academy']}`)}" x="${b.x + 18}" y="${b.y - 68}" width="32" height="32" clip-path="circle(15px)"/>`),
     })),
     ...(d.knights ?? []).map((k) => ({
       y: k.y,
-      svg: sprite(
-        'expansion',
-        `knight.${k.seat}.${k.level}${k.active ? '' : '.off'}`,
-        k.x,
-        k.y,
-        0.92,
-      ),
+      svg: piece('expansion', 'knight', k.seat, `.${k.level}${k.active ? '' : '.off'}`, k, 0.92),
     })),
     ...(d.robber
       ? [
@@ -149,10 +161,11 @@ export function boardSvg(d: BoardData, o: { underline?: boolean; label: string }
     .sort((a, b) => a.y - b.y)
     .map((x) => x.svg)
     .join('');
-  return `<svg class="board" viewBox="-540 -540 1080 1080" role="img" aria-label="${o.label}">
+  return `<svg class="board" viewBox="${o.box ?? '-540 -540 1080 1080'}" role="img" aria-label="${o.label}">
 <defs>
 <filter id="rough" filterUnits="userSpaceOnUse" x="-800" y="-800" width="1600" height="1600"><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="15"/></filter>
 <filter id="soft" filterUnits="userSpaceOnUse" x="-800" y="-800" width="1600" height="1600"><feGaussianBlur stdDeviation="17"/></filter>
+<filter id="violet" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" result="tint" values=".5 0 .45 0 0  .25 .6 0 0 -.06  0 0 1 0 0  0 0 0 1 0"/><feColorMatrix in="SourceGraphic" result="blue" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -7 0 7 0 -.2"/><feComposite in="tint" in2="blue" operator="in" result="part"/><feComposite in="part" in2="SourceAlpha" operator="in" result="cut"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="cut"/></feMerge></filter>
 <radialGradient id="disc" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="var(--disc-hi)"/><stop offset=".65" stop-color="var(--disc)"/><stop offset="1" stop-color="var(--disc-lo)"/></radialGradient>
 </defs>
 <g class="coast">
@@ -166,7 +179,14 @@ ${d.hexes
   .filter((h) => h.token > 0)
   .map((h) => token(h, h.token, o.underline ?? false))
   .join('')}
-${roads}${standing}
+${roads}${(d.links ?? [])
+    .map((l) => {
+      const [dx, dy] = [(l.b.x - l.a.x) * 0.2, (l.b.y - l.a.y) * 0.2];
+      return `<path class="spot-road" d="M${l.a.x + dx} ${l.a.y + dy}L${l.b.x - dx} ${l.b.y - dy}"/>`;
+    })
+    .join(
+      '',
+    )}${standing}${(d.spots ?? []).map((p) => `<circle class="spot-ink" cx="${p.x}" cy="${p.y}" r="21"/><circle class="spot" cx="${p.x}" cy="${p.y}" r="17"/>`).join('')}
 </svg>`;
 }
 

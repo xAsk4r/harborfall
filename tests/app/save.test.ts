@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { applyAction, createGame, getLegalActions, hashState, type Action } from '../../src/engine';
-import { loadGame, loadMenuPrefs, saveGame, saveMenuPrefs } from '../../src/app/save';
+import { loadGame, loadMenuPrefs, loadSettings, saveGame, saveMenuPrefs } from '../../src/app/save';
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -99,5 +99,18 @@ describe('menu choices', () => {
   it('ignores a map it does not know', () => {
     store.set('harborfall.menu.v1', JSON.stringify({ mode: 'base', levels, map: 'atlantis' }));
     expect(loadMenuPrefs()).toEqual({ mode: 'base', levels });
+  });
+});
+
+describe('settings', () => {
+  it('sound at 70% over a quiet sea, also for settings saved before there was any', () => {
+    const heard = { sound: true, volume: 70, sea: true };
+    expect(loadSettings()).toEqual({ speed: 'normal', skip: false, ...heard });
+    const old = { speed: 'fast', skip: true };
+    store.set('harborfall.settings.v1', JSON.stringify({ ...old, volume: 900 }));
+    expect(loadSettings()).toEqual({ ...old, ...heard });
+    const off = { ...old, sound: false, volume: 0, sea: false };
+    store.set('harborfall.settings.v1', JSON.stringify(off));
+    expect(loadSettings()).toEqual(off);
   });
 });

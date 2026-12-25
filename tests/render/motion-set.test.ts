@@ -57,9 +57,11 @@ describe('the motion set', () => {
     }
     // the opening of a game is the only wait besides the win, and it is short
     expect(ms.open).toBeLessThanOrEqual(1600);
-    // Phase 1: a computer game showed the board after 1590 ms, the table was free after 900 ms
+    // both modes throw the same dice; a throw never takes longer than in Phase 1
     expect(ms.dice + ms.land + ms.read).toBeLessThanOrEqual(1590);
-    expect(ms.toss + ms.home).toBeLessThanOrEqual(900);
+    // around a table everybody gets time to read them, before the window opens
+    expect([ms.dice, ms.readTable]).toEqual([1000, 900]);
+    expect(ms.home).toBeLessThan(ms.readTable);
   });
 
   it('is the only place with such numbers', () => {

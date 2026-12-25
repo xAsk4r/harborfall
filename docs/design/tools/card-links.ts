@@ -1,55 +1,134 @@
-// Writes docs/design/card-links.md: the card list for the group to approve, from the game's own
-// texts and the draft in prototypes/links.ts. Run: npx tsx docs/design/tools/card-links.ts
+// Writes docs/design/card-links.md from the card links and the game's own texts. The links themselves
+// are checked by tests/ui/table-links.test.ts.
+// Run: npx tsx docs/design/tools/card-links.ts
 import { writeFileSync } from 'node:fs';
-import { BOONS, type DevCard, type Track } from '../../../src/engine';
-import { boonName, boonText, devName, trackName } from '../../../src/ui/i18n';
-import { BOON_LINKS, DECK_COLOR, DEV_LINKS, type Link } from '../prototypes/links';
+import { format, resolveConfig } from 'prettier';
+import {
+  BOONS,
+  bankSupply,
+  type Card,
+  type DevCard,
+  type TableCard,
+  type Track,
+} from '../../../src/engine';
+import { boonName, cardName, cardPart, devName, trackName } from '../../../src/ui/i18n';
+import {
+  BOON_CARDS,
+  DECK_COLOR,
+  DEV_CARDS,
+  PLAYING,
+  WILDS_PER_BOX,
+  packing,
+  type CardEntry,
+  type Face,
+  type Link,
+  type TableGame,
+} from '../../../src/ui/table/links';
+import { ASIDE_NOTE, COLOR_AR, FACE_AR, TOUCHES_AR } from '../prototypes/words';
 
-const COLOR = { yellow: 'أصفر', blue: 'أزرق', green: 'أخضر', red: 'أحمر' } as const;
-const FACE: Readonly<Record<string, string>> = { skip: 'منع', reverse: 'عكس', '+2': 'اسحب 2' };
-const faces = (links: readonly Link[], color: string): string =>
-  links.map(([f, n]) => `${color} ${FACE[f] ?? f} ×${n}`).join('، ');
+const face = (f: Face): string => FACE_AR[f] ?? f;
+const faces = (links: readonly Link[]): string =>
+  links.map((l) => `${face(l.face)} ×${l.copies}`).join('، ');
 const row = (...cells: readonly string[]): string => `| ${cells.join(' | ')} |`;
 const head = (...cells: readonly string[]): string =>
   `${row(...cells)}\n${row(...cells.map(() => '---'))}`;
+const count = (c: CardEntry): number => c.links.reduce((n, l) => n + l.copies, 0);
+const part = (id: TableCard, who: 'device' | 'people'): string => cardPart(id, who) ?? 'لا شيء';
+const line = (id: TableCard, name: string, c: CardEntry): string =>
+  row(
+    name,
+    String(count(c)),
+    faces(c.links),
+    TOUCHES_AR[c.touches],
+    part(id, 'device'),
+    part(id, 'people'),
+  );
+const HEAD = head('البطاقة', 'العدد', 'الورقة', 'تغيّر', 'الجهاز', 'اللاعبون بأيديهم');
+const deck = (k: Track): string =>
+  `### ${trackName(k)}: ال${COLOR_AR[DECK_COLOR[k]]}\n\n${HEAD}\n${BOONS.filter((b) => b.deck === k)
+    .map((b) => line(b.id, boonName(b.id), BOON_CARDS[b.id]))
+    .join('\n')}`;
 
-const deck = (k: Track): string => {
-  const color = COLOR[DECK_COLOR[k]];
-  return `### ${trackName(k)}: الورق ال${color}
-
-${head('البطاقة', 'العدد', 'الورق البديل', 'ماذا تفعل')}
-${BOONS.filter((b) => b.deck === k)
-  .map((b) => row(boonName(b.id), String(b.count), faces(BOON_LINKS[b.id], color), boonText(b.id)))
-  .join('\n')}`;
+const prepare = (game: TableGame, players: number): string => {
+  const p = packing(game, players);
+  const spare = (Object.keys(p.spare) as Card[])
+    .filter((c) => p.spare[c] > 0)
+    .map((c) => `${cardName(c)} ${p.spare[c]}`)
+    .join('، ');
+  return row(
+    game === 'base' ? 'الأساسية' : 'المدن والفرسان',
+    players > 4 ? '5 أو 6' : '2 إلى 4',
+    String(p.decks),
+    spare || 'لا شيء',
+    String(p.boxes),
+  );
+};
+const colours = (game: TableGame, players: number): string => {
+  const p = packing(game, players);
+  return (Object.keys(p.aside) as (keyof typeof p.aside)[])
+    .map((c) => {
+      const all = p.aside[c].reduce((n, x) => n + x.n, 0) === 25 * p.boxes;
+      return `- ال${COLOR_AR[c]}: ${all ? 'كله' : p.aside[c].length === 0 ? 'لا شيء، كله في اللعب' : p.aside[c].map((x) => `${face(x.face)} ×${x.n}`).join('، ')}`;
+    })
+    .join('\n');
 };
 
-writeFileSync(
-  'docs/design/card-links.md',
-  `# مسودة: ربط بطاقات اللعبة بورق أونو
+const page = `# ربط بطاقات اللعبة بالورق الحقيقي
 
-**مؤجلة: لم تتفق المجموعة عليها بعد.** لا يُبنى عليها شيء حتى يقرر صاحب اللعبة. الملف مكتوب من نصوص اللعبة نفسها بالأمر \`npx tsx docs/design/tools/card-links.ts\`، والتعديل يكون في \`docs/design/prototypes/links.ts\`.
+يكتبه \`npx tsx docs/design/tools/card-links.ts\` من \`src/ui/table/links.ts\`، ويفحصه \`tests/ui/table-links.test.ts\`. لا تعدّله بيدك.
 
-- كل لون مجموعة سحب مستقلة، فاخلطوا كل لون وحده.
-- أعداد النسخ مطابقة لأعداد اللعبة تمامًا. علبة واحدة تكفي.
-- أبعدوا الأوراق غير المذكورة، وكل أوراق تغيير اللون.
+- كل لون أونو مجموعة سحب مستقلة، فاخلطوا كل لون وحده.
+- المخبر ثلاث بطاقات، وعلبة أونو المعتادة فيها ورقتا منع زرقاوان فقط، فالثالثة ورقة 9 زرقاء.
 
-## لعبة المدن والفرسان
+## ورق اللعب: الموارد والسلع
 
-${(['commerce', 'council', 'academy'] as const).map(deck).join('\n\n')}
+الشكل (قلب، ديناري…) لا يهم. البنك حسب القواعد الرسمية.
 
-## اللعبة الأساسية (حتى 4 لاعبين): الورق الأحمر كله
-
-${head('البطاقة', 'العدد', 'الورق البديل')}
-${(Object.keys(DEV_LINKS) as DevCard[])
-  .map((d) =>
+${head('البطاقة', 'الورق', 'في الرزمة', 'البنك، 2 إلى 4', 'البنك، 5 أو 6')}
+${(Object.keys(PLAYING) as Card[])
+  .map((c) =>
     row(
-      devName(d),
-      String(DEV_LINKS[d].reduce((n, [, c]) => n + c, 0)),
-      faces(DEV_LINKS[d], COLOR.red),
+      cardName(c),
+      PLAYING[c].join(' أو '),
+      String(PLAYING[c].length * 4),
+      String(bankSupply(c, 4)),
+      String(bankSupply(c, 6)),
     ),
   )
   .join('\n')}
 
-مع 5 أو 6 لاعبين تصير البطاقات 34، والورق الأحمر 25 فقط، فتلزم أوراق من علبة ثانية.
-`,
-);
+## قبل اللعب
+
+${head('اللعبة', 'اللاعبون', 'رزم ورق اللعب', 'أبعدوا منها', 'علب أونو')}
+${[prepare('base', 4), prepare('base', 6), prepare('expansion', 4), prepare('expansion', 6)].join('\n')}
+
+${ASIDE_NOTE.replace('{n}', String(WILDS_PER_BOX))}
+
+المدن والفرسان، علبة واحدة:
+
+${colours('expansion', 4)}
+
+الأساسية، 2 إلى 4 لاعبين، علبة واحدة:
+
+${colours('base', 4)}
+
+الأساسية، 5 أو 6 لاعبين، علبتان:
+
+${colours('base', 6)}
+
+## لعبة المدن والفرسان
+
+${(['academy', 'council', 'commerce'] as const).map(deck).join('\n\n')}
+
+## اللعبة الأساسية: الأحمر
+
+مع 5 أو 6 لاعبين تصير البطاقات 34. الزيادة من علبة ثانية: ${(Object.keys(DEV_CARDS) as DevCard[])
+  .filter((d) => DEV_CARDS[d].more)
+  .map((d) => `${devName(d)} (${faces(DEV_CARDS[d].more ?? [])})`)
+  .join('، ')}.
+
+${HEAD}
+${(Object.keys(DEV_CARDS) as DevCard[]).map((d) => line(d, devName(d), DEV_CARDS[d])).join('\n')}
+`;
+const out = 'docs/design/card-links.md';
+writeFileSync(out, await format(page, { ...(await resolveConfig(out)), filepath: out }));

@@ -22,7 +22,8 @@ export default defineConfig({
     command: `npx vite --port ${PORT} --strictPort`,
     cwd: '../../..',
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: false,
+    // Vite allows one dev server per project: DESIGN_PORT=5173 uses the one already running
+    reuseExistingServer: process.env['DESIGN_PORT'] !== undefined,
     timeout: 60_000,
   },
 });

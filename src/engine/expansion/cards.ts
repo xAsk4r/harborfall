@@ -11,9 +11,8 @@ import {
 } from '../sea/rules';
 import { changePhase, stealVictims, type StepResult } from '../core';
 import { topologyFor } from '../topology';
-import { TERRAIN_RESOURCE, setAt, victoryPoints } from '../state';
+import { TERRAIN_RESOURCE, setAt, turnOrder, victoryPoints } from '../state';
 import {
-  PLAYER_IDS,
   RESOURCES,
   type Action,
   type BoonPlay,
@@ -28,6 +27,8 @@ import {
 import { rollExpansion } from './dice';
 import { boonsOf, removeFromHand, toBottom } from './deck';
 import { displace, promoteFree } from './knights';
+import { BOONS, type BoonId } from './progressCards';
+import { isHandCard } from '../table/types';
 import { COMMODITIES, MAX_RAMPARTS, type Card, type Choice, type CommodityHand } from './types';
 import {
   X,
@@ -55,10 +56,9 @@ const isErr = (r: Eff): r is Err => 'error' in r;
 /** Number tokens Star Chart may never move. */
 const FIXED_TOKENS: readonly number[] = [2, 12, 6, 8];
 
-const others = (s: GameState, p: PlayerId): PlayerId[] =>
-  PLAYER_IDS.map((i) => ((p + i) % PLAYER_IDS.length) as PlayerId).filter((o) => o !== p);
+const others = (s: GameState, p: PlayerId): PlayerId[] => turnOrder(s, p).filter((o) => o !== p);
 
-const touchesMine = (s: GameState, p: PlayerId, hex: number): boolean =>
+export const touchesMine = (s: GameState, p: PlayerId, hex: number): boolean =>
   (topologyFor(s.board).hexVertices[hex] as readonly number[]).some(
     (v) => s.vertices[v]?.owner === p,
   );
@@ -76,6 +76,18 @@ function harvest(s: GameState, p: PlayerId, terrain: Terrain, events: GameEvent[
   const resources: Hand = { wood: 0, brick: 0, wool: 0, grain: 0, ore: 0, [res]: amount };
   events.push({ type: 'resources_gained', player: p, resources });
   return moveCard(s, p, res, amount);
+}
+
+/** Tax Collector: one card from every victim, by hand at a table. */
+function takeFromEach(
+  s: GameState,
+  p: PlayerId,
+  victims: readonly PlayerId[],
+  events: GameEvent[],
+): GameState {
+  if (s.table === undefined) return victims.reduce((n, v) => stealOne(n, p, v, events), s);
+  if (victims.length > 0) events.push({ type: 'rob_due', player: p, victims, each: true });
+  return s;
 }
 
 /** Opens a prompt that others answer before play returns to the main phase. */
@@ -149,7 +161,8 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
       if (b === null || b === undefined || b.owner !== p || b.kind !== 'settlement')
         return no('choose one of your settlements');
       if (me.piecesLeft.city <= 0) return no('no cities left', 'NO_PIECES');
-      if (me.hand.ore < 2 || me.hand.grain < 1) return no('need 2 ore + 1 grain', 'CANNOT_AFFORD');
+      if (s.table === undefined && (me.hand.ore < 2 || me.hand.grain < 1))
+        return no('need 2 ore + 1 grain', 'CANNOT_AFFORD');
       let next = moveCard(moveCard(s, p, 'ore', -2), p, 'grain', -1);
       const pl = next.players[p] as GameState['players'][number];
       next = {
@@ -257,17 +270,15 @@ function effect(s: GameState, a: Play, events: GameEvent[]): Eff {
         if (!pirateTargets(s).includes(a.hex))
           return no('the pirate must sail to another sea hex', 'BAD_ROBBER_MOVE');
         events.push({ type: 'pirate_moved', player: p, hex: a.hex });
-        let next: GameState = withSea(s, { pirate: a.hex, robbed: 'pirate' });
-        for (const v of shipVictims(next, a.hex, p)) next = stealOne(next, p, v, events);
-        return next;
+        const next: GameState = withSea(s, { pirate: a.hex, robbed: 'pirate' });
+        return takeFromEach(next, p, shipVictims(next, a.hex, p), events);
       }
       if (a.hex === s.robber || a.hex < 0 || a.hex >= s.board.hexes.length)
         return no('robber must move to a different hex', 'BAD_ROBBER_MOVE');
       events.push({ type: 'robber_moved', player: p, hex: a.hex });
       let next: GameState = { ...s, robber: a.hex };
       if (next.sea !== undefined) next = withSea(next, { robbed: 'robber' });
-      for (const v of stealVictims(next, a.hex, p)) next = stealOne(next, p, v, events);
-      return next;
+      return takeFromEach(next, p, stealVictims(next, a.hex, p), events);
     }
     case 'grand_broker': {
       if (a.target === p || victoryPoints(s, a.target) <= victoryPoints(s, p))
@@ -346,9 +357,12 @@ export function playBoon(s: GameState, a: Play): StepResult {
   const phase = a.card === 'fate_weaver' ? 'roll' : 'main';
   if (s.phase !== phase) return no(`this card is played in the ${phase} phase`, 'WRONG_PHASE');
   if (a.player !== s.current) return no('not your turn', 'NOT_YOUR_TURN');
-  if (!boonsOf(s, a.player).includes(a.card)) return no('you do not hold that card');
+  if (s.table === undefined && !boonsOf(s, a.player).includes(a.card))
+    return no('you do not hold that card');
+  if (s.table !== undefined && isHandCard(a.card)) return no('play that card by hand');
   const events: GameEvent[] = [{ type: 'boon_played', player: a.player, card: a.card }];
-  const r = effect(toBottom(removeFromHand(s, a.player, a.card), a.card), a, events);
+  const from = s.table === undefined ? toBottom(removeFromHand(s, a.player, a.card), a.card) : s;
+  const r = effect(from, a, events);
   return isErr(r) ? r : { state: r, events };
 }
 
@@ -416,17 +430,21 @@ function candidates(s: GameState, p: PlayerId, card: Play['card']): BoonPlay[] {
   }
 }
 
-/** Every progress-card play the active player could make now (fate_weaver only before rolling). */
+/** Progress cards that touch the map: a table may play any of them, the device sees no hand. */
+const MAP_CARDS: readonly BoonId[] = BOONS.filter((b) => !isHandCard(b.id)).map((b) => b.id);
+
+/** The ways the active player could play `card` now (fate_weaver only before rolling). */
+export function playsOf(s: GameState, p: PlayerId, card: Play['card']): Play[] {
+  if ((card === 'fate_weaver') !== (s.phase === 'roll')) return [];
+  return candidates(s, p, card)
+    .map((c) => ({ type: 'play_boon', player: p, ...c }) as Play)
+    .filter((a) => card === 'fate_weaver' || !('error' in playBoon(s, a))); // it always works
+}
+
+/** Every progress-card play the active player could make now. */
 export function boonPlays(s: GameState, p: PlayerId): Action[] {
-  const out: Action[] = [];
-  for (const card of new Set(boonsOf(s, p))) {
-    if ((card === 'fate_weaver') !== (s.phase === 'roll')) continue;
-    if (card === 'great_codex' || card === 'royal_charter') continue;
-    for (const c of candidates(s, p, card)) {
-      const a = { type: 'play_boon', player: p, ...c } as Play;
-      // fate_weaver always works; everything else is checked by trying it
-      if (card === 'fate_weaver' || !('error' in playBoon(s, a))) out.push(a);
-    }
-  }
-  return out;
+  const cards = s.table === undefined ? [...new Set(boonsOf(s, p))] : MAP_CARDS;
+  return cards.flatMap((card) =>
+    card === 'great_codex' || card === 'royal_charter' ? [] : playsOf(s, p, card),
+  );
 }

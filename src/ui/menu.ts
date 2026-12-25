@@ -19,7 +19,7 @@ export type Mode = 'base' | 'expansion';
 export type Play = 'bots' | 'table';
 const LEVELS: readonly Level[] = ['easy', 'normal', 'hard'];
 const MODES: readonly Mode[] = ['base', 'expansion'];
-const PLAYS: readonly Play[] = ['bots', 'table'];
+const PLAYS: readonly Play[] = ['table', 'bots'];
 const TABLE_SIZES = ['2', '3', '4', '5', '6'] as const;
 
 /** The menu's last choices (the app stores them). */
@@ -29,7 +29,7 @@ export interface MenuPrefs {
   readonly levels: readonly [Level, Level, Level];
   /** Chosen map; present only when the seafaring module is on. */
   readonly map?: string;
-  /** Against bots unless it says `table`. */
+  /** Around a table unless it says `bots`. */
   readonly play?: Play;
 }
 
@@ -51,8 +51,8 @@ export interface MenuModel {
   readonly corrupt: boolean;
   /** The game code did not load. */
   readonly failed?: boolean;
-  /** `unreadable`: something is stored that is not a table. It stays until a new table starts. */
-  readonly table: SavedTable | 'none' | 'unreadable';
+  /** `old` and `damaged` cannot be opened. What is stored stays until a new table starts. */
+  readonly table: SavedTable | 'none' | 'old' | 'damaged';
   readonly showTutorial: boolean;
   readonly prefs: MenuPrefs;
   readonly settings: Settings;
@@ -174,7 +174,7 @@ function hero(): HTMLElement {
   return h(
     'div',
     { cls: 'hero', attrs: { 'aria-hidden': 'true' } },
-    island(MENU_ISLAND, { pieces: MENU_PIECES }).svg,
+    island(MENU_ISLAND, { pieces: MENU_PIECES }),
     ship('ui-ship-red'),
     ship('ui-ship-blue'),
     ship('ui-ship-yellow'),
@@ -201,8 +201,8 @@ export function showMenu(host: HTMLElement, m: MenuModel): () => void {
     name: 'play',
     legend: t('menu.play'),
     values: PLAYS,
-    // a session that waits on this device shows itself, unless a game against bots waits too
-    value: m.prefs.play ?? (typeof m.table === 'object' && !m.saved ? 'table' : 'bots'),
+    // a game against bots that waits here shows itself, unless a table waits too
+    value: m.prefs.play ?? (m.saved !== null && saved === null ? 'bots' : 'table'),
     label: (v) => t(v === 'bots' ? 'menu.vsBots' : 'table.title'),
     kind: 'segment',
     onChange: () => show(),
@@ -267,7 +267,7 @@ export function showMenu(host: HTMLElement, m: MenuModel): () => void {
     mode: mode.value(),
     levels: levels.value(),
     ...(sea.input.checked ? { map: maps.value() } : {}),
-    ...(isTable() ? { play: 'table' as const } : {}),
+    play: play.value(),
   });
   const startTable = () =>
     m.onNewTable({ names: names.value(), mode: mode.value(), islands: sea.input.checked }, prefs());
@@ -403,7 +403,8 @@ export function showMenu(host: HTMLElement, m: MenuModel): () => void {
               )
             : null,
           m.corrupt ? notice(t('menu.corrupt')) : null,
-          m.table === 'unreadable' ? notice(t('table.unreadable')) : null,
+          m.table === 'old' ? notice(t('table.old')) : null,
+          m.table === 'damaged' ? notice(t('table.unreadable')) : null,
           play.el,
           mode.el,
           sea.el,

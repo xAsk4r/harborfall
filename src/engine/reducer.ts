@@ -7,8 +7,8 @@ import {
   changePhase,
   fail,
   player,
+  afterThief,
   stealTargets,
-  stealVictims,
   vertexFreeForSettlement,
   withPlayer,
   type Step,
@@ -22,14 +22,7 @@ import {
   playYearOfPlenty,
 } from './devcards';
 import { nextInt, rollDie } from './rng';
-import {
-  PLAYER_COUNT,
-  TERRAIN_RESOURCE,
-  handTotal,
-  setAt,
-  victoryPoints,
-  victoryTarget,
-} from './state';
+import { TERRAIN_RESOURCE, handTotal, setAt, victoryPoints, victoryTarget } from './state';
 import {
   acceptTrade,
   bankTrade,
@@ -39,9 +32,12 @@ import {
   proposeTrade,
   rejectTrade,
 } from './trade';
+import { canDeclare, clearBought, dispatchTable } from './table/actions';
+import { blockedLand, costOf } from './table/pay';
+import { HAND_LIMIT } from './expansion/types';
 import { topologyFor } from './topology';
 import { dispatchSea } from './sea';
-import { goldGate, goldOwed, markHome, reveal, seaEndTurn } from './sea/hooks';
+import { goldDue, goldGate, goldOwed, markHome, reveal, seaEndTurn } from './sea/hooks';
 import { S, edgeTouchesLand, isHidden, isSeaHex, isStartVertex, withSea } from './sea/rules';
 import {
   RESOURCES,
@@ -88,8 +84,10 @@ function placeSetupSettlement(
       const res = TERRAIN_RESOURCE[state.board.hexes[h]?.terrain ?? 'desert'];
       if (res !== null && bank[res] - gained[res] > 0) gained[res] += 1;
     }
-    hand = addHands(hand, gained, 1);
-    bank = addHands(bank, gained, -1);
+    if (state.table === undefined) {
+      hand = addHands(hand, gained, 1);
+      bank = addHands(bank, gained, -1);
+    }
     events.push({ type: 'setup_resources_granted', player: a.player, resources: gained });
   }
   const next = withPlayer(
@@ -164,17 +162,18 @@ function produce(state: GameState, total: number, events: GameEvent[]): GameStat
   let bank = state.bank;
   let players = state.players;
   const pay = (res: Resource, id: PlayerId, amount: number): void => {
+    events.push({ type: 'resources_produced', player: id, resource: res, amount });
+    if (state.table !== undefined) return; // told, and handed out by the table
     const p = players[id] as PlayerState;
     players = setAt(players, id, { ...p, hand: { ...p.hand, [res]: p.hand[res] + amount } });
     bank = { ...bank, [res]: bank[res] - amount };
-    events.push({ type: 'resources_produced', player: id, resource: res, amount });
   };
 
   for (const res of RESOURCES) {
     const owedBy = owed.map((h) => h[res]);
     const sum = owedBy.reduce((a, b) => a + b, 0);
     if (sum === 0) continue;
-    if (bank[res] >= sum) {
+    if (state.table !== undefined || bank[res] >= sum) {
       owedBy.forEach((n, id) => n > 0 && pay(res, id as PlayerId, n));
       continue;
     }
@@ -191,6 +190,10 @@ function produce(state: GameState, total: number, events: GameEvent[]): GameStat
     events.push({ type: 'production_blocked', resource: res, owed: sum });
   }
   const next = { ...state, bank, players };
+  if (next.table !== undefined) {
+    events.push(...goldDue(next, total), ...blockedLand(next, total));
+    return next;
+  }
   if (next.sea === undefined) return next;
   return withSea(next, { gold: [...S(next).gold, ...goldOwed(next, total)] });
 }
@@ -209,9 +212,14 @@ function rollDice(state: GameState, a: Extract<Action, { type: 'roll_dice' }>): 
     next = changePhase(next, 'main', events);
     return { state: next, events };
   }
+  if (state.table !== undefined) {
+    events.push({ type: 'discard_limits', limits: state.players.map(() => HAND_LIMIT) });
+    next = changePhase({ ...next, robberReturn: 'main' }, 'move_robber', events);
+    return { state: next, events };
+  }
   const owes = state.players.map((p) => {
     const n = handTotal(p.hand);
-    return n > 7 ? Math.floor(n / 2) : 0;
+    return n > HAND_LIMIT ? Math.floor(n / 2) : 0;
   });
   next = { ...next, discardsOwed: owes, robberReturn: 'main' };
   next = changePhase(next, owes.some((n) => n > 0) ? 'discard' : 'move_robber', events);
@@ -252,12 +260,7 @@ function moveRobber(state: GameState, a: Extract<Action, { type: 'move_robber' }
   const events: GameEvent[] = [{ type: 'robber_moved', player: a.player, hex: a.hex }];
   let next: GameState = { ...state, robber: a.hex };
   if (next.sea !== undefined) next = withSea(next, { robbed: 'robber' });
-  next = changePhase(
-    next,
-    stealVictims(next, a.hex, a.player).length > 0 ? 'steal' : next.robberReturn,
-    events,
-  );
-  return { state: next, events };
+  return { state: afterThief(next, a.player, next.robberReturn, events), events };
 }
 
 function steal(state: GameState, a: Extract<Action, { type: 'steal' }>): StepResult {
@@ -296,7 +299,7 @@ function endTurn(state: GameState, a: Extract<Action, { type: 'end_turn' }>): St
   if (state.phase !== 'main') return fail('WRONG_PHASE', 'cannot end turn now');
   if (a.player !== state.current) return fail('NOT_YOUR_TURN', 'not your turn');
   const events: GameEvent[] = [];
-  const current = ((state.current + 1) % PLAYER_COUNT) as PlayerId;
+  const current = ((state.current + 1) % state.players.length) as PlayerId;
   const ender = player(state, a.player);
   let next: GameState = {
     ...state,
@@ -321,6 +324,8 @@ function endTurn(state: GameState, a: Extract<Action, { type: 'end_turn' }>): St
 // ---------- entry point ----------
 
 function dispatch(state: GameState, a: Action): StepResult {
+  const table = dispatchTable(state, a);
+  if (table !== undefined) return table;
   const sea = dispatchSea(state, a);
   if (sea !== undefined) return sea;
   if (state.mode === 'expansion') {
@@ -385,6 +390,17 @@ function dispatchBase(state: GameState, a: Action): StepResult {
   }
 }
 
+/** A table is told the price of what was done, and once that the seat on turn can win. */
+function tableAfter(before: GameState, a: Action, step: Step): Step {
+  const events = [...step.events];
+  const cards = costOf(before, a);
+  if (Object.keys(cards).length > 0) events.push({ type: 'payment_due', player: a.player, cards });
+  const { current } = step.state;
+  if (canDeclare(step.state) && !(before.current === current && canDeclare(before)))
+    events.push({ type: 'win_ready', player: current });
+  return { state: step.state, events };
+}
+
 /** Victory is checked only for the active player, after each of their actions. */
 function checkVictory(step: Step, actor: PlayerId): Step {
   const { state } = step;
@@ -417,14 +433,18 @@ function seaAfter(step: Step): Step {
 
 /** The single mutation path. Never mutates `state`; accepts untrusted input. */
 export function applyAction(state: GameState, action: Action | unknown): ApplyResult {
-  const parsed = parseAction(action, topologyFor(state.board));
+  const parsed = parseAction(action, topologyFor(state.board), state.players.length);
   if (!parsed.ok) return parsed;
   if (state.phase === 'game_over') {
     return { ok: false, error: { code: 'GAME_OVER', message: 'the game has ended' } };
   }
-  const res = dispatch(state, parsed.action);
+  const a = parsed.action;
+  const rolls = a.type === 'roll_dice' || (a.type === 'play_boon' && a.card === 'fate_weaver');
+  const from = state.table !== undefined && state.phase === 'roll' && rolls;
+  const res = dispatch(from ? clearBought(state) : state, a);
   if ('error' in res) return { ok: false, error: res.error };
-  const actor = parsed.action.player;
+  if (state.table !== undefined) return { ok: true, ...tableAfter(state, a, res) };
+  const actor = a.player;
   const done = seaAfter(checkVictory(seaReveal(res, actor), actor));
   return { ok: true, state: done.state, events: done.events };
 }

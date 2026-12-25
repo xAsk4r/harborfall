@@ -38,7 +38,6 @@ import {
   type Hand,
   type PlayerId,
   type Resource,
-  type Track,
 } from '../engine';
 import {
   BoardRenderer,
@@ -66,16 +65,9 @@ import {
   t,
   tutorialDialog,
   victoryDialog,
-  boonName,
-  boonText,
-  cardName,
-  comName,
   expansionTutorial,
   raidOverlay,
-  resName,
-  trackName,
   type ChoiceModel,
-  type ChoiceOption,
   type ExpHudModel,
   type HudModel,
   type Modal,
@@ -91,7 +83,6 @@ import {
   markExpansionTutorialSeen,
   markTutorialSeen,
   saveGame,
-  saveSettings,
   markSeaTutorialSeen,
   seaTutorialSeen,
   type GameConfig,
@@ -99,88 +90,10 @@ import {
 } from './save';
 import { scoreParts } from './score';
 import { buildStats } from './stats';
-import {
-  handKey,
-  intentOf,
-  nextSteps,
-  stepKey,
-  type IntentId,
-  type Step,
-  keepOffer,
-} from './intent';
+import { handKey, intentOf, stepKey, type IntentId, type Step, keepOffer } from './intent';
+import { KNIGHT_INTENTS, choiceOf, pieceOf, routesOn, stepsFor, type OpenIntent } from './choice';
 
 const zeroCom = () => ({ fabric: 0, ingot: 0, scroll: 0 });
-
-/**
- * The open multi-step choice: an intent (or the knights sub-menu) and the steps picked so far.
- * `route` asks whether a road or a ship goes on one edge that takes both.
- */
-type OpenIntent =
-  | { readonly id: IntentId | 'knights'; readonly chosen: readonly Step[] }
-  | { readonly id: 'route'; readonly chosen: readonly Step[]; readonly edge: number };
-type RouteAction = Extract<
-  Action,
-  { type: 'place_setup_road' | 'place_setup_ship' | 'build_road' | 'build_ship' }
->;
-const pieceOf = (a: RouteAction): 'road' | 'ship' =>
-  a.type === 'place_setup_ship' || a.type === 'build_ship' ? 'ship' : 'road';
-const KNIGHT_INTENTS: readonly IntentId[] = [
-  'knight_build',
-  'knight_activate',
-  'knight_promote',
-  'knight_move',
-  'knight_chase',
-];
-const PROMPT_TEXT = {
-  pillage_city: 'prompt.pillage',
-  academy_pick: 'prompt.academy',
-  relocate_knight: 'prompt.relocate',
-  draw_boon: 'prompt.drawBoon',
-  discard_boon: 'prompt.discardBoon',
-  give_cards: 'prompt.give',
-  take_cards: 'prompt.take',
-  take_boon: 'prompt.spy',
-  surrender_knight: 'prompt.surrender',
-  place_capital: 'prompt.capital',
-  pick_gold: 'prompt.gold',
-} as const;
-
-/** Arabic label for an option step key such as `track:council` or `hand:wood1,fabric2`. */
-function optionLabel(key: string): string {
-  const [kind, val = ''] = key.split(':') as [string, string | undefined];
-  switch (kind) {
-    case 'track':
-      return trackName(val as Track);
-    case 'give':
-      return t('choice.give', { card: cardName(val as Resource) });
-    case 'get':
-      return t('choice.get', { card: cardName(val as Resource) });
-    case 'res':
-      return resName(val as Resource);
-    case 'com':
-      return comName(val as 'fabric');
-    case 'card':
-      return boonName(val as never);
-    case 'player':
-      return playerName(Number(val) as PlayerId);
-    case 'piece':
-      return t(`piece.${val as 'robber' | 'pirate' | 'road' | 'ship'}`);
-    case 'die':
-      return t('choice.die', { n: val });
-    case 'hand': {
-      if (val === '') return t('choice.empty');
-      return val
-        .split(',')
-        .map((p) => {
-          const m = /^([a-z]+)(\d+)$/.exec(p);
-          return m ? `${m[2]} ${cardName(m[1] as Resource)}` : p;
-        })
-        .join(t('log.sep'));
-    }
-    default:
-      return key;
-  }
-}
 
 export interface GameOptions {
   readonly host: HTMLElement;
@@ -197,6 +110,7 @@ export interface GameOptions {
   readonly dev: boolean;
   /** The game stands: put it in place of the loading screen. Resolves once it is there. */
   onReady(): Promise<void>;
+  changeSettings(next: Settings): void;
   onMenu(): void;
   onAgain(): void;
 }
@@ -236,7 +150,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     batch.flatMap((e) => describeEvent(redactEvent(e, viewer), isSea) ?? []),
   );
   const config = o.restored?.config ?? o.config ?? DEFAULT_CONFIG;
-  const bots: Bot[] = PLAYER_IDS.map((p) => createBot(config.levels[p]));
+  const bots: Bot[] = PLAYER_IDS.map((p) => createBot(config.levels[p as 0]));
   const rngs: BotRng[] = PLAYER_IDS.map((p) => createBotRng(seed * 31 + p + actions.length));
 
   let settings = o.settings;
@@ -283,6 +197,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   await document.fonts.load('400 48px Rakkas', '0123456789:').catch(() => []);
   const renderer = await BoardRenderer.create(host, visible(), {
     theme,
+    quiet: (p) => p !== human,
     anchorFor: hud.anchorFor,
     insets: hud.insets,
     reducedMotion: motion.matches || settings.skip,
@@ -455,18 +370,6 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   const candidatesOf = (id: IntentId, legal: readonly Action[]) =>
     legal.filter((a) => intentOf(a, state.phase, isSea) === id);
 
-  /** Road and ship actions for the edge being asked about. */
-  const routesOn = (edge: number, legal: readonly Action[]): RouteAction[] =>
-    legal.flatMap((a) =>
-      (a.type === 'place_setup_road' ||
-        a.type === 'place_setup_ship' ||
-        a.type === 'build_road' ||
-        a.type === 'build_ship') &&
-      a.edge === edge
-        ? [a]
-        : [],
-    );
-
   /** Spoken name of a board spot, from what it offers. */
   function spotName(p: Pick): string {
     const kinds = new Set((pickable.get(pickKey(p)) ?? []).map((a) => a.type));
@@ -482,15 +385,8 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   }
 
   /** Next steps for the open intent; null when it has nothing left to offer. */
-  function intentSteps(legal: readonly Action[]): {
-    next: readonly Step[];
-    finish: Action | null;
-    done: Action | null;
-  } | null {
-    if (!intent || intent.id === 'knights' || intent.id === 'route') return null;
-    const cands = candidatesOf(intent.id, legal);
-    return cands.length === 0 ? null : nextSteps(cands, intent.chosen);
-  }
+  const intentSteps = (legal: readonly Action[]) =>
+    intent ? stepsFor(intent, legal, state.phase, isSea) : null;
 
   function advance(): void {
     const n = intentSteps(legalNow());
@@ -530,88 +426,15 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     advance();
   }
 
-  function choiceModel(legal: readonly Action[]): ChoiceModel | null {
-    if (!intent || busy()) return null;
-    if (intent.id === 'knights') {
-      const options: ChoiceOption[] = KNIGHT_INTENTS.filter(
-        (k) => candidatesOf(k, legal).length > 0,
-      ).map((k) => ({
-        key: `intent:${k}`,
-        label: t(
-          (k === 'knight_chase' && isSea
-            ? 'intent.knight_chaseSea'
-            : `intent.${k}`) as 'intent.improve',
-        ),
-      }));
-      return {
-        title: t('intent.knights'),
-        help: t('intent.knightsHelp'),
-        options,
-        board: false,
-        finish: false,
-        cancel: true,
-      };
-    }
-    if (intent.id === 'route')
-      return {
-        title: t('intent.route'),
-        help: t('intent.routeHelp'),
-        options: routesOn(intent.edge, legal).map((a) => ({
-          key: `piece:${pieceOf(a)}`,
-          label: t(`piece.${pieceOf(a)}`),
-        })),
-        board: false,
-        finish: false,
-        cancel: true,
-      };
-    const n = intentSteps(legal);
-    if (!n) return null;
-    const id = intent.id;
-    const first = candidatesOf(id, legal)[0];
-    const boon = id.startsWith('boon:') ? (id.slice(5) as Parameters<typeof boonName>[0]) : null;
-    const title = boon
-      ? boonName(boon)
-      : id === 'prompt'
-        ? t('intent.prompt')
-        : t(
-            (id === 'knight_chase' && isSea
-              ? 'intent.knight_chaseSea'
-              : `intent.${id}`) as 'intent.improve',
-          );
-    const picked = intent.chosen[0];
-    const owed = state.sea?.gold.filter((p) => p === human).length ?? 0;
-    const help = boon
-      ? boonText(boon)
-      : id === 'move_ship'
-        ? t(picked ? 'intent.move_ship.to' : 'intent.move_ship.from')
-        : id === 'blockade'
-          ? t(
-              picked?.kind === 'opt'
-                ? picked.key === 'piece:pirate'
-                  ? 'intent.blockade.pirate'
-                  : 'intent.blockade.robber'
-                : 'intent.blockade.piece',
-            )
-          : first?.type === 'pick_gold' && owed > 1
-            ? t('prompt.goldMore', { n: owed })
-            : id === 'prompt' && first && first.type in PROMPT_TEXT
-              ? t(PROMPT_TEXT[first.type as keyof typeof PROMPT_TEXT])
-              : '';
-    const opts = n.next.flatMap((s) =>
-      s.kind === 'opt' ? [{ key: s.key, label: optionLabel(s.key) }] : [],
-    );
-    return {
-      title,
-      help,
-      options: opts.map((o) =>
-        o.key.startsWith('die:') ? { ...o, aria: t('choice.dieAria', { n: o.key.slice(4) }) } : o,
-      ),
-      board: n.next.some((s) => s.kind !== 'opt'),
-      finish: n.finish !== null,
-      cancel: id === 'blockade' ? picked !== undefined : id !== 'prompt',
-      back: id === 'blockade',
-    };
-  }
+  const choiceModel = (legal: readonly Action[]): ChoiceModel | null =>
+    intent && !busy()
+      ? choiceOf(intent, legal, {
+          phase: state.phase,
+          sea: isSea,
+          gold: state.sea?.gold.filter((p) => p === human).length ?? 0,
+          name: playerName,
+        })
+      : null;
 
   function finishIntent(): void {
     const n = intentSteps(legalNow());
@@ -958,7 +781,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     utility = settingsDialog(settings, {
       change: (next) => {
         settings = next;
-        saveSettings(next);
+        o.changeSettings(next);
         applySettings();
       },
       menu: () => o.onMenu(),

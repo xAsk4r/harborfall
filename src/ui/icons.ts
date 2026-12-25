@@ -4,7 +4,10 @@ import { drawing } from './svg';
 export const ICONS = {
   anchor:
     '<circle cx="12" cy="5" r="2.2"/><path d="M12 7.2V21M8 10.5h8M4 13.5c.4 4.4 4 7.5 8 7.5s7.6-3.1 8-7.5M4 13.5l-1.5 2M20 13.5l1.5 2"/>',
+  book: '<path d="M7 3.5h12.5v17H7a2.5 2.5 0 0 1-2.5-2.5V6A2.5 2.5 0 0 1 7 3.5zM8.5 3.5v17M12 8h4.5M12 11.5h4.5"/>',
   boon: '<path d="M7 4h11v13a3 3 0 0 0 3 3H9a3 3 0 0 1-3-3V6.5A2.5 2.5 0 0 0 3.5 4H7M9.5 8.5h5M9.5 12.5h5"/>',
+  bridge:
+    '<path d="M2.5 9h19M2.5 9v10M21.5 9v10M6 19v-3a6 6 0 0 1 12 0v3M8 9V5.5M16 9V5.5M12 9V5.5"/>',
   cards:
     '<rect x="8.5" y="3.5" width="11" height="15" rx="1.6"/><path d="M8.5 6 5 7.2a1.6 1.6 0 0 0-1 2l3.3 10a1.6 1.6 0 0 0 2 1l5-1.7"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
@@ -28,8 +31,11 @@ export const ICONS = {
   shield:
     '<path d="M12 3c2.5 1.7 5 2.5 8 2.5 0 7-1.5 12-8 15.5-6.5-3.5-8-8.5-8-15.5C7 5.5 9.5 4.7 12 3zM12 3v18"/>',
   ship: '<path d="M3 15h18l-3 5H6zM12 15V3M12 4c4 1.5 6 4.5 6 8h-6M10 7c-2 1.3-3.5 3-4 5h4"/>',
+  sword:
+    '<path d="M19.5 4.5 9 15M19.5 4.5l-.6 4L10.5 17 7 13.5 15.5 5.1zM5.5 12 12 18.5M8 16l-4 4"/>',
   swords:
     '<path d="M4.5 3.5 16 15M19.5 3.5 8 15M13.5 17.5l5-5M10.5 17.5l-5-5M16 15l4 4.5M8 15l-4 4.5"/>',
+  undo: '<path d="M8.5 5 4 9.5 8.5 14M4 9.5h10a5.5 5.5 0 0 1 0 11h-4"/>',
 } as const;
 export type IconId = keyof typeof ICONS;
 

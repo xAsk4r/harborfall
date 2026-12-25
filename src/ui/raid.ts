@@ -1,10 +1,13 @@
 /** The raiders' attack, and the first explanation of the cities and knights game. */
 import type { PlayerId } from '../engine';
 import { ART_IMAGES } from '../render/artManifest';
+import { sound } from '../render/sound';
+import { cues } from './cues';
 import { button, h } from './dom';
 import { playerName, t } from './i18n';
 import { icon, type IconId } from './icons';
 import { Modal } from './modal';
+import { MS } from './motion';
 import { seal } from './parts';
 
 import './raid.css';
@@ -26,19 +29,31 @@ const force = (side: 'foe' | 'ours', id: IconId, label: string, n: number): HTML
     h('span', { text: label }),
   );
 
+/** How a table tells it: its own names, and turned to whoever threw. */
+export interface RaidTelling {
+  readonly name: (p: PlayerId) => string;
+  readonly flip: boolean;
+  /** They lose a city, and still have to say which one. */
+  readonly choosing: readonly PlayerId[];
+}
+
 /** Who paid for the raid, or who is thanked for it. */
-function outcome(r: RaidView): HTMLElement {
-  const who = r.defended ? r.guardians : r.pillaged;
-  const names = who.map(playerName).join(t('log.sep'));
-  const text = r.defended
-    ? who.length === 1
-      ? t('raid.guardian', { name: names })
-      : who.length > 1
-        ? t('raid.guardians', { names })
-        : ''
-    : who.length > 0
-      ? t('raid.pillaged', { names })
-      : t('raid.noneLost');
+function outcome(r: RaidView, tell?: RaidTelling): HTMLElement {
+  const choosing = tell?.choosing ?? [];
+  const who = r.defended ? r.guardians : [...r.pillaged, ...choosing];
+  const names = who.map(tell?.name ?? playerName).join(t('log.sep'));
+  const text =
+    choosing.length > 0
+      ? t('raid.choosing', { names })
+      : r.defended
+        ? who.length === 1
+          ? t('raid.guardian', { name: names })
+          : who.length > 1
+            ? t('raid.guardians', { names })
+            : ''
+        : who.length > 0
+          ? t('raid.pillaged', { names })
+          : t('raid.noneLost');
   const el = h('p', { cls: 'raid-detail' }, ...who.map(seal), h('span', { text }));
   el.hidden = text === '';
   return el;
@@ -48,15 +63,35 @@ function outcome(r: RaidView): HTMLElement {
  * The attack as one scene: the longship, both strengths, the result. Resolves on skip, or by itself
  * after `ms`, so games without a person never wait.
  */
-export function raidOverlay(r: RaidView, ms: number): Promise<void> {
+export function raidOverlay(r: RaidView, ms: number, tell?: RaidTelling): Promise<void> {
   return new Promise((resolve) => {
     const timer = window.setTimeout(() => modal.close(), ms);
+    // short runs (fast or skip settings) show the result at once instead of animating
+    const quick = ms < 3000;
+    let told = false;
+    const tellEnd = (): void => {
+      if (told) return;
+      told = true;
+      sound.play(r.defended ? 'raidWon' : 'raidLost');
+    };
+    // the horn with the ship, steel when the forces meet, then what came of it
+    const heard = cues(
+      quick
+        ? [[0, tellEnd]]
+        : [
+            [0, () => sound.play('raid')],
+            [MS.raidForces, () => sound.play('clash')],
+            [MS.raidResult, tellEnd],
+          ],
+    );
     const modal = new Modal(t('raid.title'), {
       closable: true,
-      // short runs (fast or skip settings) show the result at once instead of animating
-      cls: ms < 3000 ? 'raid quick' : 'raid',
+      cls: `raid${quick ? ' quick' : ''}${tell?.flip ? ' flip' : ''}`,
       onClose: () => {
         window.clearTimeout(timer);
+        heard.stop();
+        // whoever skips the scene still hears how it ended
+        tellEnd();
         resolve();
       },
     });
@@ -86,7 +121,7 @@ export function raidOverlay(r: RaidView, ms: number): Promise<void> {
         icon(r.defended ? 'shield' : 'swords'),
         h('span', { text: t(r.defended ? 'raid.won' : 'raid.lost') }),
       ),
-      outcome(r),
+      outcome(r, tell),
     );
     modal.footer.append(
       button(t('raid.skip'), () => modal.close(), 'btn', { attrs: { 'data-act': 'raid-skip' } }),

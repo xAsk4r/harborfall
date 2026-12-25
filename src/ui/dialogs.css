@@ -206,7 +206,7 @@ summary {
   padding: 0;
   list-style: none;
 }
-.standings li {
+.standings > li {
   --seal: 38px;
   display: flex;
   align-items: center;

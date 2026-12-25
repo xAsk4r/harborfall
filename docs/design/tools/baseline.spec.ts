@@ -1,15 +1,7 @@
 // One picture of every screen and state as the game looks today, at both reference sizes.
 import { expect, test, type Page } from '@playwright/test';
 import { applyAction, getLegalActions, type GameState } from '../../../src/engine';
-import {
-  buyDev,
-  newTable,
-  nextTurn,
-  roll,
-  setSeat,
-  type Rng,
-  type Table,
-} from '../../../src/ui/table/model';
+import { buyDev, newTable, nextTurn, roll, setSeat, type Rng, type Table } from './old-table';
 import { idle, loadState, startGame } from '../../../e2e/helpers';
 import {
   afterSetup,

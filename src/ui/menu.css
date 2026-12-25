@@ -49,7 +49,7 @@
   flex-direction: column;
   gap: var(--s12);
   inline-size: 500px;
-  padding-block: 24px;
+  padding-block: 14px;
 }
 .brand {
   flex: none;
@@ -85,7 +85,7 @@
 }
 .menu .sheet {
   align-content: start;
-  padding: var(--s12) var(--s16);
+  padding: var(--s8) var(--s16);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -162,6 +162,16 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--s8);
 }
+/* six names in two rows: the whole sheet of a big table is seen without scrolling */
+@media (min-width: 1101px) {
+  .names:has(> :nth-child(5):not([hidden])) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .names:has(> :nth-child(5):not([hidden])) .name-row {
+    --seal: 30px;
+    gap: 6px;
+  }
+}
 .name-row {
   --seal: 36px;
   display: flex;
@@ -186,6 +196,10 @@
 }
 
 @media (max-width: 1100px) {
+  .menu .sheet,
+  .menu .for-table:not(.actions) {
+    gap: 6px;
+  }
   .menu .hero {
     inset-inline: 448px 4px;
   }

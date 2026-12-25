@@ -1,11 +1,11 @@
-import { type GameEvent } from '../engine';
+import type { GameEvent, PlayerId } from '../engine';
 import {
   boonName,
   cardName,
   comName,
   devName,
   fmtHand,
-  playerName,
+  playerName as colourName,
   resName,
   t,
   terrainName,
@@ -14,9 +14,13 @@ import {
 
 /**
  * One Arabic line for an engine event, or null for events that need no log entry. In a seafaring
- * game (`sea`) the longest road is a route of roads and ships.
+ * game (`sea`) the longest road is a route of roads and ships. A table has names of its own.
  */
-export function describeEvent(ev: GameEvent, sea = false): string | null {
+export function describeEvent(
+  ev: GameEvent,
+  sea = false,
+  playerName: (p: PlayerId) => string = colourName,
+): string | null {
   switch (ev.type) {
     case 'setup_settlement_placed':
       return t('log.setupSettlement', { name: playerName(ev.player) });
@@ -196,6 +200,27 @@ export function describeEvent(ev: GameEvent, sea = false): string | null {
       });
     case 'academy_resource':
       return t('log.academy', { name: playerName(ev.player), res: resName(ev.resource) });
+    // ---- table ----
+    case 'boon_due':
+      return ev.track === null
+        ? t('log.boonAny', { name: playerName(ev.player) })
+        : t('log.boonDrawn', { name: playerName(ev.player), deck: trackName(ev.track) });
+    case 'gold_due':
+      return t('log.anyCard', { name: playerName(ev.player), n: ev.count });
+    case 'academy_due':
+      return t('log.anyCard', { name: playerName(ev.player), n: 1 });
+    case 'rob_due':
+      return t('log.rob', {
+        name: playerName(ev.player),
+        names: ev.victims.map(playerName).join(t('log.sep')),
+      });
+    case 'points_added':
+      return t(ev.amount > 0 ? 'log.pointsAdded' : 'log.pointsTaken', {
+        name: playerName(ev.player),
+        n: Math.abs(ev.amount),
+      });
+    case 'corrected':
+      return t('log.corrected', { name: playerName(ev.player) });
     default:
       return null; // phase_changed, commodity_blocked and relocation need no line
   }

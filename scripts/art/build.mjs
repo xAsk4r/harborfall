@@ -52,7 +52,9 @@ export interface ArtAtlas {
   readonly frames: Readonly<Record<string, ArtFrame>>;
 }
 
-/** \`core\` loads with the board, \`expansion\` with expansion games, \`sea\` with seafaring games. */
+/**
+ * \`core\` loads with the board, \`expansion\` with expansion games, \`sea\` with seafaring games,
+ * \`guests\` (seats five and six) with tables of more than four. */
 export const ART_ATLASES = {
 `;
 for (const a of atlasNames) {

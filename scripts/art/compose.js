@@ -56,9 +56,66 @@ function pack(items, maxW = 1024) {
   return { sheet, frames };
 }
 
-const SEAT = ['#3b6ea5', '#e0a82e', '#4c8c3b', '#c4453b'];
+const SEAT = ['#3b6ea5', '#e0a82e', '#4c8c3b', '#c4453b', '#7a4fa3', '#6d5c39'];
 
-/** Seat emblem (circle, triangle, square, diamond), so colour is not the only cue. */
+/**
+ * Seats five and six are the blue pieces in another cloth: only what is painted blue changes, by hue,
+ * and it keeps its own light and shade. `pattern` is woven into it in screen space.
+ */
+const DYES = {
+  violet: { hue: 273, sat: 0.92, lift: 1.02, gain: 1, pattern: 'waves', mark: 0.34 },
+  ivory: { hue: 42, sat: 0.55, lift: 0.52, gain: 0.62, pattern: 'bands', mark: -0.3 },
+};
+
+function hsl(r, g, b) {
+  const [max, min] = [Math.max(r, g, b) / 255, Math.min(r, g, b) / 255];
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h =
+    max * 255 === r
+      ? ((g - b) / 255 / d) % 6
+      : max * 255 === g
+        ? (b - r) / 255 / d + 2
+        : (r - g) / 255 / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+}
+
+function rgb(h, s, l) {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+  };
+  return [f(0), f(8), f(4)];
+}
+
+function dye(img, d) {
+  const o = canvas(img.width, img.height);
+  ctx(o).drawImage(img, 0, 0);
+  const data = ctx(o).getImageData(0, 0, o.width, o.height);
+  const p = data.data;
+  for (let i = 0; i < p.length; i += 4) {
+    if (p[i + 3] === 0) continue;
+    const [h, s, l] = hsl(p[i], p[i + 1], p[i + 2]);
+    // how blue the paint is: 1 on the cloth, 0 on stone, wood and outlines
+    const near = Math.max(0, 1 - Math.max(0, Math.abs(h - 212) - 22) / 18);
+    const part = near * Math.max(0, Math.min(1, (s - 0.16) / 0.14));
+    if (part === 0) continue;
+    const [x, y] = [(i / 4) % o.width, Math.floor(i / 4 / o.width)];
+    const at = d.pattern === 'waves' ? y + 2.2 * Math.sin(x / 2.6) : y;
+    const on = ((at % 9) + 9) % 9 < 2.4 && l > 0.2;
+    const light = d === DYES.ivory ? d.lift + l * d.gain : l * d.lift;
+    const lit = Math.max(0, Math.min(0.97, light + (on ? d.mark * (0.4 + 0.6 * l) : 0)));
+    const to = rgb(d.hue, Math.min(1, s * d.sat), lit);
+    for (let c = 0; c < 3; c++) p[i + c] = p[i + c] * (1 - part) + to[c] * part;
+  }
+  ctx(o).putImageData(data, 0, 0);
+  return o;
+}
+
+/** Seat emblem (circle, triangle, square, diamond, star, chevrons): colour is not the only cue. */
 function badge(g, seat, x, y, r) {
   g.fillStyle = '#fbf3dc';
   g.strokeStyle = '#2b2118';
@@ -76,6 +133,24 @@ function badge(g, seat, x, y, r) {
     g.lineTo(x + k, y + k * 0.75);
     g.lineTo(x - k, y + k * 0.75);
   } else if (seat === 2) g.rect(x - k * 0.8, y - k * 0.8, k * 1.6, k * 1.6);
+  else if (seat === 4)
+    for (let i = 0; i < 10; i++) {
+      const [a, q] = [(i * Math.PI) / 5 - Math.PI / 2, i % 2 ? k * 0.52 : k * 1.2];
+      g.lineTo(x + q * Math.cos(a), y + q * Math.sin(a));
+    }
+  else if (seat === 5)
+    for (const dy of [-0.72, 0.3]) {
+      g.moveTo(x - k, y + k * (dy + 0.5));
+      for (const [dx, h] of [
+        [0, 0],
+        [1, 0.5],
+        [1, 1],
+        [0, 0.5],
+        [-1, 1],
+      ])
+        g.lineTo(x + k * dx, y + k * (dy + h));
+      g.closePath();
+    }
   else {
     g.moveTo(x, y - k * 1.1);
     g.lineTo(x + k, y);
@@ -119,7 +194,10 @@ function grounded(img) {
 
 window.build = async (crops) => {
   const by = Object.fromEntries(crops.map((c) => [c.id, c]));
-  const get = (id) => crop(by[id]);
+  const get = (id) => {
+    const [, of, dyed] = /^(.*)\.(violet|ivory)$/.exec(id) ?? [];
+    return dyed ? dye(crop(by[`${of}.blue`]), DYES[dyed]) : crop(by[id]);
+  };
   const COLORS = ['blue', 'yellow', 'green', 'red']; // seat order
   const piece = (id, src, worldW, { seat, off, ...extra } = {}) => {
     const rimmed = halo(off ? dim(get(src)) : get(src));
@@ -137,35 +215,42 @@ window.build = async (crops) => {
     return { id, img, ax: 0.5, ay: 0.5, scale: +(worldW / img.width).toFixed(4), fallback: 'code' };
   };
 
-  const core = [];
-  for (const t of ['forest', 'fields', 'pasture', 'hills', 'mountains', 'desert'])
-    core.push(hex(`tile.${t}`, `tile.${t}`, 200));
-  COLORS.forEach((c, seat) => {
-    core.push(piece(`settlement.${seat}`, `settlement.${c}`, 74, { seat }));
-    core.push(piece(`city.${seat}`, `city.${c}`, 100, { seat }));
-  });
-  core.push(piece('robber', 'robber', 68));
-
-  const exp = [];
-  COLORS.forEach((c, seat) => {
-    [1, 2, 3].forEach((level) => {
+  const buildings = (c, seat) => [
+    piece(`settlement.${seat}`, `settlement.${c}`, 74, { seat }),
+    piece(`city.${seat}`, `city.${c}`, 100, { seat }),
+  ];
+  const knights = (c, seat) =>
+    [1, 2, 3].flatMap((level) => {
       const [id, src, w] = [
         `knight.${seat}.${level}`,
         `knight${level}.${c}`,
         [52, 66, 82][level - 1],
       ];
-      exp.push(piece(id, src, w, { seat }), piece(`${id}.off`, src, w, { seat, off: true }));
+      return [piece(id, src, w, { seat }), piece(`${id}.off`, src, w, { seat, off: true })];
     });
-  });
+  const hulls = (c, seat) => piece(`ship.${seat}`, `ship.${c}`, 70, { seat });
+
+  const core = [];
+  for (const t of ['forest', 'fields', 'pasture', 'hills', 'mountains', 'desert'])
+    core.push(hex(`tile.${t}`, `tile.${t}`, 200));
+  core.push(...COLORS.flatMap(buildings));
+  core.push(piece('robber', 'robber', 68));
+
+  const exp = COLORS.flatMap(knights);
   exp.push(piece('merchant', 'merchant', 68));
 
   const sea = [];
   for (const t of ['shipwreck', 'serpent', 'lighthouse', 'fog'])
     sea.push(hex(`sea.${t}`, `tile.${t}`, 200));
-  COLORS.forEach((c, seat) =>
-    sea.push(piece(`ship.${seat}`, `ship.${c}`, 70, { seat })),
-  );
+  sea.push(...COLORS.map(hulls));
   sea.push(piece('pirate', 'pirate', 80));
+
+  // a file of their own: games of four never load it
+  const guests = ['violet', 'ivory'].flatMap((c, i) => [
+    ...buildings(c, i + 4),
+    ...knights(c, i + 4),
+    hulls(c, i + 4),
+  ]);
 
   const files = {};
   const atlases = {};
@@ -173,6 +258,7 @@ window.build = async (crops) => {
     ['core', core],
     ['expansion', exp],
     ['sea', sea],
+    ['guests', guests],
   ]) {
     const { sheet, frames } = pack(items);
     files[`${name}.webp`] = sheet.toDataURL('image/webp', 0.9);

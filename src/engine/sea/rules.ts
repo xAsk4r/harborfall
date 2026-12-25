@@ -2,7 +2,8 @@ import { at } from './at';
 /** Geometry and legality shared by the reducer, the legal list and the invariants (SPEC 15). */
 import { topologyFor } from '../topology';
 import { handTotal } from '../state';
-import type { ErrorCode, GameState, PlayerId } from '../types';
+import type { Board, ErrorCode, GameState, PlayerId } from '../types';
+import { TABLE_MAPS } from '../table/maps';
 import { SEA_MAPS } from './maps';
 import type { SeaMap } from './mapFormat';
 import { startVertices } from './validate';
@@ -23,7 +24,10 @@ export const withSea = (s: GameState, patch: Partial<SeaState>): GameState => ({
   sea: { ...S(s), ...patch },
 });
 
-export const mapOf = (s: GameState) => SEA_MAPS[s.board.map as string] as SeaMap;
+/** The sea map a board lies on; none for an island alone in the water, small or large. */
+export const boardMap = ({ map = '' }: Board): SeaMap | undefined =>
+  SEA_MAPS[map] ?? TABLE_MAPS[map];
+export const mapOf = (s: GameState): SeaMap => boardMap(s.board) as SeaMap;
 
 const terrain = (s: GameState, h: number) => s.board.hexes[h]?.terrain;
 export const isSeaHex = (s: GameState, h: number): boolean => terrain(s, h) === 'sea';
@@ -71,7 +75,7 @@ export function shipsLeft(s: GameState, p: PlayerId): number {
   const ships = S(s).ships;
   let n = counts.get(ships);
   if (n === undefined) {
-    const tally = [0, 0, 0, 0];
+    const tally = s.players.map(() => 0);
     for (const o of ships) if (o !== null) tally[o] = (tally[o] as number) + 1;
     counts.set(ships, (n = tally));
   }
@@ -177,14 +181,14 @@ export const pirateTargets = (s: GameState): number[] =>
     s.sea !== undefined && h !== s.sea.pirate && isSeaHex(s, h) && !isHidden(s, h) ? [h] : [],
   );
 
-/** Opponents with a ship beside the hex and at least one card. */
+/** Opponents with a ship beside the hex and at least one card (at a table: anyone may hold one). */
 export function shipVictims(s: GameState, hex: number, thief: PlayerId): PlayerId[] {
   const found = new Set<PlayerId>();
   S(s).ships.forEach((o, e) => {
     if (o === null || o === thief || !list(topologyFor(s.board).edgeHexes, e).includes(hex)) return;
     const comm = s.exp?.commodities[o];
     const extra = comm ? comm.fabric + comm.ingot + comm.scroll : 0;
-    if (handTotal(at(s.players, o).hand) + extra > 0) found.add(o);
+    if (s.table !== undefined || handTotal(at(s.players, o).hand) + extra > 0) found.add(o);
   });
   return [...found].sort((a, b) => a - b);
 }

@@ -1,177 +1,189 @@
-// Table mode from setup to the closing screen, as a group of players goes through it.
+// Table mode as a group of players goes through it: setup, turns, undo, corrections, the end.
 import { expect, test, type Page } from '@playwright/test';
-import { newTable, roll, setSeat, type Table } from '../src/ui/table/model';
+import { played, ready, resume, step, TABLE_KEY, tableOf, tapSpot } from './tablestage';
 
-const KEY = 'harborfall.table.v1';
 const act = (page: Page, name: string) => page.locator(`[data-act="${name}"]`);
-const stored = (page: Page): Promise<Table> =>
-  page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null') as never, KEY);
-/** Opens the menu with a session that waits on this device, and goes on with it. */
-async function resume(page: Page, table: object): Promise<void> {
-  await page.addInitScript(
-    ([k, v]) => localStorage.getItem(k as string) ?? localStorage.setItem(k as string, v as string),
-    [KEY, JSON.stringify(table)],
-  );
-  await page.goto('/');
-  await page.click('#btn-continue-table');
-  // the table takes the menu's place on the next frame
-  await page.locator('.tb').waitFor();
+const phase = async (page: Page) => (await tableOf(page)).state.phase;
+
+/** Answers whatever the table asks until the player on turn is free to build. */
+async function settle(page: Page, touch: boolean): Promise<void> {
+  for (let i = 0; i < 15; i++) {
+    await ready(page);
+    const shared = act(page, 'tb-shared');
+    if (await shared.isVisible()) await shared.click();
+    else if (await page.locator('.hud-choice').isVisible()) {
+      if (!(await tapSpot(page, touch))) await page.locator('.hud-choice .btn').first().click();
+    } else if (['roll', 'main'].includes(await phase(page))) return;
+    else await tapSpot(page, touch);
+  }
+  throw new Error('the table keeps asking');
 }
-const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-test('setup, roll, secret cards, next turn, declared win, reload', async ({ page }) => {
-  await page.goto('/');
-  await page.check('#play-table');
-  await page.check('#tb-count-3');
-  await page.check('#mode-base');
-  for (const [i, name] of ['سارة', 'فهد', 'نورة'].entries()) await page.fill(`#tb-name-${i}`, name);
-  await act(page, 'tb-start').click();
-  await expect(page.locator('.place')).toHaveCount(3);
-  await expect(page.locator('.place.current')).toContainText('سارة');
-  // no raiders and no card reference in the base game
-  await expect(act(page, 'tb-raid')).toHaveCount(0);
-  await expect(act(page, 'tb-reference')).toHaveCount(0);
+for (const [seats, mode, islands, touch] of [
+  [2, 'base', false, false],
+  [4, 'expansion', true, true],
+  [6, 'expansion', false, false],
+] as const)
+  test.describe(`${seats} players, ${mode}${islands ? ', islands' : ''}`, () => {
+    test.use({ hasTouch: touch });
+    test(`setup and three rounds by ${touch ? 'touch' : 'mouse'}`, async ({ page }) => {
+      await page.goto('/?dev=1&still=1');
+      // table mode is what the menu opens on
+      await page.check(`#tb-count-${seats}`);
+      await page.check(`#mode-${mode}`);
+      if (islands) await page.check('#sea');
+      await act(page, 'tb-start').click();
+      await ready(page);
+      await expect(page.locator('.place')).toHaveCount(seats);
+      while ((await phase(page)).startsWith('setup')) {
+        if (await page.locator('.hud-choice').isVisible())
+          await page.locator('.hud-choice .opt').first().click();
+        else await tapSpot(page, touch);
+        await ready(page);
+      }
+      for (let turn = 0; turn < seats * 3; turn++) {
+        await settle(page, touch);
+        await act(page, 'tb-roll').click();
+        await settle(page, touch);
+        await act(page, 'tb-road').click();
+        if (await tapSpot(page, touch)) await expect(page.locator('.pay')).toBeVisible();
+        await settle(page, touch);
+        await page.keyboard.press('Escape');
+        await act(page, 'tb-next').click();
+      }
+      expect((await tableOf(page)).state.turnNumber).toBe(seats * 3 + 1);
+    });
+  });
 
-  await act(page, 'tb-roll').click();
-  // the next turn waits until the dice lie still
-  await expect(act(page, 'tb-next')).toHaveAttribute('aria-disabled', 'true');
-  await expect(act(page, 'tb-next')).not.toHaveAttribute('aria-disabled', 'true');
-  const { dice } = await stored(page);
-  const total = (dice?.a ?? 0) + (dice?.b ?? 0);
-  await expect(page.locator('.total')).toHaveText(String(total));
-  if (total !== 7) await expect(page.locator('.glows.on .glow.on').first()).toBeAttached();
-
-  // a development card: its name is only behind the cover
-  await act(page, 'tb-seat-0').click();
-  await act(page, 'tb-cards').click();
-  await expect(page.locator('[role="dialog"]')).toContainText('سلّم الجهاز إلى سارة');
-  await expect(act(page, 'tb-buy')).toHaveCount(0);
-  await act(page, 'tb-reveal').click();
-  await act(page, 'tb-buy').click();
-  await expect(page.locator('[role="dialog"] .card')).toHaveCount(1);
-  await act(page, 'tb-close').click();
-  await act(page, 'tb-seat-0').click();
-  await expect(page.locator('.sheet-seat:visible')).toContainText('بطاقات التطوير1');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.sheet-seat:visible')).toHaveCount(0);
-
-  await act(page, 'tb-next').click();
-  await expect(page.locator('.place.current')).toContainText('فهد');
-  await expect(page.locator('.glows.on')).toHaveCount(0);
-
-  // points are entered by hand; the strip shows them at once
-  await act(page, 'tb-develop').click();
-  for (let i = 0; i < 3; i++) await page.locator('.develop [data-step="vp"] button').last().click();
-  await expect(page.locator('.place.current .score')).toHaveText('3');
-  await act(page, 'tb-seat-2').click();
-  for (let i = 0; i < 5; i++) await page.locator('.develop [data-step="vp"] button').last().click();
-  expect((await stored(page)).seats.map((s) => s.vp)).toEqual([0, 3, 5]);
-  await page.keyboard.press('Escape');
-
-  // only the player on turn may declare the win, and the screen asks first
-  await act(page, 'tb-seat-2').click();
-  await act(page, 'tb-cards').click();
-  await act(page, 'tb-reveal').click();
-  await expect(act(page, 'tb-win')).toHaveCount(0);
-  await act(page, 'tb-close').click();
-  await act(page, 'tb-seat-1').click();
-  await act(page, 'tb-cards').click();
-  await act(page, 'tb-reveal').click();
-  await act(page, 'tb-win').click();
-  await act(page, 'tb-win-yes').click();
-  const places = page.locator('.standings li');
-  await expect(page.locator('.victory .modal-title')).toContainText('فهد');
-  await expect(places).toHaveCount(3);
-  await expect(places.nth(0)).toContainText('فهد');
-  await expect(places.nth(1)).toContainText('نورة');
-
-  // a reload brings back the same closing screen, and the game can go on from it
-  const before = await stored(page);
-  await page.reload();
-  await page.click('#btn-continue-table');
-  await expect(page.locator('.victory .modal-title')).toContainText('فهد');
-  expect(await stored(page)).toEqual(before);
-  await act(page, 'tb-resume').click();
-  await expect(page.locator('.victory')).toHaveCount(0);
-  await expect(act(page, 'tb-roll')).toBeVisible();
-  expect((await stored(page)).closing).toBeUndefined();
+test('a reload in the setup or in a turn brings back the same table', async ({ page }) => {
+  for (const t of [played({ seats: 4 }, 0), played({ seats: 6, mode: 'expansion' }, 9)]) {
+    await page.goto('/?dev=1&still=1');
+    await page.evaluate(() => localStorage.clear());
+    await resume(page, t, '/?dev=1&still=1');
+    await settle(page, false).catch(() => undefined);
+    const before = await tableOf(page);
+    await page.reload();
+    await page.click('#btn-continue-table');
+    await ready(page);
+    expect(await tableOf(page)).toEqual(before);
+    await page.evaluate(() => localStorage.clear());
+  }
 });
 
-test('cities and knights: cards lie open, and the game ends without a winner on request', async ({
-  page,
-}) => {
-  let table = newTable(['سارة', 'فهد', 'نورة', 'خالد'], 'expansion', seeded(4));
-  table = setSeat(table, 1, { boons: ['canal_works', 'envoy'], vp: 6 });
-  // stored by the version before this one: none of the new fields
-  await resume(page, table);
-  await act(page, 'tb-seat-1').click();
-  await act(page, 'tb-cards').click();
-  await expect(act(page, 'tb-reveal')).toHaveCount(0);
-  await expect(page.locator('[role="dialog"] .card:not(.empty-card)')).toHaveCount(2);
-  // off turn a card stays, and the button says why
-  await act(page, 'tb-drop').first().click({ force: true });
-  await expect(page.locator('.toast.show')).toContainText('في دورك فقط');
-  await expect(page.locator('[role="dialog"] .card:not(.empty-card)')).toHaveCount(2);
-  await act(page, 'tb-draw-academy').click();
-  await expect(page.locator('[role="dialog"] .card:not(.empty-card)')).toHaveCount(3);
-  await act(page, 'tb-close').click();
-
-  await act(page, 'tb-raid').click();
-  await expect(page.locator('.sheet-raid')).toBeVisible();
-  await act(page, 'tb-costs').click();
-  await expect(page.locator('.sheet-raid')).toBeHidden();
-  await expect(page.locator('.sheet-costs')).toBeVisible();
-  await act(page, 'tb-reference').click();
-  await act(page, 'tb-ref-academy').click();
-  await expect(page.locator('.ref.academy')).toBeVisible();
-  await act(page, 'tb-panel').click();
-  await expect(page.locator('.sheet-ref')).toBeHidden();
-  await expect(act(page, 'tb-raid')).toBeHidden();
-  await act(page, 'tb-panel').click();
+test('undo takes a piece back, and a correction may put it anywhere', async ({ page }) => {
+  await resume(page, played({ seats: 3 }, 4), '/?dev=1&still=1');
+  await settle(page, false);
+  await expect(act(page, 'tb-undo')).toHaveAttribute('aria-disabled', 'true');
+  const roads = async () => (await tableOf(page)).state.edges.filter((e) => e !== null).length;
+  const n = await roads();
+  await act(page, 'tb-road').click();
+  await tapSpot(page);
+  expect(await roads()).toBe(n + 1);
+  await act(page, 'tb-undo').click();
+  await ready(page);
+  expect(await roads()).toBe(n);
+  await expect(page.locator('.pay')).toBeHidden();
 
   await act(page, 'settings').click();
+  await act(page, 'tb-fix').click();
+  await act(page, 'tb-seat-2').click();
+  await expect(page.locator('.fix-panel h2')).toContainText('نورة');
+  await tapSpot(page);
+  expect(await roads()).toBe(n + 1);
+  await act(page, 'fix-undo').click();
+  await ready(page);
+  expect(await roads()).toBe(n);
+  await act(page, 'fix-done').click();
+  await expect(page.locator('.tiles')).toBeVisible();
+});
+
+test('a win is asked, declared, and taken back; parts of the screen can be hidden', async ({
+  page,
+}) => {
+  let t = played({ seats: 3 }, 4);
+  const { current } = t.state;
+  for (let i = 0; i < 2; i++) t = step(t, { type: 'add_points', player: current, amount: 5 });
+  await resume(page, t, '/?dev=1&still=1');
+  await settle(page, false);
+  await act(page, 'tb-win').click();
+  await act(page, 'tb-win-yes').click();
+  await expect(page.locator('.victory .standings > li')).toHaveCount(3);
+  await act(page, 'tb-resume').click();
+  await ready(page);
+  await expect(page.locator('.victory')).toHaveCount(0);
+  expect(await phase(page)).toBe('main');
+
+  await act(page, 'settings').click();
+  await page.uncheck('#tb-show-log');
   await page.check('#tb-around-around');
-  await expect(page.locator('.tb.around')).toBeAttached();
-  await expect(page.locator('.place.odd').first()).toHaveCSS(
-    'transform',
-    /^matrix\(-1, .*, -1, 0, 0\)$/,
-  );
-  await act(page, 'tb-end').click();
-  await expect(page.locator('.victory .modal-title')).toHaveText('انتهت اللعبة');
-  await expect(page.locator('.standings li').first()).toContainText('فهد');
-  await act(page, 'tb-again').click();
-  await act(page, 'tb-new-yes').click();
-  await expect(act(page, 'tb-start')).toBeVisible();
-  expect(await stored(page)).toBeNull();
-});
-
-test('a change touches the page in place, so nothing loses focus or zoom', async ({ page }) => {
-  await resume(page, newTable(['سارة', 'فهد', 'نورة'], 'expansion', seeded(9)));
-  await page.evaluate(() => {
-    for (const e of document.querySelectorAll('.tb, .tb *')) (e as HTMLElement).dataset['old'] = '';
-  });
-  await page.locator('.tb-board').hover();
-  await page.mouse.wheel(0, -400);
-  const view = () => page.locator('.tb-board .island').getAttribute('style');
-  const zoomed = await view();
-  expect(zoomed).toContain('scale(1.');
-  await act(page, 'tb-roll').focus();
-  await page.keyboard.press('Enter');
-  await expect(act(page, 'tb-next')).toBeFocused();
-  expect(await view()).toBe(zoomed);
-  await expect(act(page, 'tb-next')).not.toHaveAttribute('aria-disabled', 'true');
-  await page.keyboard.press('Enter');
-  await expect(act(page, 'tb-roll')).toBeFocused();
-  // only the dice are new elements, and they go with the turn
-  await expect(page.locator('.tb *:not([data-old])')).toHaveCount(0);
-  await act(page, 'whole-map').click();
-  expect(await view()).toContain('scale(1)');
-});
-
-test('leaving goes back to the menu with the session kept', async ({ page }) => {
-  await resume(page, roll(newTable(['سارة', 'فهد'], 'base', seeded(2)), seeded(3)));
-  await act(page, 'home').click();
-  await expect(page.locator('#btn-continue-table')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(act(page, 'tb-log')).toBeHidden();
+  await expect(page.locator('.opposite .place')).toHaveCount(1);
+  await page.reload();
   await page.click('#btn-continue-table');
-  await expect(act(page, 'tb-next')).toBeVisible();
+  await expect(act(page, 'tb-log')).toBeHidden();
+  await expect(page.locator('.opposite .place')).toHaveCount(1);
+});
+
+test('the screen stays on while a table is open, also after the page was away', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const seen = { asked: 0, held: 0 };
+    const request = () => {
+      seen.asked += 1;
+      seen.held += 1;
+      const lock = {
+        released: false,
+        release: () => {
+          if (!lock.released) seen.held -= 1;
+          lock.released = true;
+          return Promise.resolve();
+        },
+      };
+      Object.assign(window, { __lock: lock });
+      return Promise.resolve(lock);
+    };
+    Object.assign(window, { __awake: seen });
+    Object.defineProperty(navigator, 'wakeLock', { value: { request } });
+  });
+  const awake = () =>
+    page.evaluate(
+      () => (window as unknown as { __awake: { asked: number; held: number } }).__awake,
+    );
+  await resume(page, played({ seats: 3 }, 4), '/?dev=1&still=1');
+  expect(await awake()).toEqual({ asked: 1, held: 1 });
+  // the browser takes it back from a hidden page
+  await page.evaluate(async () => {
+    await (window as unknown as { __lock: { release(): Promise<void> } }).__lock.release();
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(await awake()).toEqual({ asked: 2, held: 1 });
+  await settle(page, false);
+  await act(page, 'home').click();
+  const leave = page.locator('[aria-modal="true"] .btn.primary');
+  if (await leave.isVisible()) await leave.click();
+  await expect(page.locator('.menu')).toBeVisible();
+  expect((await awake()).held).toBe(0);
+});
+
+test('an old or damaged table offers a new one and stops nothing', async ({ page }) => {
+  for (const [key, value] of [
+    ['harborfall.table.v1', '{"seats":[]}'],
+    [TABLE_KEY, '{"v":2'],
+  ] as const) {
+    await page.goto('/?dev=1&still=1');
+    await page.evaluate(
+      ([k, v]) => {
+        localStorage.clear();
+        localStorage.setItem(k as string, v as string);
+      },
+      [key, value],
+    );
+    await page.reload();
+    await expect(page.locator('.notice')).toBeVisible();
+    await act(page, 'tb-start').click();
+    await ready(page);
+    await expect(page.locator('.place')).toHaveCount(4);
+  }
 });

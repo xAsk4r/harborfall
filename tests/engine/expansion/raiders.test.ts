@@ -10,7 +10,7 @@ import {
   type GameState,
 } from '../../../src/engine';
 import { give } from '../helpers';
-import { X, act, build, code, comm, knight, level, xmain, xpatch } from './xhelpers';
+import { X, act, build, code, comm, knight, level, path, xmain, xpatch } from './xhelpers';
 const attack = (s: GameState): { s: GameState; ev: GameEvent[] } => {
   const ev: GameEvent[] = [];
   return { s: resolveAttack(s, ev), ev };
@@ -69,6 +69,25 @@ describe('barbarian attack (SPEC 11.1 rule 7)', () => {
     expect(kinds(s, 1)).toEqual([{ v: 40, kind: 'settlement' }]);
     expect(kinds(s, 2)).toEqual([{ v: 30, kind: 'settlement' }]);
     expect(s.phase).toBe('main');
+  });
+
+  it('4b. a removed city no longer cuts a road: the longest road is counted again', () => {
+    const long = path(xmain(), 0, 0, 6);
+    const other = path(long.s, 2, 53, 5, long.vs);
+    const at = long.vs[3] as number;
+    const cut = build(other.s, at, 1, 'city');
+    const s: GameState = {
+      ...cut,
+      awards: { longestRoad: 2, largestArmy: null },
+      // no settlement piece left to put in its place
+      players: cut.players.map((p, i) =>
+        i === 1 ? { ...p, piecesLeft: { ...p.piecesLeft, settlement: 0 } } : p,
+      ),
+    };
+    const { s: n, ev } = attack(s);
+    expect(n.vertices[at]).toBeNull();
+    expect(n.awards.longestRoad).toBe(0);
+    expect(ev.map((e) => e.type)).toContain('longest_road_changed');
   });
 
   it('5. tied lowest contributors all lose a city', () => {

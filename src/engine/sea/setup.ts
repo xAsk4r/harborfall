@@ -1,17 +1,44 @@
 import { at } from './at';
 import { shuffle } from '../rng';
-import { buildTopology } from '../topology';
+import { PLAYER_COUNT } from '../state';
+import { buildTopology, type Topology } from '../topology';
 import type { Board, HexTile, PlayerId } from '../types';
+import type { SeaMap } from './mapFormat';
 import { SEA_MAPS } from './maps';
 import { producesToken } from './validate';
 import { COMBINED_VP_BONUS, type SeaState } from './types';
 
-/** Board and module state for a new game on `mapId`; `rng` places the hidden contents. */
-export function createSea(
-  mapId: string,
+export interface NewSea {
+  readonly board: Board;
+  readonly robber: number;
+  readonly sea: SeaState;
+  readonly rng: number;
+}
+
+/** The module's state before the first move. */
+export const newSea = (
+  map: SeaMap,
+  topo: Topology,
+  seats: number,
   expansion: boolean,
-  rng: number,
-): { board: Board; robber: number; sea: SeaState; rng: number } {
+): SeaState => ({
+  target: map.target + (expansion ? COMBINED_VP_BONUS : 0),
+  ships: topo.edgeVertices.map((): PlayerId | null => null),
+  pirate: map.pirate,
+  built: [],
+  moved: false,
+  home: Array.from({ length: seats }, () => []),
+  bonus: Array.from({ length: seats }, () => []),
+  hidden: map.hidden,
+  gold: [],
+  resume: 'main',
+  academy: [],
+  robbed: 'robber',
+  roadsOnly: false,
+});
+
+/** Board and module state for a new game on `mapId`; `rng` places the hidden contents. */
+export function createSea(mapId: string, expansion: boolean, rng: number): NewSea {
   const map = SEA_MAPS[mapId];
   if (map === undefined) throw new Error(`unknown map ${mapId}`);
   const topo = buildTopology(map.hexes);
@@ -34,25 +61,10 @@ export function createSea(
     return { type: hb.type, edge, vertices: at(topo.edgeVertices, edge) };
   });
 
-  const none = () => [0, 1, 2, 3].map(() => [] as string[]);
   return {
     board: { hexes, harbors, map: mapId },
     robber: map.robber,
     rng: r2,
-    sea: {
-      target: map.target + (expansion ? COMBINED_VP_BONUS : 0),
-      ships: topo.edgeVertices.map((): PlayerId | null => null),
-      pirate: map.pirate,
-      built: [],
-      moved: false,
-      home: none(),
-      bonus: none(),
-      hidden: map.hidden,
-      gold: [],
-      resume: 'main',
-      academy: [],
-      robbed: 'robber',
-      roadsOnly: false,
-    },
+    sea: newSea(map, topo, PLAYER_COUNT, expansion),
   };
 }

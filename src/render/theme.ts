@@ -82,7 +82,7 @@ export interface Theme {
     readonly pier: number;
     readonly colors: Readonly<Record<HarborType, number>>;
   };
-  /** Six in table mode; computer games use the first `GAME_SEATS`. */
+  /** Up to six at a table; computer games use the first `GAME_SEATS`. */
   readonly players: readonly Seat[];
   readonly robber: { readonly body: number; readonly light: number };
   /** Improvement tracks (expansion): commerce yellow, council blue, academy green. */
@@ -105,8 +105,8 @@ export interface Theme {
     readonly face: number;
     readonly pip: number;
     readonly edge: number;
-    /** Tint of the painted die that opens the city gates. */
-    readonly red: number;
+    /** The die that opens the city gates. */
+    readonly red: { readonly face: number; readonly pip: number; readonly edge: number };
   };
   /** Short-lived lights and marks over the pictures. */
   readonly fx: {
@@ -122,7 +122,7 @@ export interface Theme {
   readonly motion: Motion;
 }
 
-/** Seats in a game against computer players; the painted pieces exist in these colours only. */
+/** Seats in a game against computer players. The pieces of the other two are a file of their own. */
 export const GAME_SEATS = 4;
 
 /** The emblems as paths inside a 40-unit square. */
@@ -158,6 +158,9 @@ const LIT_FILL = 'rgba(255, 226, 130, 0.06)';
 const LIT_GLOW = 'rgba(255, 222, 120, 0.6)';
 const DIE_FACE = 0xfbf3df;
 const DIE_EDGE = 0xb99f72;
+const DIE_RED = 0xc4453b;
+const DIE_RED_EDGE = 0x7c2117;
+const MARK = 0xfff8e6;
 const SEA = 0x2f7092;
 const TRACKS = {
   commerce: { color: 0xd99f22, dark: 0x7d5507, light: 0xf0c55b },
@@ -170,7 +173,7 @@ export const DEFAULT_THEME: Theme = {
     ink: css(INK),
     'ink-soft': '#56432a',
     cream: css(CREAM),
-    mark: '#fff8e6',
+    mark: css(MARK),
     // parchment: things to read
     paper: css(PAPER),
     'paper-hi': css(PAPER_HI),
@@ -219,8 +222,8 @@ export const DEFAULT_THEME: Theme = {
     // dice
     'die-face': css(DIE_FACE),
     'die-edge': css(DIE_EDGE),
-    'die-red': '#c4453b',
-    'die-red-edge': '#7c2117',
+    'die-red': css(DIE_RED),
+    'die-red-edge': css(DIE_RED_EDGE),
     // the board of table mode
     shelf: 'rgba(118, 205, 205, 0.55)',
     foam: 'rgba(240, 252, 247, 0.9)',
@@ -381,7 +384,12 @@ export const DEFAULT_THEME: Theme = {
   tracks: TRACKS,
   commodity: { fabric: 0xb98fd0, ingot: 0x9aa3ad, scroll: 0xe9dcb4 },
   highlight: { color: 0xffd34d, hover: 0xfff3b0 },
-  dice: { face: DIE_FACE, pip: INK, edge: DIE_EDGE, red: 0xff9c8c },
+  dice: {
+    face: DIE_FACE,
+    pip: INK,
+    edge: DIE_EDGE,
+    red: { face: DIE_RED, pip: MARK, edge: DIE_RED_EDGE },
+  },
   rolled: { rim: LIT, halo: LIT_GLOW, fill: LIT_FILL, dim: DIM },
   fx: { white: 0xffffff, glint: 0xfff6dd, asleep: 0xc4c4c4, paper: [LIT, CREAM, 0x2f7a8a] },
   motion: MOTION,
