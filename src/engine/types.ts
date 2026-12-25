@@ -9,7 +9,7 @@ import type {
 } from './expansion/types';
 import type { BoonId } from './expansion/progressCards';
 import type { SeaState } from './sea/types';
-import type { CardCounts, HandCard, TableState } from './table/types';
+import type { CardCounts, Fix, HandCard, TableState } from './table/types';
 
 export const RESOURCES = ['wood', 'brick', 'wool', 'grain', 'ore'] as const;
 export type Resource = (typeof RESOURCES)[number];
@@ -253,6 +253,8 @@ export type Action =
   /** Points of real cards (a landmark, a point card), for any seat at any time. */
   | { readonly type: 'add_points'; readonly player: PlayerId; readonly amount: number }
   | { readonly type: 'declare_win'; readonly player: PlayerId }
+  /** Makes the map match what `player` says happened, at any time. */
+  | { readonly type: 'correct'; readonly player: PlayerId; readonly fix: Fix }
   /** A card whose effect is in the hands only. */
   | { readonly type: 'play_by_hand'; readonly player: PlayerId; readonly card: HandCard };
 
@@ -528,6 +530,7 @@ export type GameEvent =
       /** The seats the card touches. */
       readonly players?: readonly PlayerId[];
     }
+  | { readonly type: 'corrected'; readonly player: PlayerId; readonly fix: Fix }
   | { readonly type: 'points_added'; readonly player: PlayerId; readonly amount: number }
   /** The seat on turn has reached the target: the table is asked, nothing ends. */
   | { readonly type: 'win_ready'; readonly player: PlayerId };

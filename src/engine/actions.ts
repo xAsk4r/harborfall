@@ -7,6 +7,7 @@ import {
   type Track,
 } from './expansion/types';
 import { PLAYER_COUNT } from './state';
+import { parseFix } from './table/correct';
 import { MAX_ADDED_POINTS, isHandCard } from './table/types';
 import { TOPOLOGY, type Topology } from './topology';
 import { isBoonId } from './expansion/deck';
@@ -270,6 +271,11 @@ export function parseAction(
         return bad('amount must be a whole number');
       if (Math.abs(amount) > MAX_ADDED_POINTS) return bad('too many points at once');
       return { ok: true, action: { type: 'add_points', player, amount } };
+    }
+    case 'correct': {
+      const fix = parseFix(raw['fix'], size);
+      if (typeof fix === 'string') return bad(fix);
+      return { ok: true, action: { type: 'correct', player, fix } };
     }
     case 'declare_win':
       return { ok: true, action: { type: 'declare_win', player } };

@@ -1,4 +1,4 @@
-import type { Card } from '../expansion/types';
+import type { Card, KnightLevel, Track } from '../expansion/types';
 
 /** Table mode: friends around one screen. The cards are real, every piece is on the device. */
 export const MIN_SEATS = 2;
@@ -16,6 +16,40 @@ export interface TableOptions {
   /** Four small islands across the water, with ships and the pirate. */
   readonly islands?: boolean;
 }
+
+/** The highest count a correction may set for medals or knights played. */
+export const MAX_COUNT = 20;
+
+/** One correction, made for the acting player's pieces and numbers. */
+export type Fix =
+  | { readonly what: 'road' | 'ship'; readonly edge: number; readonly on: boolean }
+  | {
+      readonly what: 'building';
+      readonly vertex: number;
+      readonly kind: 'settlement' | 'city' | null;
+    }
+  | { readonly what: 'rampart'; readonly vertex: number; readonly on: boolean }
+  /** Level 0 removes the knight. */
+  | {
+      readonly what: 'knight';
+      readonly vertex: number;
+      readonly level: 0 | KnightLevel;
+      readonly active: boolean;
+    }
+  | { readonly what: 'robber' | 'pirate'; readonly hex: number }
+  | { readonly what: 'caravan'; readonly hex: number | null }
+  | { readonly what: 'capital'; readonly track: Track; readonly vertex: number | null }
+  | { readonly what: 'token'; readonly hex: number; readonly token: number }
+  | { readonly what: 'level'; readonly track: Track; readonly level: number }
+  /** `army` counts the knight cards played. */
+  | { readonly what: 'medals' | 'army'; readonly count: number }
+  | { readonly what: 'raiders'; readonly step: number }
+  /** For a tie the map alone cannot settle. */
+  | {
+      readonly what: 'award';
+      readonly award: 'longestRoad' | 'largestArmy';
+      readonly on: boolean;
+    };
 
 /**
  * Present only at a table. Hands stay empty, the bank stays full and the decks stay empty there:

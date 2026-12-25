@@ -1,4 +1,4 @@
-import { changePhase, fail, type StepResult } from '../core';
+import { changePhase, fail, turnPhase, type StepResult } from '../core';
 import { nextInt, rollDie } from '../rng';
 import { TERRAIN_RESOURCE, seatsOf, turnOrder } from '../state';
 import { topologyFor } from '../topology';
@@ -135,7 +135,9 @@ function finishRoll(s: GameState, events: GameEvent[]): GameState {
 
 /** Called when the last pending choice is resolved: carries on with the roll, or back to main. */
 export function continueAfterChoice(s: GameState, events: GameEvent[]): GameState {
-  return X(s).resume === 'production' ? finishRoll(s, events) : changePhase(s, 'main', events);
+  return X(s).resume === 'production'
+    ? finishRoll(s, events)
+    : changePhase(s, turnPhase(s), events);
 }
 
 /** Rolls (or, after Fate Weaver, uses `fixed` number dice), then resolves the omen die first. */

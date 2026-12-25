@@ -103,6 +103,10 @@ export function buyBlock(s: GameState, p: PlayerId): StepResult | null {
   return null;
 }
 
+/** Where play stands once a question is answered: at a table some are asked between turns. */
+export const turnPhase = (s: GameState): 'roll' | 'main' =>
+  s.table !== undefined && s.lastRoll === null ? 'roll' : 'main';
+
 /** A settlement may be placed on an empty vertex with no building on a neighbouring vertex. */
 export function vertexFreeForSettlement(state: GameState, v: number): boolean {
   if (state.vertices[v] !== null) return false;

@@ -1,4 +1,13 @@
-import { affords, bankRatio, buyBlock, changePhase, fail, payBank, type StepResult } from '../core';
+import {
+  affords,
+  bankRatio,
+  buyBlock,
+  changePhase,
+  fail,
+  payBank,
+  turnPhase,
+  type StepResult,
+} from '../core';
 import type { Action, GameEvent, GameState, PlayerId } from '../types';
 import {
   CAPITAL_LEVEL,
@@ -81,9 +90,7 @@ export function placeCapital(s: GameState, a: Of<'place_capital'>): StepResult {
     metropolis: { ...X(s).metropolis, [c.track]: a.vertex },
     choice: null,
   });
-  // a level bought between turns leaves the next player's roll to come
-  const back = s.table !== undefined && s.lastRoll === null ? 'roll' : 'main';
-  return { state: changePhase(next, back, events), events };
+  return { state: changePhase(next, turnPhase(s), events), events };
 }
 
 export function improve(s: GameState, a: Of<'improve'>): StepResult {

@@ -3,6 +3,7 @@ import { changePhase, fail, type StepResult } from '../core';
 import { touchesMine } from '../expansion/cards';
 import { setAt, turnOrder, victoryPoints, victoryTarget } from '../state';
 import type { Action, ActionType, GameEvent, GameState, PlayerId, Terrain } from '../types';
+import { correct } from './correct';
 import type { HandCard, TableState } from './types';
 
 type Of<T extends ActionType> = Extract<Action, { type: T }>;
@@ -35,6 +36,7 @@ const IN_HANDS: ReadonlySet<ActionType> = new Set<ActionType>([
 export function dispatchTable(s: GameState, a: Action): StepResult | undefined {
   switch (a.type) {
     case 'add_points':
+    case 'correct':
     case 'declare_win':
     case 'play_by_hand':
       break;
@@ -47,6 +49,8 @@ export function dispatchTable(s: GameState, a: Action): StepResult | undefined {
   switch (a.type) {
     case 'add_points':
       return addPoints(s, s.table, a);
+    case 'correct':
+      return correct(s, a);
     case 'declare_win':
       return declareWin(s, a);
     case 'play_by_hand':
