@@ -433,17 +433,18 @@ function candidates(s: GameState, p: PlayerId, card: Play['card']): BoonPlay[] {
 /** Progress cards that touch the map: a table may play any of them, the device sees no hand. */
 const MAP_CARDS: readonly BoonId[] = BOONS.filter((b) => !isHandCard(b.id)).map((b) => b.id);
 
-/** Every progress-card play the active player could make now (fate_weaver only before rolling). */
+/** The ways the active player could play `card` now (fate_weaver only before rolling). */
+export function playsOf(s: GameState, p: PlayerId, card: Play['card']): Play[] {
+  if ((card === 'fate_weaver') !== (s.phase === 'roll')) return [];
+  return candidates(s, p, card)
+    .map((c) => ({ type: 'play_boon', player: p, ...c }) as Play)
+    .filter((a) => card === 'fate_weaver' || !('error' in playBoon(s, a))); // it always works
+}
+
+/** Every progress-card play the active player could make now. */
 export function boonPlays(s: GameState, p: PlayerId): Action[] {
-  const out: Action[] = [];
-  for (const card of s.table === undefined ? new Set(boonsOf(s, p)) : MAP_CARDS) {
-    if ((card === 'fate_weaver') !== (s.phase === 'roll')) continue;
-    if (card === 'great_codex' || card === 'royal_charter') continue;
-    for (const c of candidates(s, p, card)) {
-      const a = { type: 'play_boon', player: p, ...c } as Play;
-      // fate_weaver always works; everything else is checked by trying it
-      if (card === 'fate_weaver' || !('error' in playBoon(s, a))) out.push(a);
-    }
-  }
-  return out;
+  const cards = s.table === undefined ? [...new Set(boonsOf(s, p))] : MAP_CARDS;
+  return cards.flatMap((card) =>
+    card === 'great_codex' || card === 'royal_charter' ? [] : playsOf(s, p, card),
+  );
 }
