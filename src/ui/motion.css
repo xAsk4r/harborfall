@@ -1,6 +1,7 @@
 /*
- * Movement of the HUD, dialogs and menu. Everything that moves is opt-in: it needs the page to allow
- * motion (data-motion on <html>, see motion.ts) and the system not to ask for less of it.
+ * Movement of both modes and the menu, in the times, curves and distances of src/render/motion.ts.
+ * Everything that moves is opt-in: it needs the page to allow motion (data-motion on <html>, see
+ * motion.ts) and the system not to ask for less of it.
  * The bars around the board are measured to fit it, so they may fade but never move or scale.
  */
 .hud-fx {
@@ -8,9 +9,15 @@
   inset: 0;
   overflow: hidden;
   z-index: 30;
-}
-.hud > .hud-fx {
   pointer-events: none;
+}
+/* what one person reads, turned towards their side of the table */
+.view {
+  position: absolute;
+  inset: 0;
+}
+.view.flip {
+  transform: rotate(180deg);
 }
 .dice.rolling {
   visibility: hidden;
@@ -28,17 +35,14 @@
   align-items: center;
   gap: 14px;
   padding: 10px 58px;
-  color: #fff;
-  background:
-    linear-gradient(rgba(255, 255, 255, 0.24), transparent 45%, rgba(0, 0, 0, 0.2)), var(--pc);
-  border-block: 4px double var(--gold);
+  color: var(--on);
+  background: var(--fill);
+  border-block: 4px double var(--lit);
   clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 50%, 100% 100%, 0 100%, 24px 50%);
-  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.75);
   will-change: transform, opacity;
 }
-.banner .b-icon {
+.banner > .ico {
   font-size: clamp(26px, 5vw, 40px);
-  line-height: 1;
 }
 .banner .b-text {
   display: flex;
@@ -46,7 +50,7 @@
   line-height: 1.3;
 }
 .banner b {
-  font-size: clamp(26px, 5vw, 42px);
+  font: 400 clamp(28px, 5vw, 46px) / 1.25 var(--display);
 }
 .banner .b-text > span {
   font-size: clamp(15px, 2.6vw, 20px);
@@ -58,25 +62,82 @@
     gap: 10px;
   }
 }
+/* on a big screen it is read from further away */
+.tb + .hud-fx .banner {
+  zoom: var(--k);
+}
+.landfall {
+  position: absolute;
+  inset-block-start: calc(24% + 70px * var(--k));
+  inset-inline: 0;
+  margin-inline: auto;
+  block-size: clamp(120px, 26vh, 320px);
+  filter: drop-shadow(4px 8px 0 var(--cast-piece));
+}
+/* a card someone just laid, large enough to read its name */
+.played {
+  position: absolute;
+  perspective: 700px;
+}
+/* a card on its way to a player, face down */
+.dealt {
+  position: absolute;
+  inline-size: calc(46px * var(--k));
+  block-size: calc(66px * var(--k));
+  margin: calc(-33px * var(--k)) calc(-23px * var(--k));
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: var(--r8);
+}
+/* on its way, and nobody knows what it is yet */
+.coming {
+  visibility: hidden;
+}
+.ring {
+  position: absolute;
+  transform-origin: 0 0;
+  border-radius: calc(var(--r12) * var(--k));
+  box-shadow:
+    0 0 0 calc(4px * var(--k)) var(--brass),
+    0 0 0 calc(6px * var(--k)) var(--ink);
+}
+.fan .slot,
+.card-grid {
+  perspective: 900px;
+}
+.modal-backdrop:has(.tb-cards) {
+  perspective: 1600px;
+}
+/* the back that closes over a private screen before it goes */
+.modal.secret::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  background:
+    url(../assets/art/ui-rose.webp) center / auto min(46%, 300px) no-repeat,
+    var(--timber) url(../assets/art/ui-planks.webp) center / 700px;
+  opacity: 0;
+  pointer-events: none;
+}
 .pulse {
   position: absolute;
   inline-size: 130px;
   block-size: 130px;
   border-radius: 50%;
-  border: 5px solid var(--gold);
-  background: radial-gradient(rgba(255, 211, 77, 0.5), transparent 65%);
+  border: 5px solid var(--lit);
+  background: radial-gradient(var(--lit-glow), transparent 65%);
 }
 .gain {
   position: absolute;
   direction: ltr;
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--gold);
+  font: 400 calc(38px * var(--k)) / 1 var(--display);
+  color: var(--lit);
   text-shadow:
-    0 0 3px #2b2118,
-    0 0 3px #2b2118,
-    0 2px 4px #2b2118;
+    0 0 3px var(--ink),
+    0 0 3px var(--ink),
+    0 2px 4px var(--ink);
 }
 .confetti {
   position: fixed;
@@ -88,144 +149,295 @@
 .leaving {
   pointer-events: none;
 }
+/* the interface stays away, and takes no taps, until the island lies there (openings.ts) */
+.bare > :not(.tb-board, .hud-room) {
+  visibility: hidden;
+}
 
 @media (prefers-reduced-motion: no-preference) {
   :root[data-motion='full'] {
     --mo: 1;
   }
   :root[data-motion='fast'] {
-    --mo: 0.5;
+    --mo: var(--mo-fast);
   }
   :root:is([data-motion='full'], [data-motion='fast']) {
-    /* a damped spring, sampled; browsers without linear() drop the line that uses it */
-    --spring: linear(0, 0.18 7%, 0.62 18%, 0.95 28%, 1.07 38%, 1.08 45%, 1.02 60%, 0.99 74%, 1);
+    /* the sea: it drifts under everything, and gulls beat their wings while they cross */
+    .sea .water {
+      animation: fx-drift var(--ms-drift) var(--ease-drift) infinite;
+    }
+    .flock.up svg {
+      animation: fx-wings var(--ms-wings) var(--ease-glide) infinite alternate;
+    }
+    .flock.up .gull:nth-child(2) svg {
+      animation-delay: calc(-1 * var(--ms-step));
+    }
 
-    /* dialogs: the panel springs in, the picture left behind fades quickly */
+    /* the opening of a game: land, numbers, then the interface (openings.ts) */
+    .opening .coast,
+    .opening .sea-cell {
+      animation: fx-fade var(--ms-tile) var(--ease-arrive) backwards;
+    }
+    .opening .tile {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: fx-tile var(--ms-tile) calc(var(--i) * var(--ms-tiles)) var(--ease-settle)
+        backwards;
+    }
+    .opening :is(.hex-edge, .harbor) {
+      animation: fx-fade var(--ms-tile) var(--ms-tiles) var(--ease-arrive) backwards;
+    }
+    .opening .token {
+      animation: fx-number var(--ms-number) calc(var(--ms-numbersAt) + var(--i) * var(--ms-numbers))
+        var(--ease-settle) backwards;
+    }
+
+    .opening:not(.bare) > :not(.tb-board, .hud-room, .hud-fx) {
+      animation: fx-fade var(--ms-fade) var(--ease-arrive);
+    }
+
+    /* dialogs: the panel comes up and settles, the picture left behind sinks away */
     .modal-backdrop {
-      animation: fx-fade calc(200ms * var(--mo)) ease-out;
+      animation: fx-fade calc(var(--ms-fade) * var(--mo)) var(--ease-arrive);
     }
     .modal-backdrop.swap {
       animation: none;
     }
     .modal {
-      animation: fx-dialog calc(420ms * var(--mo)) var(--spring);
+      animation: fx-dialog calc(var(--ms-dialog) * var(--mo)) var(--ease-settle);
     }
     .modal-backdrop.leaving {
-      animation: fx-leave calc(150ms * var(--mo)) ease-in forwards;
+      animation: fx-leave calc(var(--ms-leave) * var(--mo)) var(--ease-leave) forwards;
     }
     .modal-backdrop.leaving > .modal {
-      animation: fx-sink calc(150ms * var(--mo)) ease-in forwards;
+      animation: fx-sink calc(var(--ms-leave) * var(--mo)) var(--ease-leave) forwards;
+    }
+    /* a private screen turns its back on the table first, and only then fades */
+    .modal-backdrop.leaving:has(.secret) {
+      animation-delay: calc((var(--ms-flip) - var(--ms-leave)) * var(--mo));
+    }
+    .modal-backdrop.leaving > .modal.secret {
+      animation: fx-cover calc(var(--ms-flip) * var(--mo)) linear forwards;
+    }
+    .modal-backdrop.leaving > .modal.secret::after {
+      animation: fx-back calc(var(--ms-flip) * var(--mo)) linear forwards;
     }
 
     /* the bars fade in once; their contents may move */
-    .hud-top,
+    .hud-side,
     .hud-bottom,
-    .hud-tools,
     .hud-costs,
-    .hud-log,
     .hud-choice,
-    .hud-chart,
+    .hud [data-look='open'],
     .boon-warn {
-      animation: fx-fade calc(280ms * var(--mo)) ease-out;
+      animation: fx-fade calc(var(--ms-fade) * var(--mo)) var(--ease-arrive);
     }
-    .log-list li:last-child {
-      animation: fx-line calc(320ms * var(--mo)) ease-out;
-    }
-    .hud-toast {
-      translate: 0 14px;
+    /* the sheets of table mode lie on the map, which never moves for them: they slide in from the side
+       of their buttons, or from below on a phone */
+    .tb [data-slot] {
+      --way: var(--go-sheet) 0;
       transition:
-        opacity calc(200ms * var(--mo)),
-        translate calc(360ms * var(--mo)) var(--spring);
+        opacity calc(var(--ms-leave) * var(--mo)) var(--ease-leave),
+        translate calc(var(--ms-leave) * var(--mo)) var(--ease-leave),
+        display calc(var(--ms-leave) * var(--mo)) allow-discrete;
     }
-    .hud-toast.show {
+    .tb [data-slot='bottom'] {
+      --way: 0 var(--go-sheet);
+    }
+    .tb [data-slot][hidden] {
+      opacity: 0;
+      translate: var(--way);
+      pointer-events: none;
+    }
+    .tb [data-look='open'] {
+      animation: fx-sheet calc(var(--ms-sheet) * var(--mo)) var(--ease-arrive);
+    }
+    .tb .result {
+      transition:
+        opacity calc(var(--ms-leave) * var(--mo)),
+        visibility calc(var(--ms-leave) * var(--mo));
+    }
+    .tb .result.out {
+      opacity: 0;
+    }
+
+    /* whose turn it is: the place rises, and its ring lights when the travelling one arrives */
+    .place {
+      transition:
+        translate calc(var(--ms-slide) * var(--mo)) var(--ease-settle),
+        scale var(--ms-answer) var(--ease-settle);
+    }
+    .place:active {
+      scale: 0.96;
+      transition-duration: var(--ms-press);
+    }
+    .place.current::before {
+      transition: opacity calc(var(--ms-step) * var(--mo))
+        calc((var(--ms-slide) - var(--ms-step)) * var(--mo));
+    }
+
+    /* the roll on the land: what pays lights up and its number hops, the rest steps back */
+    .dims,
+    .glows {
+      transition: opacity calc(var(--ms-fade) * var(--mo)) var(--ease-arrive);
+      will-change: opacity;
+    }
+    /* painted once and then only moved; a map that is zoomed in is painted sharp instead */
+    .tb-board:not(.zoomed) .island {
+      will-change: transform;
+    }
+    .token.on {
+      animation: fx-hop calc(var(--ms-pulse) * var(--mo)) var(--ease-glide);
+    }
+
+    /* the longship on the sea road, and the same step on the small discs */
+    .scene .course {
+      transition: translate calc(var(--ms-advance) * var(--mo)) var(--ease-glide);
+    }
+    .steps .now {
+      animation: fx-fade calc(var(--ms-line) * var(--mo)) var(--ease-arrive);
+    }
+    .card > :is(.face, .text, .name) {
+      transition: opacity calc(var(--ms-line) * var(--mo));
+    }
+
+    .log-list li:first-child {
+      animation: fx-line calc(var(--ms-line) * var(--mo)) var(--ease-arrive);
+    }
+    .toast {
+      translate: 0 calc(-1 * var(--go-sheet));
+      transition:
+        opacity calc(var(--ms-leave) * var(--mo)),
+        visibility calc(var(--ms-leave) * var(--mo)),
+        translate calc(var(--ms-line) * var(--mo)) var(--ease-settle);
+    }
+    .toast.show {
       translate: 0 0;
     }
 
-    /* buttons give way under the finger and spring back */
+    /* buttons give way under the finger and come back; a card lifts under the pointer */
     .btn,
     .tab,
-    .modal-x {
+    .modal-x,
+    .fan .card {
       transition:
-        scale 140ms ease-out,
-        translate 140ms ease-out,
-        filter 140ms ease-out;
+        scale var(--ms-answer) var(--ease-settle),
+        translate var(--ms-answer) var(--ease-settle);
     }
-    .btn:hover:not(:disabled) {
-      translate: 0 -1px;
+    .btn:hover:not(:disabled, [aria-disabled='true']) {
+      translate: 0 calc(-1 * var(--go-press));
     }
-    .btn:active:not(:disabled),
+    .btn:active:not(:disabled, [aria-disabled='true']),
     .tab:active,
     .modal-x:active {
-      translate: 0 1px;
+      translate: 0 var(--go-press);
       scale: 0.95;
-      transition-duration: 50ms;
+      transition-duration: var(--ms-press);
     }
 
     /* the one button the game is waiting for: only a halo breathes, the button stays put */
-    .btn[data-act='roll'] {
+    .btn:is([data-act='roll'], [data-act='tb-roll']) {
       position: relative;
     }
-    .btn[data-act='roll']:not(:disabled)::after {
+    .btn:is([data-act='roll'], [data-act='tb-roll']):not([aria-disabled='true'])::after {
       content: '';
       position: absolute;
       inset: -4px;
       border-radius: 11px;
-      box-shadow: 0 0 14px 4px var(--gold);
+      box-shadow: 0 0 14px 4px var(--lit);
       opacity: 0;
       pointer-events: none;
-      animation: fx-breathe 1.5s ease-in-out infinite alternate;
+      animation: fx-breathe var(--ms-breathe) var(--ease-glide) infinite alternate;
     }
 
-    /* the final table counts up */
+    /* the final table counts up, from the last place to the first */
+    .victory .standings li {
+      animation: fx-line calc(var(--ms-line) * var(--mo)) var(--ease-arrive) backwards;
+      animation-delay: calc(3 * var(--ms-step) * var(--mo));
+    }
+    .victory .standings li:nth-last-child(1) {
+      animation-delay: var(--ms-now);
+    }
+    .victory .standings li:nth-last-child(2) {
+      animation-delay: calc(var(--ms-step) * var(--mo));
+    }
+    .victory .standings li:nth-last-child(3) {
+      animation-delay: calc(2 * var(--ms-step) * var(--mo));
+    }
     .victory .stats tbody tr {
-      animation: fx-line calc(420ms * var(--mo)) ease-out backwards;
+      animation: fx-line calc(var(--ms-line) * var(--mo)) var(--ease-arrive) backwards;
     }
     .victory .stats tbody tr:nth-child(2) {
-      animation-delay: calc(90ms * var(--mo));
+      animation-delay: calc(var(--ms-step) * var(--mo));
     }
     .victory .stats tbody tr:nth-child(3) {
-      animation-delay: calc(180ms * var(--mo));
+      animation-delay: calc(2 * var(--ms-step) * var(--mo));
     }
     .victory .stats tbody tr:nth-child(n + 4) {
-      animation-delay: calc(270ms * var(--mo));
+      animation-delay: calc(3 * var(--ms-step) * var(--mo));
     }
     .victory .rolls .bar::before {
       transform-origin: bottom;
-      animation: fx-grow calc(700ms * var(--mo)) calc(250ms * var(--mo)) ease-out backwards;
+      animation: fx-grow calc(var(--ms-pulse) * var(--mo)) calc(var(--ms-line) * var(--mo))
+        var(--ease-arrive) backwards;
     }
 
-    /* menu: the island puts itself together */
-    .menu .hx {
-      animation: fx-tile 460ms var(--spring) backwards;
+    /* the first look at the menu: the island puts itself together */
+    .menu.first .tile {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: fx-tile var(--ms-tile) calc(0.5 * var(--i) * var(--ms-tiles)) var(--ease-settle)
+        backwards;
     }
-    .menu .hx1,
-    .menu .hx4 {
-      animation-delay: 80ms;
+    .menu.first .sail {
+      animation: fx-fade var(--ms-tile) var(--ms-step) var(--ease-arrive) backwards;
     }
-    .menu .hx2,
-    .menu .hx5 {
-      animation-delay: 140ms;
+    .menu.first :is(.title-line, .menu-form) {
+      animation: fx-rise var(--ms-screen) var(--ease-arrive);
     }
-    .menu .hx3,
-    .menu .hx6 {
-      animation-delay: 200ms;
+    /* another way to play, or the maps: that part of the sheet unrolls */
+    .unroll {
+      animation: fx-unroll var(--ms-sheet) var(--ease-arrive);
     }
-    .menu .title-line {
-      animation: fx-rise 420ms ease-out;
-    }
-    .menu-form,
-    .continue {
-      animation: fx-rise 360ms ease-out;
-    }
-    #maps:not([hidden]) .choice {
-      animation: fx-fade 260ms ease-out;
+    .actions.unroll {
+      animation-name: fx-fade;
     }
   }
 }
 
+/*
+ * Only the separate properties: `transform` belongs to the layout, which turns the sheets and the
+ * places of players across the table with it.
+ */
 @keyframes fx-fade {
   from {
     opacity: 0;
+  }
+}
+@keyframes fx-drift {
+  to {
+    translate: var(--go-drift) calc(0.5 * var(--go-drift));
+  }
+}
+@keyframes fx-wings {
+  from {
+    scale: 1 0.75;
+  }
+  to {
+    scale: 1 1.2;
+  }
+}
+/* a parchment comes down from its upper edge */
+@keyframes fx-unroll {
+  from {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--go-sheet));
+  }
+}
+@keyframes fx-number {
+  from {
+    opacity: 0;
+    scale: 1.7;
   }
 }
 @keyframes fx-leave {
@@ -235,36 +447,76 @@
 }
 @keyframes fx-sink {
   to {
-    transform: translateY(10px) scale(0.97);
+    translate: 0 var(--go-sink);
+    scale: 0.97;
+  }
+}
+@keyframes fx-sheet {
+  from {
+    opacity: 0;
+    translate: var(--way);
+  }
+}
+@keyframes fx-hop {
+  40% {
+    translate: 0 calc(-1 * var(--go-sheet));
+    scale: 1.18;
+  }
+}
+/* away to its edge, back with the other side up, and there it stays */
+@keyframes fx-cover {
+  29% {
+    rotate: y 90deg;
+    animation-timing-function: step-end;
+  }
+  29.1% {
+    rotate: y -90deg;
+    animation-timing-function: linear;
+  }
+  58%,
+  to {
+    rotate: y 0deg;
+  }
+}
+@keyframes fx-back {
+  29% {
+    opacity: 0;
+    animation-timing-function: step-end;
+  }
+  29.1%,
+  to {
+    opacity: 1;
   }
 }
 @keyframes fx-dialog {
   from {
     opacity: 0;
-    transform: translateY(30px) scale(0.86);
+    translate: 0 var(--go-dialog);
+    scale: 0.9;
   }
 }
 @keyframes fx-line {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    translate: 0 var(--go-line);
   }
 }
 @keyframes fx-rise {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    translate: 0 var(--go-rise);
   }
 }
 @keyframes fx-tile {
   from {
     opacity: 0;
-    transform: translateY(-40px) scale(0.4);
+    translate: 0 calc(-1 * var(--go-tile));
+    scale: 0.4;
   }
 }
 @keyframes fx-grow {
   from {
-    transform: scaleY(0);
+    scale: 1 0;
   }
 }
 @keyframes fx-breathe {
@@ -273,7 +525,72 @@
   }
 }
 
-/* less motion also stops what hud.css moves by itself: card lift, toast, raid, longship */
+/*
+ * From screen to screen (screens.ts). The sea is the page itself and never stops; the island keeps its
+ * place in the player's eye, and the rest comes from where the player goes.
+ */
+:root[data-going] #app {
+  view-transition-name: screen;
+}
+@media (min-width: 701px) and (orientation: landscape) {
+  :root[data-going] :is(.hero, .tb-board) > .island {
+    view-transition-name: isle;
+  }
+}
+:root[data-going] :is(.ui-ship-red, .loading img) {
+  view-transition-name: ship;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: calc(var(--ms-screen) * var(--mo));
+  animation-timing-function: var(--ease-glide);
+}
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: inherit;
+  animation-timing-function: var(--ease-glide);
+}
+::view-transition-old(isle),
+::view-transition-new(isle) {
+  block-size: 100%;
+  object-fit: contain;
+}
+:root[data-going='in']::view-transition-old(screen),
+:root[data-going='out']::view-transition-new(screen) {
+  --near: 1.06;
+}
+:root[data-going='in']::view-transition-new(screen),
+:root[data-going='out']::view-transition-old(screen) {
+  --near: 0.95;
+}
+:root::view-transition-old(screen) {
+  animation-name: fx-go;
+}
+:root::view-transition-new(screen) {
+  animation-name: fx-come;
+}
+@keyframes fx-go {
+  to {
+    opacity: 0;
+    scale: var(--near);
+  }
+}
+@keyframes fx-come {
+  from {
+    opacity: 0;
+    scale: var(--near);
+  }
+}
+
+/* less motion also stops what other sheets move by themselves: card lift, raid, longship */
 :root[data-motion='off'] *,
 :root[data-motion='off'] *::before,
 :root[data-motion='off'] *::after {

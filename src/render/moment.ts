@@ -1,4 +1,4 @@
-import type { GameEvent, PlayerId } from '../engine';
+import type { BoonId, DevCard, GameEvent, PlayerId } from '../engine';
 
 /**
  * A beat of the event playback that the HUD may answer (banner, pulse, dice reveal). Ids only: the
@@ -11,6 +11,8 @@ export type Moment =
   | { readonly kind: 'turn'; readonly player: PlayerId }
   | { readonly kind: 'route'; readonly player: PlayerId }
   | { readonly kind: 'army'; readonly player: PlayerId }
+  /** Someone laid a card: everyone may read it. */
+  | { readonly kind: 'played'; readonly player: PlayerId; readonly card: DevCard | BoonId }
   /** A flying card reached someone's hand or the bank. */
   | { readonly kind: 'arrive'; readonly who: PlayerId | 'bank' };
 
@@ -23,6 +25,9 @@ export function momentOf(e: GameEvent): Moment | null {
       return e.holder === null ? null : { kind: 'route', player: e.holder };
     case 'largest_army_changed':
       return e.holder === null ? null : { kind: 'army', player: e.holder };
+    case 'dev_card_played':
+    case 'boon_played':
+      return { kind: 'played', player: e.player, card: e.card };
     default:
       return null;
   }

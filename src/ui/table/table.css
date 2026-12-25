@@ -1,381 +1,1000 @@
-.tb,
-.tb-setup {
+/*
+ * Where the pieces of table mode stand. Colours and materials are in parts.css. The map fills the
+ * window; `--top` and `--low` are what the controls take from it at the edges. On a big screen all
+ * controls grow by `--k` (parts.css), so people around the table can read them.
+ */
+.tb {
+  --edge: 18px;
+  --col: 78px;
+  --dock-h: 60px;
+  --dock-b: 14px;
+  --top: 14px;
+  --low: calc(var(--dock-b) + var(--dock-h) + 16px);
+  position: relative;
+  block-size: 100dvh;
+  overflow: hidden;
+}
+
+.tb :is(.util, .side, .dock, .status, .far, .whole, [data-slot]) {
+  zoom: var(--k);
+}
+
+/* the map */
+.tb-board {
+  /* room for the controls, at the size they have on this screen */
+  --t: calc(var(--top) * var(--k));
+  --l: calc(var(--low) * var(--k));
+  --e: calc(var(--edge) * var(--k));
+  --tools: calc(60px * var(--k));
   position: absolute;
   inset: 0;
-  overflow: auto;
-}
-.tb-setup {
-  position: relative;
-  inset: auto;
-  max-inline-size: 520px;
-  max-block-size: calc(100% - 24px);
-  margin: 12px auto;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.tb-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.tb-name {
-  border-inline-start: 10px solid var(--c);
-}
-.tb {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 6px;
-}
-.tb-seats {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-}
-.tb-seat {
-  flex: 1;
-  max-inline-size: 220px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  min-block-size: 56px;
-  padding: 6px 12px;
-  font: inherit;
-  font-size: 18px;
-  color: var(--ink);
-  background: var(--paper);
-  border: 3px solid var(--c);
-  border-block-end-width: 10px;
-  border-radius: 12px;
-  cursor: pointer;
-}
-.tb-seat.flip {
-  transform: rotate(180deg);
-}
-.tb-seat.current {
-  box-shadow: 0 0 0 4px var(--gold);
-}
-.tb-seat-roll {
-  min-inline-size: 2ch;
-  font-size: 30px;
-  font-weight: 700;
-}
-.tb-mid {
-  position: relative;
-  flex: 1;
-  min-block-size: 0;
-  display: flex;
-  gap: 8px;
-}
-.tb-board svg {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-}
-.tb-board {
-  flex: 1;
-  min-inline-size: 0;
-  block-size: 100%;
-  overflow: hidden;
   touch-action: none;
-  user-select: none;
-  background: radial-gradient(circle at 50% 45%, #2f7ba6, #1c4f72 75%);
-  border: 6px solid var(--wood-dark);
-  border-radius: 18px;
-  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.4);
 }
 .tb-board.zoomed {
   cursor: grab;
 }
-.tb-shore {
-  fill: none;
-  stroke: #f1ddab;
-  stroke-width: 3;
-}
-.tb-hot {
-  fill: rgba(255, 221, 90, 0.22);
-  stroke: var(--gold);
-  stroke-width: 6;
-  animation: tb-hot 0.9s ease-in-out 3;
-}
-@keyframes tb-hot {
-  50% {
-    fill: rgba(255, 221, 90, 0.55);
-  }
-}
-.tb-shadow {
-  fill: rgba(0, 0, 0, 0.35);
-}
-.tb-disc {
-  stroke: #b9a57c;
-  stroke-width: 2;
-}
-.tb-inner {
-  fill: none;
-  stroke: #b9a57c;
-  stroke-opacity: 0.5;
-}
-.tb-num {
-  text-anchor: middle;
-  font-family: Cambria, 'Times New Roman', serif;
-  font-size: 23px;
-  font-weight: 700;
-  fill: #2b2118;
-}
-.tb-pip {
-  fill: #2b2118;
-}
-.tb-token.hot .tb-num,
-.tb-token.hot .tb-pip {
-  fill: #b3261e;
-}
-.tb-sign {
-  fill: var(--paper);
-  stroke: #6b4428;
-  stroke-width: 3;
-}
-.tb-ratio {
-  text-anchor: middle;
-  font-size: 12px;
-  font-weight: 700;
-  fill: #2b2118;
-}
-.tb-pier {
-  stroke: #6b4428;
-  stroke-width: 6;
-  stroke-linecap: round;
-}
-.tb-dice {
-  inline-size: 230px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  padding: 12px;
-  text-align: center;
-}
-.tb-turn {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-}
-.tb-faces {
-  display: flex;
-  gap: 10px;
-  direction: ltr;
-}
-.tb-faces .die {
-  display: grid;
-  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
-  place-items: center;
-  inline-size: 62px;
-  block-size: 62px;
-  padding: 7px;
-  background: linear-gradient(145deg, #fffaf0, #e8dcc0);
-  border: 1px solid #cfc3a6;
-  border-radius: 14px;
-  box-shadow:
-    3px 6px 10px rgba(0, 0, 0, 0.45),
-    inset -3px -4px 0 rgba(0, 0, 0, 0.12);
-}
-.tb-faces i {
-  inline-size: 11px;
-  block-size: 11px;
-  border-radius: 50%;
-  background: #2b2118;
-}
-.tb-faces .die.red {
-  background: linear-gradient(145deg, #d9564c, #9e241c);
-  border-color: #7d1b15;
-}
-.tb-faces .die.red i {
-  background: #fff6e0;
-}
-.tb-faces .die.omen {
-  grid-template: 1fr / 1fr;
-}
-.omen img {
-  inline-size: 100%;
-}
-.omen b {
-  inline-size: 34px;
-  block-size: 40px;
-  border-radius: 18px 18px 2px 2px;
-  border: 3px solid #2b2118;
-}
-.omen.commerce b {
-  background: #d9a520;
-}
-.omen.council b {
-  background: #2f5f9e;
-}
-.omen.academy b {
-  background: #3f7a3a;
-}
-.tb-rolling .tb-faces .die {
-  animation: tb-tumble 0.8s cubic-bezier(0.3, 0.7, 0.4, 1);
-}
-.tb-rolling .tb-faces .die:nth-child(2) {
-  animation-delay: 0.08s;
-}
-@keyframes tb-tumble {
-  0% {
-    transform: translateY(-90px) rotate(-300deg) scale(0.6);
-    opacity: 0;
-  }
-  55% {
-    transform: translateY(0) rotate(20deg);
-    opacity: 1;
-  }
-  75% {
-    transform: translateY(-16px) rotate(-8deg);
-  }
-  100% {
-    transform: none;
-  }
-}
-.tb-raid {
-  position: relative;
-  inline-size: 100%;
-  max-inline-size: 240px;
-}
-.tb-raid .scene {
-  display: block;
-  inline-size: 100%;
-  border-radius: 8px;
-}
-.tb-raid .ship {
+.tb-board .island {
   position: absolute;
-  inline-size: 17%;
-  transform: translate(-50%, -65%);
-  transition:
-    left 0.7s,
-    top 0.7s;
+  inset: var(--t) calc(var(--e) + var(--tools)) var(--l) var(--e);
+  inline-size: calc(100% - 2 * var(--e) - var(--tools));
+  block-size: calc(100% - var(--t) - var(--l));
+  /* zooming scales about the middle of the frame, not of the drawing */
+  transform-origin: calc(50% + var(--tools) / 2) calc(50% + (var(--l) - var(--t)) / 2);
 }
-.modal.tb-private.flip {
-  transform: rotate(180deg);
+/* a map of many hexes is drawn small, so its numbers and signs take more of it */
+.tb .island.many {
+  --token-size: 1.2;
+  --sign-size: 1.35;
 }
-.tb-private .tb-step {
-  display: flex;
-  align-items: center;
+.tb .whole {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline: 0;
+  z-index: 1;
+  inline-size: fit-content;
+  margin-inline: auto;
+}
+
+/* the edges */
+.tb .util {
+  position: absolute;
+  left: var(--edge);
+  top: 14px;
+}
+.tb .side {
+  position: absolute;
+  right: var(--edge);
+  top: 14px;
+  display: grid;
   gap: 10px;
-  margin-block: 4px;
+  inline-size: var(--col);
 }
-.tb-private .tb-step b {
-  flex: 1;
+.side-btn {
+  position: relative;
+  flex-direction: column;
+  gap: 1px;
+  min-block-size: 62px;
+  padding: 7px 4px 6px;
+  font-size: var(--fs-small);
 }
-.tb-private output {
-  min-inline-size: 2ch;
-  text-align: center;
-  font-size: 20px;
+.side-btn .ico {
+  inline-size: 28px;
+  block-size: 28px;
 }
-.tb-card {
-  margin-block: 8px;
-  padding: 8px 10px;
-  border: 2px solid var(--wood);
+.side-btn .badge {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  padding: 1px 6px;
+  font-size: var(--fs-small);
+  color: var(--ink);
+  text-shadow: none;
+  background: var(--paper-hi);
+  border: 1.5px solid var(--ink);
   border-radius: 10px;
 }
-.tb-card p {
-  margin: 4px 0;
+.side-btn.danger .badge {
+  color: var(--mark);
+  background: var(--bad);
+}
+
+/* the strip of players, the dice and the next step */
+.tb .dock {
+  position: absolute;
+  inset-inline: var(--edge);
+  bottom: var(--dock-b);
+  display: flex;
+  align-items: stretch;
+  gap: var(--s12);
+  block-size: var(--dock-h);
+}
+.places {
+  display: flex;
+  flex: 1;
+  gap: var(--s12);
+  min-inline-size: 0;
+}
+.place {
+  --seal: 38px;
+  position: relative;
+  display: flex;
+  flex: 0 1 172px;
+  align-items: center;
+  gap: 9px;
+  min-inline-size: 44px;
+  padding: 4px 11px;
+  font: 700 20px/1.4 var(--text);
+  color: var(--on);
+  background: var(--fill);
+  border: 2px solid var(--ink);
+  border-radius: var(--r12);
+  box-shadow: var(--depth-2);
+  cursor: pointer;
+}
+.place .who {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.place .score {
+  position: absolute;
+  top: -18px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  min-inline-size: 42px;
+  block-size: 38px;
+  padding: 1px 8px 0;
+  font: 400 28px/1 var(--display);
+  color: var(--ink);
+  background: var(--paper-hi);
+  border: 2px solid var(--ink);
+  border-radius: 19px;
+}
+.place .got {
+  position: absolute;
+  top: -14px;
+  right: 9px;
+  display: grid;
+  place-items: center;
+  inline-size: 27px;
+  block-size: 27px;
   font-size: 14px;
+  color: var(--brass-ink);
+  background: var(--brass);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
 }
-.tb-card.used {
-  opacity: 0.55;
-}
-@media (max-width: 800px) {
-  .tb-mid {
-    flex-direction: column;
-  }
-  .tb-board {
-    block-size: auto;
-    min-block-size: 0;
-  }
-  .tb-raid {
-    max-inline-size: 150px;
-  }
-  .tb-dice {
-    inline-size: auto;
-    justify-content: flex-start;
-    gap: 4px;
-    padding: 8px;
-  }
-  .tb-faces .die {
-    inline-size: 46px;
-    block-size: 46px;
-    font-size: 26px;
-  }
-  .tb-note {
-    margin: 0;
-    font-size: 14px;
-  }
-  .tb-seats {
-    flex-wrap: wrap;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tb-rolling .tb-faces .die,
-  .tb-hot {
-    animation: none;
-  }
-}
-.tb-hide {
-  position: absolute;
-  inset-block-start: 6px;
-  inset-inline-start: 6px;
-}
-/* panel hidden: only the roll / next button stays, floating over the board */
-.tb-dice.mini {
-  position: absolute;
-  inset-block-end: 8px;
-  inset-inline: 0;
-  margin-inline: auto;
-  inline-size: max-content;
-  padding: 6px;
-}
-.tb-dice.mini > :not(.big, .tb-faces, .tb-total) {
+.place .got[hidden] {
   display: none;
 }
-.tb-total {
-  font-size: 56px;
-  line-height: 1;
+/* the ring of the player on turn; between two turns it travels (`.ring`, motion.css) */
+.place::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  box-shadow:
+    0 0 0 4px var(--brass),
+    0 0 0 6px var(--ink);
+  opacity: 0;
+  pointer-events: none;
+}
+.place.current::before {
+  opacity: 1;
+}
+.place.current {
+  box-shadow: var(--depth-3);
+  translate: 0 calc(-1 * var(--go-lift));
+}
+.place.picked {
+  box-shadow:
+    0 0 0 3px var(--cream),
+    0 0 0 6px var(--focus);
+}
+.place:focus-visible {
+  outline: 3px solid transparent;
+  box-shadow:
+    0 0 0 3px var(--cream),
+    0 0 0 6px var(--focus);
+}
+.tb .grow {
+  flex: none;
+  inline-size: var(--col);
+  min-block-size: 0;
+}
+.tb .result {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s12);
+}
+/* its room stays, so nothing beside it jumps when a turn ends */
+.tb .result.out {
+  visibility: hidden;
+}
+.tb .total,
+.tb .far {
+  min-inline-size: 48px;
+  font: 400 58px/1 var(--display);
+  color: var(--cream);
+  text-align: center;
+  /* a big number straight on the sea needs an edge */
+  text-shadow:
+    0 2px 0 var(--ink),
+    2px 0 0 var(--ink),
+    -2px 0 0 var(--ink),
+    0 -2px 0 var(--ink);
+}
+.tb .dice {
+  --die: 50px;
+  gap: 6px;
+  min-inline-size: calc(var(--n) * (var(--die) + 6px) - 6px);
+  min-block-size: var(--die);
+}
+.tb .btn.main {
+  flex: none;
+  inline-size: 184px;
+  min-block-size: 0;
+}
+.tb .status {
+  position: absolute;
+  left: var(--edge);
+  bottom: calc(var(--dock-b) + var(--dock-h) + 14px);
+  display: grid;
+  max-inline-size: 270px;
+  margin: 0;
+  padding: 7px 14px;
+  font-size: 15px;
+  line-height: 1.4;
+  border-inline-start: 9px solid var(--c);
+}
+.tb .status b {
+  font-size: 21px;
+}
+.tb .far {
+  position: absolute;
+  top: 78px;
+  left: var(--edge);
+  display: none;
+  transform: rotate(180deg);
+}
+.tb .rolling .total {
+  visibility: hidden;
+}
+/* a die on its way: the shadow keeps to the ground while the die is in the air (dice.ts) */
+.thrown {
+  position: relative;
+  display: block;
+}
+.thrown .spin {
+  position: relative;
+  display: block;
+}
+.thrown .shade {
+  position: absolute;
+  inset: 22% -8% -14%;
+  background: radial-gradient(closest-side, var(--ink), transparent);
+  opacity: 0;
+}
+
+/* sheets: beside the side buttons, over open sea */
+.tb [data-slot] {
+  position: absolute;
+  right: calc(var(--edge) + var(--col) + 10px);
+  z-index: 3;
+  display: grid;
+  align-content: start;
+  gap: var(--s8);
+  inline-size: 268px;
+  max-block-size: calc(100% - var(--low) - 14px);
+  padding: 11px 13px 13px;
+  overflow: auto;
+}
+.tb [data-slot][hidden] {
+  display: none;
+}
+.tb [data-slot='side-top'] {
+  top: 14px;
+}
+.tb [data-slot='side-bottom'] {
+  bottom: calc(var(--dock-b) + var(--dock-h) + 30px);
+}
+.panel-head {
+  --seal: 36px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.panel-head h2 {
+  flex: 1;
+  min-inline-size: 0;
+  font: 800 17px/1.4 var(--text);
+  overflow-wrap: anywhere;
+}
+.panel-head .field {
+  flex: 1;
+  inline-size: 0;
+}
+.tb [data-slot] p,
+.tb [data-slot] ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb [data-slot] h3 {
+  font: 800 16px/1.4 var(--text);
+}
+.sheet-raid .scene {
+  block-size: 128px;
+}
+.sheet-raid .steps {
+  inline-size: 100%;
+  justify-content: space-between;
+}
+.sheet-raid .note {
+  font-weight: 700;
+  text-align: center;
+}
+.sheet-seat {
+  border-block-start: 6px solid var(--c);
+}
+.sheet-seat .row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-block-size: 46px;
+  border-block-start: 1px solid var(--paper-lo);
+}
+.sheet-seat .row > :last-child {
+  margin-inline-start: auto;
+}
+.sheet-seat .track-pic {
+  inline-size: 34px;
+  block-size: 34px;
+}
+.big-n {
+  font: 400 26px/1 var(--display);
+}
+.track-text {
+  display: grid;
+  gap: var(--s4);
+}
+.cost-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 32px;
+  font-size: 14px;
+  border-block-start: 1px solid var(--paper-lo);
+}
+.cost-list .goods {
+  inline-size: 22px;
+  block-size: 22px;
+}
+.trio {
+  display: flex;
+  justify-content: space-between;
+}
+.trio li {
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  font-size: 14px;
+}
+.rule {
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.tb .sheet-ref {
+  inline-size: 530px;
+}
+.sheet-ref .panel-head h2 {
+  flex: none;
+}
+.sheet-ref .tabs {
+  flex: 1;
+  border: 0;
+}
+.sheet-ref .tab {
+  color: var(--td);
+  border-block-end: 2px solid var(--paper-line);
+  border-radius: 7px;
+}
+.sheet-ref .tab[aria-selected='true'] {
   color: var(--ink);
+  border-color: var(--ink);
 }
-.tb-total.seven {
-  color: #b3261e;
+.ref {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 18px;
 }
-.tb-rolling .tb-total {
-  animation: tb-reveal 0.9s ease-out;
+.ref[hidden] {
+  display: none;
 }
-@keyframes tb-reveal {
-  0%,
-  70% {
-    opacity: 0;
-    transform: scale(0.4);
+.ref li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  column-gap: var(--s8);
+  min-block-size: 76px;
+  padding-block: 7px;
+  border-block-start: 1px solid var(--paper-lo);
+}
+.ref li h3 {
+  color: var(--td);
+}
+.ref p {
+  grid-column: 1 / 3;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+/* the cards of one player */
+.modal.tb-cards {
+  inline-size: min(900px, 100%);
+  border-block-start: 9px solid var(--c);
+}
+.modal.tb-cards:has(.lead) {
+  inline-size: min(460px, 100%);
+}
+.tb-cards .modal-body {
+  position: relative;
+}
+.tb-cards .modal-head {
+  --seal: 48px;
+}
+.tb-cards .modal-title {
+  font-size: 28px;
+}
+.tb-cards .held {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s8);
+  font: 800 20px/1.4 var(--text);
+}
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s16);
+}
+/* the place where the first card will lie */
+.card-grid:empty::before {
+  content: '';
+  min-block-size: 260px;
+  background: var(--slot);
+  border: 2px dashed var(--paper-line);
+  border-radius: var(--r8);
+}
+.tb-cards .card .btn {
+  align-self: stretch;
+  padding-inline: var(--s8);
+  font-size: 14px;
+}
+.draws {
+  display: flex;
+  gap: var(--s12);
+}
+.draws .btn {
+  flex: 1;
+  padding-inline: var(--s8);
+}
+.draws .goods {
+  flex: none;
+  inline-size: 24px;
+  block-size: 24px;
+  filter: drop-shadow(0 0 1px var(--paper-hi)) drop-shadow(0 0 1px var(--paper-hi));
+}
+.all-levels {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px var(--s12);
+}
+/* the dialog faces the player who opened it */
+.modal.flip,
+.tb [data-slot].flip {
+  transform: rotate(180deg);
+}
+
+/* folded: points, whose turn, dice and the next step stay; the map takes the rest */
+.tb.fold {
+  --dock-h: 44px;
+  --dock-b: 10px;
+  --top: 6px;
+}
+.fold .side > :not(:last-child),
+.fold .grow,
+.tb.fold .status,
+.fold .got,
+.fold .place:not(.current) .who {
+  display: none;
+}
+.fold .place {
+  --seal: 30px;
+  flex: none;
+  gap: 7px;
+  padding: 2px 8px;
+}
+.fold .place .who {
+  max-inline-size: 92px;
+}
+.fold .place .score {
+  position: static;
+  block-size: 28px;
+}
+.tb.fold .dice {
+  --die: 38px;
+}
+.tb.fold .total {
+  font-size: 44px;
+}
+.tb.fold .btn.main {
+  inline-size: 140px;
+  font-size: 23px;
+}
+
+/* the other arrangement: every second player sits across the table and reads from there */
+.around .odd {
+  position: fixed;
+  top: 14px;
+  right: calc(var(--edge) + var(--col) + 14px);
+  inline-size: 168px;
+  block-size: 60px;
+  transform: rotate(180deg);
+}
+/* towards the board, as on the near side */
+.around .odd.current {
+  translate: 0 var(--go-lift);
+}
+.around .odd ~ .odd {
+  right: auto;
+  left: 192px;
+}
+.around .odd ~ .odd ~ .odd {
+  top: 88px;
+  left: var(--edge);
+}
+.around .far:not([hidden]) {
+  display: block;
+}
+.big.around .far {
+  top: 164px;
+}
+
+/* six players on a laptop or a screen: narrower places, and the points clear of the name */
+@media (min-width: 1101px) {
+  .big .place {
+    --seal: 34px;
+    gap: 6px;
+    padding-inline: 7px;
+    font-size: 19px;
+  }
+  .big .place .score {
+    top: -21px;
+    min-inline-size: 38px;
+    block-size: 35px;
+    font-size: 25px;
   }
 }
-.tb-dice.mini .tb-total {
-  font-size: 40px;
+
+/* tablet on a table: names stay large, an open sheet may cover part of the map until it is closed */
+@media (min-width: 701px) and (max-width: 1100px) {
+  .tb {
+    --col: 70px;
+  }
+  .tb .dock {
+    gap: 10px;
+  }
+  .places {
+    gap: 9px;
+  }
+  .place {
+    --seal: 32px;
+    gap: 7px;
+    padding: 4px 8px;
+    font-size: 17px;
+  }
+  .tb .dice {
+    --die: 44px;
+  }
+  .tb .result {
+    gap: 6px;
+  }
+  .tb .btn.main {
+    inline-size: 158px;
+    font-size: 27px;
+  }
+  .tb .status {
+    max-inline-size: 210px;
+  }
+  .tb [data-slot] {
+    inline-size: 290px;
+  }
+  .tb .sheet-ref {
+    inline-size: 530px;
+  }
 }
-@media (max-width: 800px) {
-  .tb-total {
+/* six players share the strip: the seal stands above the name */
+@media (max-width: 1100px) {
+  .big .place {
+    --seal: 27px;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 0;
+    justify-content: center;
+    padding: 3px 4px 0;
+    font-size: 14px;
+  }
+  .place .who {
+    max-inline-size: 100%;
+  }
+  .big .place .score {
+    left: 4px;
+  }
+  .big .place .got {
+    right: 4px;
+  }
+  .big.fold .place {
+    --seal: 26px;
+    flex: none;
+    flex-direction: row;
+    gap: 5px;
+    padding: 2px 6px;
+  }
+  .big.fold .place .score {
+    min-inline-size: 30px;
+    padding-inline: 5px;
+  }
+  .big.fold .place .who {
+    max-inline-size: 64px;
+  }
+}
+
+/* a tablet held upright: the width limits the island, so the places get a row of their own */
+@media (min-width: 701px) and (max-width: 1100px) and (orientation: portrait) {
+  .tb {
+    --col: 88px;
+    --dock-h: 164px;
+    --dock-b: 18px;
+  }
+  .tb:not(.fold) .dock {
+    display: grid;
+    grid-template: 76px 72px / var(--col) 1fr auto;
+    gap: var(--s16);
+  }
+  .tb:not(.fold) .places {
+    grid-area: 2 / 1 / 3 / 4;
+    gap: var(--s12);
+  }
+  .place {
+    --seal: 42px;
+    flex: 1 1 0;
+    gap: 9px;
+    padding: 4px 11px;
+    font-size: 23px;
+  }
+  .big .place {
+    --seal: 34px;
+    font-size: 17px;
+  }
+  .side-btn {
+    min-block-size: 72px;
+    font-size: var(--fs-body);
+  }
+  .tb .result {
+    gap: var(--s12);
+    justify-self: center;
+  }
+  .tb .dice {
+    --die: 64px;
+  }
+  .tb .total {
+    font-size: 78px;
+  }
+  .tb .btn.main {
+    inline-size: 240px;
     font-size: 36px;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tb-rolling .tb-total {
-    animation: none;
+  .tb .status {
+    max-inline-size: 380px;
+    font-size: 18px;
+  }
+  .tb .status b {
+    font-size: 25px;
+  }
+  /* six players and the dice do not fit in one folded row either */
+  .tb.fold {
+    --dock-h: 118px;
+  }
+  .tb.fold .dock {
+    display: grid;
+    grid-template: 54px 52px / 1fr auto;
+    gap: var(--s12);
+  }
+  .tb.fold .places {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .tb.fold .place {
+    flex: 1 1 0;
+    justify-content: center;
   }
 }
-.tb-seat-roll.old {
-  font-size: 22px;
-  opacity: 0.4;
+/* a phone on its side: little height, so the seal stands above the name and the tools are lower */
+@media (min-width: 701px) and (max-width: 950px) and (orientation: landscape) {
+  .place {
+    --seal: 27px;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 0;
+    justify-content: center;
+    padding: 3px 4px 0;
+    font-size: 14px;
+  }
+  .place .score {
+    left: 2px;
+    min-inline-size: 32px;
+    block-size: 30px;
+    padding-inline: 5px;
+    font-size: 22px;
+  }
+  .big .place {
+    padding-inline: 1px;
+    font-size: 13px;
+  }
+  .big .place .score {
+    top: -23px;
+  }
+  .big.fold .place {
+    --seal: 22px;
+    gap: 3px;
+    padding-inline: 4px;
+  }
+  .big.fold .place .who {
+    display: none;
+  }
+  .big.fold .place .score {
+    min-inline-size: 26px;
+    padding-inline: 3px;
+    font-size: 20px;
+  }
+  .side-btn {
+    min-block-size: 52px;
+    padding-block: 4px 3px;
+  }
+  .side-btn .ico {
+    inline-size: 24px;
+    block-size: 24px;
+  }
+  .tb [data-slot] {
+    gap: var(--s4);
+    padding-block: 7px 5px;
+  }
+  .sheet-seat .hint {
+    display: none;
+  }
 }
-.tb-seat-roll[data-n='6'],
-.tb-seat-roll[data-n='9'] {
-  text-decoration: underline;
+
+/* phone: one row of icons on top, the strip on its own row below */
+@media (max-width: 700px) {
+  .tb {
+    --edge: 10px;
+    --dock-h: 146px;
+    --dock-b: 10px;
+    --top: 78px;
+    --low: calc(var(--dock-b) + var(--dock-h) + 66px);
+  }
+  .tb-board .island {
+    inset-inline: 3px;
+    inline-size: calc(100% - 6px);
+    transform-origin: 50% calc(50% + (var(--l) - var(--t)) / 2);
+  }
+  .tb .whole {
+    inset-block-start: 70px;
+  }
+  .tb .util {
+    top: 10px;
+  }
+  .tb .util > :not(:last-child) {
+    display: none;
+  }
+  .tb .side {
+    top: 10px;
+    display: flex;
+    gap: 7px;
+    inline-size: auto;
+  }
+  .side-btn {
+    inline-size: 48px;
+    min-block-size: 48px;
+    padding: 0;
+  }
+  .side-btn > span {
+    display: none;
+  }
+  .side-btn .badge {
+    top: auto;
+    bottom: -9px;
+    left: 6px;
+    font-size: var(--fs-tiny);
+  }
+  .tb .grow {
+    position: fixed;
+    top: 10px;
+    left: 68px;
+    inline-size: 48px;
+    block-size: 48px;
+  }
+  .tb .dock {
+    display: grid;
+    grid-template: 62px 70px / 1fr auto;
+    gap: 14px 10px;
+  }
+  .places {
+    grid-area: 2 / 1 / 3 / 3;
+    gap: var(--s8);
+  }
+  .place,
+  .big .place {
+    --seal: 32px;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 0;
+    justify-content: center;
+    padding: 5px 4px 1px;
+    font-size: 14px;
+  }
+  .big .place {
+    --seal: 26px;
+  }
+  .place .score {
+    top: -14px;
+    left: 3px;
+    min-inline-size: 32px;
+    block-size: 30px;
+    padding-inline: 5px;
+    font-size: 21px;
+  }
+  .place .got {
+    top: -11px;
+    right: 4px;
+    inline-size: 24px;
+    block-size: 24px;
+  }
+  .tb .result {
+    grid-area: 1 / 1;
+    gap: 9px;
+  }
+  .tb .dice {
+    --die: 44px;
+  }
+  .tb .btn.main {
+    grid-area: 1 / 2;
+    inline-size: 146px;
+    padding-inline: var(--s4);
+    font-size: 26px;
+  }
+  .tb .status {
+    right: var(--edge);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    align-items: baseline;
+    max-inline-size: none;
+  }
+  .tb [data-slot],
+  .tb .sheet-ref {
+    inset: auto var(--edge) calc(var(--dock-b) + var(--dock-h) + 16px);
+    inline-size: auto;
+    max-block-size: calc(100% - var(--dock-b) - var(--dock-h) - 26px);
+  }
+  .sheet-raid .scene {
+    block-size: 168px;
+  }
+  .sheet-ref .panel-head {
+    flex-wrap: wrap;
+  }
+  .sheet-ref .panel-head h2 {
+    flex: 1;
+  }
+  .sheet-ref .tabs {
+    flex: 1 0 100%;
+    order: 3;
+  }
+  .ref {
+    grid-template-columns: 1fr;
+  }
+  .ref li {
+    min-block-size: 0;
+  }
+  .tb.fold {
+    --dock-h: 104px;
+    --top: 66px;
+    --low: calc(var(--dock-b) + var(--dock-h) + 16px);
+  }
+  .fold .dock {
+    grid-template: 48px 46px / 1fr auto;
+    gap: 10px;
+  }
+  .fold .place,
+  .big.fold .place {
+    --seal: 26px;
+    flex: 1 1 0;
+    flex-direction: row;
+    gap: 5px;
+    min-inline-size: 0;
+    padding: 2px 3px;
+  }
+  .fold .place .who {
+    display: none;
+  }
+  .big.fold .place {
+    --seal: 21px;
+    gap: 2px;
+  }
+  .big.fold .place .score {
+    min-inline-size: 25px;
+    block-size: 24px;
+    padding-inline: 3px;
+    font-size: 16px;
+  }
+  .tb.around {
+    --top: 140px;
+  }
+  .around .odd,
+  .around .odd ~ .odd,
+  .around .odd ~ .odd ~ .odd {
+    top: 70px;
+    right: calc(10px + var(--slot) * (100% - 12px) / 3);
+    left: auto;
+    inline-size: calc((100% - 36px) / 3);
+    block-size: 58px;
+    --seal: 28px;
+  }
+  .around .far {
+    top: 74px;
+    left: 20px;
+    font-size: 48px;
+  }
+  .big.around .far {
+    top: 136px;
+  }
+  .around .whole {
+    inset-block-start: 136px;
+  }
+  .modal.tb-cards {
+    inline-size: 100%;
+  }
+  .all-levels {
+    flex-wrap: nowrap;
+  }
+  .all-levels .levels {
+    gap: 2px;
+  }
+  .all-levels .levels i {
+    inline-size: 9px;
+    block-size: 9px;
+  }
+  .card-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .tb-cards .card.full {
+    min-block-size: 200px;
+  }
+  .tb-cards .full .face {
+    block-size: 84px;
+  }
+  .tb-cards .full .face .art {
+    block-size: 74px;
+  }
+  .draws {
+    gap: var(--s8);
+  }
+  .draws .btn {
+    gap: 5px;
+    padding-inline: 6px;
+    font-size: var(--fs-small);
+  }
 }

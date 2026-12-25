@@ -54,8 +54,8 @@ test('RTL layout', async ({ page }) => {
     if (!b) throw new Error(`${sel} not visible`);
     return b;
   };
-  // log is inline-start (right in RTL); build costs are inline-end (left)
-  expect((await box('.hud-log')).x).toBeGreaterThan((await box('.hud-costs')).x);
+  // the opponents are inline-start (right in RTL); the tools are inline-end (left)
+  expect((await box('.hud-opp')).x).toBeGreaterThan((await box('.hud-tools')).x);
   await shot(page, '02-game-rtl-1366');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(400);

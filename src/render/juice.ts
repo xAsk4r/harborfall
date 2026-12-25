@@ -1,8 +1,12 @@
 import type { Container } from 'pixi.js';
 import { Sprite, type Ticker } from 'pixi.js';
-import { easeOutCubic, linear, type Tweener } from './fx';
+import { linear, type Tweener } from './fx';
 import { artRng } from './layout';
 import type { Baked, FxTextures } from './textures';
+import { DEFAULT_THEME } from './theme';
+
+const { ms: MS, ease } = DEFAULT_THEME.motion;
+const WHITE = DEFAULT_THEME.fx.white;
 
 export interface Point {
   readonly x: number;
@@ -79,7 +83,7 @@ export class Juice {
       const s = this.free.pop() ?? new Sprite();
       s.texture = b.texture;
       s.anchor.set(b.anchor.x, b.anchor.y);
-      s.tint = o.colors[i % o.colors.length] ?? 0xffffff;
+      s.tint = o.colors[i % o.colors.length] ?? WHITE;
       // evenly spread directions with some jitter look fuller than pure chance
       const dir = ((i + this.rnd()) / o.n) * Math.PI * 2;
       const v = o.speed * zoom * (0.45 + 0.55 * this.rnd());
@@ -105,7 +109,7 @@ export class Juice {
   }
 
   /** A ring that spreads from `at` and fades. */
-  ring(layer: Container, at: Point, color: number, radius: number, ms = 520, flat = 1): void {
+  ring(layer: Container, at: Point, color: number, radius: number, ms = MS.pulse, flat = 1): void {
     if (this.off) return;
     const s = this.own(layer, this.tex.ring, at, color);
     const reach = radius * this.boost(layer);
@@ -117,7 +121,7 @@ export class Juice {
           s.scale.set(r, r * flat);
           s.alpha = (1 - k) * 0.9;
         },
-        easeOutCubic,
+        ease.arrive,
       )
       .then(() => s.destroy());
   }
@@ -194,7 +198,7 @@ export class Juice {
     return layer.parent === this.world ? Math.min(2.4, Math.max(1, 0.8 / this.world.scale.x)) : 1;
   }
 
-  private own(layer: Container, b: Baked, at: Point, tint = 0xffffff): Sprite {
+  private own(layer: Container, b: Baked, at: Point, tint = WHITE): Sprite {
     const s = new Sprite(b.texture);
     s.anchor.set(b.anchor.x, b.anchor.y);
     s.scale.set(b.scale);
@@ -240,7 +244,7 @@ export class Juice {
   private stepNudge(dt: number): void {
     const n = this.nudge;
     if (n.k >= 1) return;
-    n.k = this.off ? 1 : Math.min(1, n.k + dt / 260);
+    n.k = this.off ? 1 : Math.min(1, n.k + dt / MS.thud);
     const y = n.k >= 1 ? 0 : -n.px * Math.sin(n.k * Math.PI * 2.5) * (1 - n.k) ** 2;
     this.world.pivot.y = y / this.world.scale.y;
   }

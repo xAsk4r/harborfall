@@ -290,7 +290,7 @@ Art direction lives in `docs/ART.md`; every visual number lives in `src/render/t
 - **Layers** (`BoardRenderer`, `src/render/scene.ts`), back to front: open water (TilingSprite) → sea grid → tiles → tokens → harbors (these four are `cacheAsTexture`, drawn once) → roads (one Graphics, redrawn only when a road is added) → buildings (sprites, z-sorted by y) → robber → highlights → dev overlay → world effects; screen effects (dice, flying cards) sit above the world.
 - **Textures** (`textures.ts`): land tiles and pieces come from WebP atlases (`artManifest.ts`, Phase 10, see `ART.md`); tokens, cards, dice, the open sea and any art whose file fails to load are baked from Graphics. No external URLs.
 - **No rules in render.** The renderer draws a `RenderState` (board, vertices, edges, robber) and animates engine events. Clickable spots come only from `pickableActions(getLegalActions(...), buildMode)` (`targets.ts`); build actions show only in their build mode.
-- **Event → animation**: `dice_rolled` → two dice tumble ~1 s and land on the engine's faces, the sum pops up, and hexes with that number light up; `resources_produced` / `setup_resources_granted` / `bank_traded` / `card_stolen` / `dev_card_bought` / `monopoly_taken` → cards fly on arcs between hex, hand panel and bank; `built` / `setup_*_placed` → piece drops, squashes and settles with dust; `robber_moved` → lift, arc, heavy landing; `game_won` → the winner's buildings hop (1.15 s). Beats the HUD answers (turn, longest road, largest army, dice in the air, card arrived) go out through `RendererOptions.onMoment` (`moment.ts`). A tap on the board plays the rest of the batch four times as fast. Full list, rules and sources: `docs/ANIMATIONS.md`. `prefers-reduced-motion` (or `?still=1`, or the skip setting) makes every tween jump to its end and switches off particles, banners and CSS motion.
+- **Event → animation**: `dice_rolled` → two dice tumble ~1 s and land on the engine's faces, the sum pops up, and hexes with that number keep a bright rim while the other land is darkened until the turn ends (a 7 darkens nothing); `resources_produced` / `setup_resources_granted` / `bank_traded` / `card_stolen` / `dev_card_bought` / `monopoly_taken` → cards fly on arcs between hex, hand panel and bank; `built` / `setup_*_placed` → piece drops, squashes and settles with dust; `robber_moved` → lift, arc, heavy landing; `game_won` → the winner's buildings hop (1.15 s). Beats the HUD answers (turn, longest road, largest army, dice in the air, card arrived) go out through `RendererOptions.onMoment` (`moment.ts`). The panels keep the old state until the dice land, and show what the roll brought once the board has played it. A card that an opponent plays is shown beside their panel. A tap on the board plays the rest of the batch four times as fast. Full list, rules and sources: `docs/ANIMATIONS.md`. `prefers-reduced-motion` (or `?still=1`, or the skip setting) makes every tween jump to its end and switches off particles, banners and CSS motion.
 - **Sound**: `sound.play('dice'|'build'|'trade'|'robber'|'card'|'win')` hooks, no audio files; `sound.on(fn)` subscribes.
 - **Input**: drag to pan, wheel or pinch to zoom (0.8×–3× of fit), double-click to refit. Portrait screens fit the island and crop the sea frame.
 - **App** (`src/app/main.ts`): seat 0 is human, 1–3 HeuristicBots. Discards, steals and trade answers for the human are auto-played by the HeuristicBot for now; dev-card play and player trades have no UI yet (Phase 5). URL flags: `?demo=1` (4 bots), `&seed=N`, `&perf=30` (rAF frame-time probe → `window.__perf`), `&dev=1` or key D (dev overlay comparing highlights with `getLegalActions`), `&still=1`.
@@ -310,7 +310,7 @@ Art direction lives in `docs/ART.md`; every visual number lives in `src/render/t
   equals the stored state hash. Storage access is wrapped in try/catch; a bad save is ignored.
 - **Pacing**: bot delay fast/normal, "skip animations" (also follows `prefers-reduced-motion`).
 - **Tests**: Playwright (system Edge, production build) plays three seeded games to `game_over`
-  through the UI, plus reload-hash and QA scenarios. `?dev=1` exposes `window.__hf` for them.
+  through the UI, plus reload-hash and QA scenarios. `?dev=1` exposes `window.__hf` for them, and in `window.__sfx` the sound ids that played.
 - **Online multiplayer path**: see README.
 
 ## 11. Phase 6 design: expansion mode, core engine (IMPLEMENTED; see 11.6 for deviations from this plan)
@@ -326,7 +326,7 @@ Mechanics only. Original names (ids in code, Arabic and English in `src/ui/i18n`
 | city walls         | `rampart`                                                     | Rampart                    | سور                         |
 | event die          | `omen die`: 3 `sail`, 3 `seal` (commerce / council / academy) | Omen die                   | نرد الفأل                   |
 | defender card      | `guardian`                                                    | Guardian medal             | وسام الحامي                 |
-| progress cards     | `boon`                                                        | Boon                       | منحة                        |
+| progress cards     | `boon`                                                        | Boon                       | بطاقة خارقة                 |
 
 ### 11.1 Expansion rules (checked against the published rulebook, mechanics only)
 
@@ -679,15 +679,36 @@ With the module on, "longest road" reads "longest route" (ships count), the targ
 and mode (12, or 15 with the expansion), and the costs panel gains a breakdown of the player's points
 with a line for island bonuses.
 
+## 18. The screens of the bot game (design phase 2)
+
+The look is described in `docs/design/DESIGN.md`. What the screens do:
+
+- **Shared parts**: both modes use the same buttons, dialogs, dice, seals and card faces
+  (`parts.ts`, `modal.ts`, `cards.ts`), and the same theme. `theme.ts` is the only home of colours;
+  `tests/ui/colours.test.ts` keeps it so.
+- **Panels** (`panels.ts`): raiders, city tracks, log and costs, and the sheets of table mode. The
+  list says where each one stands on a desktop, a tablet and a phone and whether it starts open,
+  compact or closed. The costs start closed and the log compact; what the player folds is remembered.
+- **Actions** (`actions.ts`): every tile shows a picture, a word and its price. A tile that cannot be
+  used stays reachable by keyboard and says why: not your turn, the price is missing, no pieces left,
+  no place, or no cards in the deck. One brass button holds the next step: the dice, then the end of the turn.
+- **Hand** (`hand.ts`): goods and special cards are two fans. A pointer or the keyboard shows the whole
+  card beside the fan; on a touch screen a tap opens it in a dialog with its button to play it.
+- **Fit**: the camera keeps the island and its harbor signs clear of every floating panel on all four
+  sides. At 1366x768 the island fills at least 65 % of the height, in the expansion too.
+- A counter offer of the player's own is written inside the offer dialog; the button that sends it
+  joins the others below while it is being written.
+
 ## Trade manners and tabletop mode
 
 - A bot proposes at most one player trade per turn and always honours an acceptance of its own terms. Bots counter only the human's offers. The human may write any counter offer.
 - A knight blocks its corner for bot planning, as it does for building.
-- Tabletop mode (`src/ui/table`) is separate from the engine: pieces and resource cards are physical. It shows a random 19-hex board (30 for 5-6 players), rolls the dice (event die and raider track in the expansion), and keeps each player's development or progress cards, track levels and points behind a hand-over screen. It cannot see the pieces, so building is not checked. The online mode is not built.
+- Tabletop mode (`src/ui/table`) is separate from the engine: pieces and resource cards are physical. It shows a random 19-hex board (30 for 5-6 players), rolls the dice (event die and raider track in the expansion), and keeps each player's points, track levels and cards. Points and levels are entered by hand and lie open to everyone, like the special cards of cities and knights. Development cards of the base game are secret: everyone sees how many are unplayed, and their names stay behind a hand-over screen. It cannot see the pieces, so building is not checked and it never finds a winner by itself: the player on turn declares the win, or the table ends the game from the settings, and the closing screen ranks the entered points (a declared winner comes first, equal points share a place). Both can be taken back. The online mode is not built.
+- Its dice are thrown over the map. The total, the lit land and the raider count are told when they lie still or are home; until then the next step is blocked, and a tap hurries them. Announcements turn to the player on turn. The private screen turns over like a card and is covered again before it closes.
 - What tabletop mode does block:
   - A second roll in the same turn.
   - Buying a development card outside your own turn after the roll. With 5-6 players there is also the special building phase: from the second turn on, between "next turn" and the roll, everyone except the player who just finished may buy, including the player about to roll. (This is the 5th-edition rule; newer editions replace it with paired players, which is not used.)
   - Playing a development card outside your turn, a second one in the same turn, or one bought during this turn. A card bought between turns counts as bought before the turn. A play can be taken back until the turn passes.
   - Progress cards: drawing by hand past 4, and using or dropping one off your turn unless you hold more than 4.
 - A bot proposes a player trade only when it is exactly one card short of what it is saving for.
-- The tabletop board can add two rings of sea with four small islands (gold included). Every panel around the digital board can be hidden from the dock on wide screens.
+- The tabletop board can add two rings of sea with four small islands (gold included). One button folds the tools away so the board can grow. Players sit on one side of the device, or every second one across the table, whose place, total and cards are then turned by 180 degrees.

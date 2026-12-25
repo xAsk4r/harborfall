@@ -1,0 +1,225 @@
+/* Direction B, "map table": colours, type and materials. Change the look here only. */
+:root {
+  --ink: #2a2118;
+  --ink-soft: #5a4a33;
+  --leather: #6b2430;
+  --gutter: rgba(42, 24, 8, 0.55);
+  --cast: rgba(30, 14, 4, 0.38);
+  --step: transparent;
+  --wood: #2f5f38;
+  --brick: #a5502f;
+  --wool: #7fae4b;
+  --grain: #d9a93a;
+  --ore: #6b7078;
+  --mark: #fff8e6;
+  --die-face: #fbf3df;
+  --die-edge: #b99f72;
+  --die-red: #c4453b;
+  --die-red-edge: #7c2117;
+  --stone: #cdbb98;
+  --cast-piece: rgba(25, 14, 6, 0.42);
+  --paper: #efe3c8;
+  --paper-hi: #fbf5e6;
+  --paper-lo: #cdb88b;
+  --rule: rgba(74, 58, 36, 0.32);
+  --wax: #8f1f2c;
+  --cream: #fff2d2;
+  --good: #2f7d46;
+  --bad: #b3261e;
+  --focus: #0b57d0;
+  --commerce: #c98f1a;
+  --commerce-d: #7d5507;
+  --council: #2f63a5;
+  --council-d: #1d3f6d;
+  --academy: #2f7f4a;
+  --academy-d: #1b5230;
+  --seat-0: #3b6ea5;
+  --seat-0-l: #7fa9d6;
+  --seat-0-d: #274b73;
+  --seat-1: #e0a82e;
+  --seat-1-l: #ffe08d;
+  --seat-1-d: #8a6110;
+  --seat-2: #4c8c3b;
+  --seat-2-l: #8fc67b;
+  --seat-2-d: #2d5a22;
+  --seat-3: #c4453b;
+  --seat-3-l: #ec8d80;
+  --seat-3-d: #7d2720;
+  --seat-4: #7a4fa3;
+  --seat-4-l: #b592d6;
+  --seat-4-d: #4c2d6b;
+  --seat-5: #e9dfc8;
+  --seat-5-l: #b9a57c;
+  --seat-5-d: #6d5c39;
+  --display: Amiri, Tajawal, serif;
+  --display-weight: 700;
+  --heading: 800 17px/1.4 Tajawal, sans-serif;
+  --token-size: 48px;
+  /* board: an inked chart. The water is lined in ink, ring inside ring */
+  --shelf: rgba(92, 150, 168, 0.5);
+  --foam: #a9c9c6;
+  --shore: #2a2118;
+  --beach: #ead7a6;
+  --edge: #2a2118;
+  --dim: rgba(239, 227, 200, 0.52);
+  --lit: #8f1f2c;
+  --lit-fill: rgba(143, 31, 44, 0.04);
+  --lit-glow: rgba(251, 245, 230, 0.9);
+  --disc: #fbf5e6;
+  --disc-hi: #fbf5e6;
+  --disc-lo: #fbf5e6;
+  --disc-ring: #fbf5e6;
+  --hot: #a3222f;
+  --pier: #efe3c8;
+  --sign: #fbf5e6;
+  --sign-rim: #2a2118;
+}
+body.b {
+  background: #6d4527 url(../art/planks.webp) center / 980px;
+}
+.b .w7 {
+  stroke: rgba(42, 74, 88, 0.5);
+  stroke-width: 296;
+}
+.b .w6 {
+  stroke: #d3dccb;
+  stroke-width: 292;
+}
+.b .w5 {
+  stroke: rgba(42, 74, 88, 0.62);
+  stroke-width: 222;
+}
+.b .w4 {
+  stroke: #c4d5c9;
+  stroke-width: 217;
+}
+.b .w3 {
+  stroke: rgba(42, 74, 88, 0.74);
+  stroke-width: 158;
+}
+.b .w2 {
+  stroke: #b6cfc8;
+  stroke-width: 152;
+}
+.b .w1 {
+  stroke: rgba(42, 74, 88, 0.86);
+  stroke-width: 106;
+}
+.b .foam {
+  stroke-width: 100;
+}
+.b .shelf {
+  stroke-width: 360;
+}
+
+/* the chart sheet, with a scale of degrees printed round its edge */
+.b::before {
+  content: '';
+  position: absolute;
+  background:
+    repeating-linear-gradient(90deg, var(--ink) 0 34px, var(--paper-hi) 34px 68px) 12px 12px /
+      calc(100% - 24px) 7px no-repeat,
+    repeating-linear-gradient(90deg, var(--ink) 0 34px, var(--paper-hi) 34px 68px) 12px
+      calc(100% - 12px) / calc(100% - 24px) 7px no-repeat,
+    repeating-linear-gradient(0deg, var(--ink) 0 34px, var(--paper-hi) 34px 68px) 12px 12px / 7px
+      calc(100% - 24px) no-repeat,
+    repeating-linear-gradient(0deg, var(--ink) 0 34px, var(--paper-hi) 34px 68px) calc(100% - 12px)
+      12px / 7px calc(100% - 24px) no-repeat,
+    radial-gradient(
+      75% 85% at 50% 48%,
+      rgba(104, 158, 172, 0.5),
+      rgba(104, 158, 172, 0.2) 78%,
+      transparent
+    ),
+    var(--paper) url(../art/paper.webp);
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 1px rgba(42, 24, 8, 0.7),
+    5px 8px 0 rgba(30, 14, 4, 0.4);
+}
+/* the ledger: one bound page for everything that is read or chosen */
+.b::after {
+  content: '';
+  position: absolute;
+  background: var(--paper-hi) url(../art/paper.webp);
+  background-blend-mode: soft-light;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px 10px 10px 3px;
+  box-shadow:
+    inset 11px 0 0 var(--leather),
+    inset 13px 0 0 var(--ink),
+    inset 26px 0 20px -14px rgba(42, 24, 8, 0.45),
+    5px 8px 0 rgba(30, 14, 4, 0.4);
+}
+.b > * {
+  z-index: 1;
+}
+
+.b .btn {
+  color: var(--ink);
+  background: var(--paper-hi);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  box-shadow: 0 3px 0 var(--ink);
+}
+.b .btn:hover {
+  background: #fff;
+}
+.b .btn:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+.b .btn[aria-disabled='true'],
+.b .btn:disabled {
+  color: #6e6149;
+  background: transparent;
+  border-style: dashed;
+  box-shadow: none;
+}
+/* sealing wax: the one thing to do next */
+.b .primary {
+  color: var(--cream);
+  background: radial-gradient(circle at 34% 26%, #c8515b, var(--wax) 52%, #6a1420);
+  border: 0;
+  border-radius: 47% 53% 50% 50% / 54% 47% 53% 46%;
+  box-shadow:
+    inset 0 0 0 7px rgba(90, 12, 22, 0.35),
+    inset 0 3px 3px rgba(255, 200, 200, 0.4),
+    2px 4px 0 rgba(42, 20, 8, 0.5);
+  font: 700 25px/1.2 var(--display);
+}
+.b .primary:hover {
+  background: radial-gradient(circle at 34% 26%, #d8646d, #a02736 52%, #741824);
+}
+.b .choice,
+.b .segment {
+  border: 1.5px solid var(--rule);
+  border-radius: 3px;
+  background: transparent;
+}
+.b .choice.on,
+.b .segment.on {
+  border: 2px solid var(--ink);
+  background: #e9d7a8;
+}
+.b .knob {
+  background: transparent;
+  border: 1.5px solid var(--ink);
+}
+.b .brand h1 {
+  color: var(--ink);
+}
+
+/* the ledger page: the same sheet as the chart, a shade lighter so ink reads first */
+.b::after,
+.b.private::before,
+.b.private::after {
+  background:
+    linear-gradient(rgba(255, 250, 236, 0.5), rgba(255, 250, 236, 0.5)),
+    var(--paper) url(../art/paper.webp);
+  background-blend-mode: normal;
+}
+.b .board-box,
+.b .hero {
+  overflow: clip;
+}

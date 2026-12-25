@@ -17,6 +17,20 @@ import {
 type Mut<T> = { -readonly [K in keyof T]: T[K] };
 const clone = (s: GameState): Mut<GameState> => JSON.parse(JSON.stringify(s)) as Mut<GameState>;
 
+/**
+ * Plays bot games without their clock. A bot thinks for a few milliseconds and then takes what it
+ * has, so on a busy computer the same seed would lead to another game and miss the situation.
+ */
+export function unhurried<T>(play: () => T): T {
+  const now = performance.now;
+  performance.now = () => 0;
+  try {
+    return play();
+  } finally {
+    performance.now = now;
+  }
+}
+
 export const hand = (o: Partial<Hand>): Hand => ({
   wood: 0,
   brick: 0,

@@ -1,0 +1,293 @@
+/* Direction A, "open sea": colours, type and materials. Change the look here only. */
+:root {
+  --ink: #2b1b0e;
+  --ink-soft: #56432a;
+  --paper-line: #a98d5b;
+  --veil: rgba(255, 252, 240, 0.6);
+  --slot: rgba(120, 88, 40, 0.08);
+  --card-rim: rgba(255, 240, 205, 0.7);
+  --step: #efe0bb;
+  --timber: #7d5232;
+  --timber-edge: #c08a58;
+  --timber-groove: rgba(58, 33, 15, 0.55);
+  --sea-d: #143a50;
+  --cast: rgba(12, 28, 38, 0.38);
+  --cast-soft: rgba(6, 24, 36, 0.42);
+  --commerce-l: #f0c55b;
+  --council-l: #6c9bd6;
+  --academy-l: #63b17d;
+  --mark: #fff8e6;
+  --die-face: #fbf3df;
+  --die-edge: #b99f72;
+  --die-red: #c4453b;
+  --die-red-edge: #7c2117;
+  --stone: #cdbb98;
+  --cast-piece: rgba(25, 14, 6, 0.42);
+  --paper: #f1e4c6;
+  --paper-hi: #fcf5e3;
+  --paper-lo: #d9c496;
+  --timber-d: #3a210f;
+  --brass: #e3ab3d;
+  --brass-hi: #ffe39a;
+  --brass-d: #8a5a14;
+  --cream: #fff2d2;
+  --good: #2f7d46;
+  --bad: #b3261e;
+  --focus: #0b57d0;
+  --commerce: #d99f22;
+  --commerce-d: #7d5507;
+  --council: #2f63a5;
+  --council-d: #1d3f6d;
+  --academy: #2f7f4a;
+  --academy-d: #1b5230;
+  --seat-0: #3b6ea5;
+  --seat-0-l: #7fa9d6;
+  --seat-0-d: #274b73;
+  --seat-1: #e0a82e;
+  --seat-1-l: #ffe08d;
+  --seat-1-d: #8a6110;
+  --seat-2: #4c8c3b;
+  --seat-2-l: #8fc67b;
+  --seat-2-d: #2d5a22;
+  --seat-3: #c4453b;
+  --seat-3-l: #ec8d80;
+  --seat-3-d: #7d2720;
+  --seat-4: #7a4fa3;
+  --seat-4-l: #b592d6;
+  --seat-4-d: #4c2d6b;
+  --seat-5: #e9dfc8;
+  --seat-5-l: #b9a57c;
+  --seat-5-d: #6d5c39;
+  /* seat cloth: the fill of a player's place and the text on it */
+  --seat-0-f: #2f5d8e;
+  --seat-0-on: #fff2d2;
+  --seat-1-f: #e0a82e;
+  --seat-1-on: #2b1b0e;
+  --seat-2-f: #3d7430;
+  --seat-2-on: #fff2d2;
+  --seat-3-f: #a5382f;
+  --seat-3-on: #fff2d2;
+  --seat-4-f: #65408a;
+  --seat-4-on: #fff2d2;
+  --seat-5-f: #e9dfc8;
+  --seat-5-on: #2b1b0e;
+  /* floating sheets: a little sea shows through, never enough to disturb the text */
+  --float: rgba(247, 237, 212, 0.93);
+  --float-full: #f5ead0;
+  --float-edge: rgba(74, 48, 22, 0.55);
+  --display: Rakkas, Tajawal, serif;
+  --display-weight: 400;
+  --heading: 800 18px/1.4 Tajawal, sans-serif;
+  --token-size: 50px;
+  /* board */
+  --shelf: rgba(118, 205, 205, 0.55);
+  --foam: rgba(240, 252, 247, 0.9);
+  --shore: #74532f;
+  --beach: #ecd6a0;
+  --edge: #6e5230;
+  --dim: rgba(20, 44, 58, 0.34);
+  --lit: #ffd766;
+  --lit-fill: rgba(255, 226, 130, 0.06);
+  --lit-glow: rgba(255, 222, 120, 0.6);
+  --disc: #f5ead0;
+  --disc-hi: #fffaf0;
+  --disc-lo: #d8c599;
+  --disc-ring: #c0a673;
+  --hot: #b3261e;
+  --pier: #a06c42;
+  --sign: #f5ead0;
+  --sign-rim: #5b3a1e;
+}
+body.a {
+  background: #2f7092 url(../art/sea.webp) center / 640px;
+}
+/* light falls from the top left, as in every painting */
+body.a::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    120% 110% at 34% 22%,
+    rgba(255, 246, 214, 0.2),
+    transparent 46%,
+    rgba(7, 30, 46, 0.42)
+  );
+}
+.a .coast [class^='w'] {
+  display: none;
+}
+
+/* parchment: things you read */
+.a .panel,
+.a .sheet,
+.a .player,
+.a .status,
+.a .turn {
+  background: var(--paper) url(../art/paper.webp);
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  box-shadow:
+    inset 0 0 0 3px var(--paper-hi),
+    inset 0 0 0 4px var(--paper-lo),
+    3px 5px 0 rgba(12, 28, 38, 0.38);
+}
+
+/* timber: things you press */
+.a .btn {
+  color: var(--cream);
+  background: var(--timber) url(../art/planks.webp) 30% 8px / 700px;
+  border: 2px solid var(--timber-d);
+  border-radius: 9px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 224, 170, 0.38),
+    inset 0 -4px 0 rgba(40, 18, 6, 0.42),
+    2px 4px 0 rgba(12, 20, 26, 0.4);
+  text-shadow: 0 1px 0 rgba(30, 12, 2, 0.8);
+}
+.a .btn:hover {
+  filter: brightness(1.12);
+}
+.a .btn:active {
+  transform: translateY(2px);
+}
+/* brass: the one thing to do next, and what is selected */
+.a .primary {
+  color: #2b1703;
+  background: linear-gradient(174deg, var(--brass-hi), var(--brass) 46%, #c98c24);
+  border-color: var(--timber-d);
+  box-shadow:
+    inset 0 2px 0 #fff3c4,
+    inset 0 -5px 0 var(--brass-d),
+    2px 5px 0 rgba(12, 20, 26, 0.45);
+  font: 400 31px/1.15 var(--display);
+  text-shadow: 0 1px 0 rgba(255, 246, 206, 0.7);
+}
+.a .btn[aria-disabled='true'],
+.a .btn:disabled {
+  filter: saturate(0.35) brightness(0.86);
+  box-shadow: inset 0 0 0 1px rgba(255, 224, 170, 0.16);
+}
+.a.menu .dock,
+.a.game .dock {
+  background: url(../art/planks.webp) center top / 860px;
+  border: 0 solid var(--timber-d);
+  box-shadow:
+    inset 0 3px 0 var(--timber-edge),
+    inset 0 9px 0 var(--timber-groove),
+    0 -8px 18px rgba(6, 24, 36, 0.42);
+}
+.a .choice,
+.a .segment {
+  border: 2px solid var(--paper-line);
+  border-radius: 7px;
+  background: rgba(255, 252, 240, 0.55);
+}
+.a .choice.on,
+.a .segment.on {
+  border-color: var(--ink);
+  background: linear-gradient(174deg, #ffe9ac, #efc35e);
+  box-shadow: inset 0 0 0 2px #fff3c8;
+}
+.a .knob {
+  background: #cdb684;
+  border: 2px solid var(--ink);
+}
+.a .brand h1 {
+  color: var(--cream);
+  text-shadow:
+    0 2px 0 var(--ink),
+    2px 0 0 var(--ink),
+    -2px 0 0 var(--ink),
+    0 -2px 0 var(--ink),
+    4px 7px 0 rgba(12, 28, 38, 0.55);
+}
+.a .brand p {
+  color: #fff6df;
+  text-shadow:
+    0 1px 3px rgba(6, 26, 38, 0.95),
+    0 0 12px rgba(6, 26, 38, 0.7);
+}
+
+/* two rings: the cream one shows on timber and sea, the blue one on parchment and brass */
+.a .btn:focus-visible {
+  outline: 3px solid transparent;
+  box-shadow:
+    0 0 0 3px var(--cream),
+    0 0 0 6px var(--focus);
+}
+
+/* floating things: no frame, a thin soft edge and a soft shadow, so the map stays the largest thing */
+.a .panel,
+.a .sheet,
+.a .player,
+.a .status,
+.a .turn {
+  background: var(--float);
+  border: 1.5px solid var(--float-edge);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px var(--cast-soft);
+}
+.a.game .dock,
+.a.menu .dock {
+  background: none;
+  box-shadow: none;
+}
+.a .place {
+  color: var(--on);
+  background: var(--fill);
+  border: 1.5px solid var(--d);
+  border-radius: 12px;
+  box-shadow: 0 4px 12px var(--cast-soft);
+}
+.a .place.current {
+  box-shadow:
+    0 0 0 3.5px var(--brass-hi),
+    0 0 0 5.5px var(--ink),
+    0 6px 16px var(--cast-soft);
+}
+.a .place.picked {
+  box-shadow:
+    0 0 0 3px var(--mark),
+    0 0 0 5px var(--focus);
+}
+.a .place .score {
+  color: var(--ink);
+  background: var(--paper-hi);
+  border: 2px solid var(--d);
+}
+.a .place .got {
+  color: var(--ink);
+  background: var(--brass-hi);
+  border: 1.5px solid var(--ink);
+}
+.a .side-btn .badge {
+  color: var(--ink);
+  background: var(--paper-hi);
+  border: 1.5px solid var(--ink);
+}
+.a .btn[aria-expanded='true'] {
+  color: var(--ink);
+  background: linear-gradient(174deg, var(--brass-hi), var(--brass));
+  text-shadow: none;
+}
+.a.table .total {
+  color: var(--cream);
+  text-shadow:
+    0 2px 0 var(--ink),
+    2px 0 0 var(--ink),
+    -2px 0 0 var(--ink),
+    0 -2px 0 var(--ink);
+}
+.a .status {
+  border-inline-start: 8px solid var(--c, var(--brass));
+}
+/* a sheet that lies on the map is solid: numbers must not show through the text */
+.a .deck {
+  background: var(--float-full);
+}
+@media (max-width: 1100px) {
+  .a .drawer,
+  .a .options {
+    background: var(--float-full);
+  }
+}

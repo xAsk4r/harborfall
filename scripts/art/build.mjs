@@ -19,6 +19,8 @@ for (const n of Object.keys(files)) {
 }
 await page.addScriptTag({ content: readFileSync('scripts/art/compose.js', 'utf8') });
 const out = await page.evaluate((c) => build(c), crops);
+await page.addScriptTag({ content: readFileSync('scripts/art/materials.js', 'utf8') });
+Object.assign(out.files, await page.evaluate((c) => materials(c), crops));
 for (const [name, url] of Object.entries(out.files))
   writeFileSync(`${OUT}/${name}`, Buffer.from(url.split(',')[1], 'base64'));
 await browser.close();

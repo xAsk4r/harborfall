@@ -1,7 +1,7 @@
 import { Graphics } from 'pixi.js';
 import { loadIcon } from './art';
 import { patternRect, type Baked, type Packer } from './textures';
-import type { Theme } from './theme';
+import { GAME_SEATS, type Theme } from './theme';
 
 export interface SeaTextures {
   /** Per seat. */
@@ -62,7 +62,7 @@ export async function buildSeaTextures(
 ): Promise<SeaTextures> {
   const icon = await loadIcon('marker-island', 3);
   return {
-    ship: theme.players.map(
+    ship: theme.players.slice(0, GAME_SEATS).map(
       (p, i) =>
         files?.[`ship.${i}`] ??
         pk.add(

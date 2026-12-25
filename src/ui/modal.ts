@@ -1,8 +1,10 @@
-import { RESOURCES, type Card, type Hand } from '../engine';
-import { DEFAULT_THEME, css } from '../render/theme';
-import { button, clear, h } from './dom';
-import { cardName, t } from './i18n';
+import { h } from './dom';
+import { t } from './i18n';
 import { motionMs } from './motion';
+import { picture } from './paper';
+import { iconButton } from './parts';
+
+import './dialogs.css';
 
 let counter = 0;
 /** What is left on screen of the dialog closed last, while it fades. */
@@ -14,15 +16,10 @@ let ghost: HTMLElement | null = null;
  */
 function fadeOut(el: HTMLElement): void {
   ghost?.remove();
-  const ms = motionMs(150);
+  // what is for one pair of eyes is covered again before it goes (`.secret` in motion.css)
+  const ms = motionMs(el.querySelector('.modal.secret') ? 'flip' : 'leave');
   if (ms === 0) return;
-  const g = el.cloneNode(true) as HTMLElement;
-  for (const e of [g, ...g.querySelectorAll<HTMLElement>('*')])
-    for (const name of ['id', 'role', 'data-act', 'data-tab', 'data-res', 'aria-label', 'name'])
-      e.removeAttribute(name);
-  g.inert = true;
-  g.setAttribute('aria-hidden', 'true');
-  g.classList.add('leaving');
+  const g = picture(el);
   g.scrollTop = el.scrollTop;
   document.body.append(g);
   ghost = g;
@@ -35,7 +32,10 @@ function fadeOut(el: HTMLElement): void {
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** Accessible modal: role=dialog, focus trap, Esc to close (when closable), focus restore. */
+/**
+ * The one dialog frame of both modes: heading, contents that scroll, buttons that stay in sight.
+ * role=dialog, focus trap, Esc to close (when closable), focus restore.
+ */
 export class Modal {
   readonly body = h('div', { cls: 'modal-body' });
   readonly footer = h('div', { cls: 'modal-footer' });
@@ -46,31 +46,36 @@ export class Modal {
 
   constructor(
     title: string,
-    private readonly opts: { closable?: boolean; onClose?: () => void; cls?: string } = {},
+    private readonly opts: {
+      closable?: boolean;
+      onClose?: () => void;
+      cls?: string;
+      /** A picture before the title, such as the seal of a player. */
+      lead?: Node;
+      style?: Readonly<Record<string, string>>;
+    } = {},
   ) {
     const id = `modal-title-${counter++}`;
     this.titleEl = h('h2', { cls: 'modal-title', text: title, attrs: { id } });
     const panel = h(
       'div',
       {
-        cls: `modal paper ${opts.cls ?? ''}`,
+        cls: `modal panel solid ${opts.cls ?? ''}`.trim(),
         attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': id },
+        style: opts.style ?? {},
       },
-      this.titleEl,
+      h(
+        'header',
+        { cls: 'modal-head' },
+        opts.lead,
+        this.titleEl,
+        opts.closable
+          ? iconButton('close', t('dlg.close'), () => this.close(), { cls: 'small modal-x' })
+          : null,
+      ),
       this.body,
       this.footer,
     );
-    if (opts.closable) {
-      panel.prepend(
-        h('button', {
-          cls: 'modal-x',
-          text: '×',
-          aria: t('dlg.close'),
-          attrs: { type: 'button' },
-          on: { click: () => this.close() },
-        }),
-      );
-    }
     this.el = h('div', { cls: 'modal-backdrop' }, panel);
     this.el.addEventListener('keydown', (e) => this.onKey(e));
   }
@@ -132,42 +137,3 @@ export class Modal {
     }
   }
 }
-
-/** Resource colour chip used in steppers and pickers. */
-export function resChip(r: Card): HTMLElement {
-  const color =
-    r === 'fabric' || r === 'ingot' || r === 'scroll'
-      ? DEFAULT_THEME.commodity[r]
-      : DEFAULT_THEME.resource[r].color;
-  return h('i', {
-    cls: `pip res-${r}`,
-    attrs: { 'aria-hidden': 'true', style: `background:${css(color)}` },
-  });
-}
-
-/** `[−] n [+]` control for one resource. */
-export function stepper(
-  res: Card,
-  value: number,
-  max: number,
-  onChange: (next: number) => void,
-): HTMLElement {
-  const name = cardName(res);
-  return h(
-    'div',
-    { cls: 'stepper', attrs: { 'data-res': res } },
-    resChip(res),
-    h('span', { cls: 'sname', text: name }),
-    button('−', () => onChange(Math.max(0, value - 1)), 'btn small', {
-      attrs: { 'aria-label': t('dlg.dec', { res: name }) },
-    }),
-    h('output', { cls: 'sval', text: String(value), attrs: { 'aria-label': `${name}: ${value}` } }),
-    button('+', () => onChange(Math.min(max, value + 1)), 'btn small', {
-      attrs: { 'aria-label': t('dlg.inc', { res: name }) },
-    }),
-  );
-}
-
-export const zeroHand = (): Hand => ({ wood: 0, brick: 0, wool: 0, grain: 0, ore: 0 });
-export const sumHand = (x: Hand): number => RESOURCES.reduce((n, r) => n + x[r], 0);
-export { clear };

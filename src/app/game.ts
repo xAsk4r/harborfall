@@ -29,6 +29,7 @@ import {
   redactEvent,
   viewFor,
   type Action,
+  type Card,
   type ActionError,
   type DevCard,
   type GameEvent,
@@ -57,6 +58,7 @@ import {
   errorText,
   incomingTradeDialog,
   monopolyDialog,
+  opening,
   playerName,
   plentyDialog,
   settingsDialog,
@@ -78,6 +80,7 @@ import {
   type HudModel,
   type Modal,
   type Settings,
+  type SwapModel,
   type TradeModel,
   setMotion,
 } from '../ui';
@@ -192,6 +195,8 @@ export interface GameOptions {
   /** Human seat; null plays four bots (demo and perf runs). */
   readonly human: PlayerId | null;
   readonly dev: boolean;
+  /** The game stands: put it in place of the loading screen. Resolves once it is there. */
+  onReady(): Promise<void>;
   onMenu(): void;
   onAgain(): void;
 }
@@ -212,6 +217,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   const { host, human } = o;
   const viewer: PlayerId = human ?? 0;
   const theme = DEFAULT_THEME;
+  const { ms } = theme.motion;
 
   const seed = o.seed;
   let state: GameState =
@@ -237,6 +243,9 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   let mode: BuildMode = null;
   let pickable = new Map<string, readonly Action[]>();
   let inflight = 0;
+  /** The roll being played: the panels still show the game as it was before it. */
+  let aloft: readonly GameEvent[] | null = null;
+  let shownModel: HudModel | null = null;
   let stopped = false;
   let running = false;
   let devOn = o.dev;
@@ -247,9 +256,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   let devDlg: Modal | null = null;
   let utility: Modal | null = null;
   let intent: OpenIntent | null = null;
-  let lastInsets = { top: 0, bottom: 0 };
-  /** True while the board exists; the HUD reports its size before and after that too. */
-  let onStage = false;
+  let room = '';
   const isX = state.exp !== undefined;
 
   const hud = new Hud(host, {
@@ -263,16 +270,17 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     trade: () => openTrade(),
     playDev: () => undefined,
     settings: () => openSettings(),
+    help: () => showGuide(),
+    home: () => o.onMenu(),
     moveShip: () => startIntent('move_ship'),
-    resized: () => {
-      if (onStage) refit();
-    },
     wholeMap: () => renderer.resetView(),
     confirmSpot: () => renderer.resolveArmed(true),
   });
   hud.setPlayDev((k) => playDev(k));
 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // the number discs are painted once, so their typeface has to be there first
+  await document.fonts.load('400 48px Rakkas', '0123456789:').catch(() => []);
   const renderer = await BoardRenderer.create(host, visible(), {
     theme,
     anchorFor: hud.anchorFor,
@@ -284,19 +292,25 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     onRaid: (raid) =>
       raidOverlay(
         raid,
-        settings.skip ? 900 : motion.matches || settings.speed === 'fast' ? 2500 : 5000,
+        settings.skip
+          ? ms.raidSkip
+          : motion.matches || settings.speed === 'fast'
+            ? ms.raidFast
+            : ms.raid,
       ),
-    onMoment: (m) => hud.moment(m, human),
+    onMoment: (m) => {
+      hud.moment(m, human);
+      if (m.kind === 'landed' && aloft) told(aloft);
+    },
     onFocus: (f) =>
       hud.announce(
         f ? t('spot.focus', { kind: spotName(f), i: f.index, n: f.total }) : t('spot.none'),
       ),
   });
   host.prepend(renderer.app.canvas);
-  onStage = true;
   const applySettings = () => {
     renderer.reducedMotion = motion.matches || settings.skip;
-    renderer.speed = settings.speed === 'fast' ? 2.2 : 1;
+    renderer.speed = settings.speed === 'fast' ? 1 / theme.motion.fast : 1;
     setMotion(settings);
   };
   applySettings();
@@ -309,7 +323,8 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   const busy = () => inflight > 0;
   const legalNow = (): Action[] =>
     humanToAct() && human !== null && !busy() ? getLegalActions(state, human) : [];
-  const botPause = () => (settings.skip ? 15 : settings.speed === 'fast' ? 90 : 520);
+  const botPause = () =>
+    settings.skip ? ms.botSkip : settings.speed === 'fast' ? ms.botFast : ms.bot;
   const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
   // ---------- applying actions ----------
@@ -356,10 +371,40 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       .catch(() => undefined)
       .then(() => {
         inflight -= 1;
+        const rolled = aloft !== null;
+        aloft = null;
         if (inflight === 0) refresh();
+        if (rolled) hud.arrived();
       });
-    refresh();
+    aloft = shown.some((e) => e.type === 'dice_rolled') && !renderer.reducedMotion ? shown : null;
+    if (aloft) hud.rolling();
+    else refresh();
     return null;
+  }
+
+  /**
+   * The dice lie still, so the panels tell what they show and nothing more. What the roll brought
+   * comes when the board has played it: a raid must not be decided in a corner first.
+   */
+  function told(events: readonly GameEvent[]): void {
+    if (stopped || !shownModel) return;
+    const step = events.find((e) => e.type === 'raiders_advanced');
+    const x = shownModel.x;
+    shownModel = {
+      ...shownModel,
+      dice: state.lastRoll,
+      ...(x
+        ? {
+            x: {
+              ...x,
+              omen: state.exp?.lastOmen ?? null,
+              raiders: step?.position ?? x.raiders,
+            },
+          }
+        : {}),
+    };
+    hud.update(shownModel);
+    hud.rolling();
   }
 
   function humanDo(type: 'roll_dice' | 'buy_dev_card' | 'end_turn'): void {
@@ -383,9 +428,10 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     if (running) return;
     running = true;
     try {
-      while (!stopped && !over() && !humanToAct()) {
+      for (;;) {
+        // waits first: the game may be another one by the time the board has come to rest
         await pending;
-        if (stopped) break;
+        if (stopped || over() || humanToAct()) break;
         await sleep(botPause());
         if (stopped || over() || humanToAct()) continue;
         const actor = nextActor(state);
@@ -399,7 +445,6 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         );
         commit(keepOffer(d.action, state.current, human));
       }
-      await pending;
     } finally {
       running = false;
       refresh();
@@ -579,7 +624,6 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     improve: (track) => startIntent('improve', [{ kind: 'opt', key: `track:${track}` }]),
     knights: () => startIntent('knights'),
     rampart: () => startIntent('rampart'),
-    exchange: () => startIntent('exchange'),
     discardBoon: () => startIntent('discard_boon'),
     boon: (id) => startIntent(`boon:${id}`),
     choose: (key) => choose({ kind: 'opt', key }),
@@ -770,6 +814,19 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     } else closeAuto();
   }
 
+  /** Swaps that involve a commodity. The price of each kind comes from the engine's own answer. */
+  function exchangeModel(legal: readonly Action[]): SwapModel {
+    const swaps = legal.flatMap((a) => (a.type === 'exchange' ? [a] : []));
+    const ratio: Partial<Record<Card, number>> = {};
+    for (const a of swaps) {
+      if (ratio[a.give] !== undefined) continue;
+      const r = applyAction(state, a);
+      const done = r.ok ? r.events.find((e) => e.type === 'exchanged') : undefined;
+      if (done?.type === 'exchanged') ratio[a.give] = done.ratio;
+    }
+    return { options: swaps.map((a) => ({ give: a.give, receive: a.receive })), ratio };
+  }
+
   function tradeModel(legal: readonly Action[]): TradeModel {
     const me = state.players[viewer] as GameState['players'][number];
     const tr = state.trade;
@@ -785,6 +842,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         ),
         ratio,
       },
+      ...(isX ? { exchange: exchangeModel(legal) } : {}),
       offer:
         tr && tr.from === viewer
           ? {
@@ -815,6 +873,10 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
             tradeDlg?.modal.close();
             void run();
           }
+        },
+        exchange: (give, receive) => {
+          tradeDlg?.modal.close();
+          afterHuman(commit({ type: 'exchange', player: human, give, receive }));
         },
         propose: (give: Hand, want: Hand, giveCom: CommodityHand, wantCom: CommodityHand) => {
           // empty commodity parts stay out of the action, so base games are unchanged
@@ -900,8 +962,15 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         applySettings();
       },
       menu: () => o.onMenu(),
-      help: () => showTutorial(),
+      help: () => showGuide(),
     }).show();
+  }
+
+  /** The lesson of this kind of game, as the menu shows it. */
+  function showGuide(): void {
+    if (!isX) return showTutorial();
+    utility?.close();
+    utility = expansionTutorial({ target: victoryTarget(state), sea: isSea }, () => undefined);
   }
 
   function showTutorial(): void {
@@ -955,7 +1024,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   }
 
   function refresh(): void {
-    if (stopped) return;
+    if (stopped || aloft) return;
     const legal = legalNow();
     const has = (ty: Action['type']) => legal.some((a) => a.type === ty);
     if (state.phase === 'road_building' && legal.length > 0) mode = 'route';
@@ -1053,6 +1122,10 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         };
       }),
       status: statusText(legal),
+      open: state.phase === 'main' && legal.length > 0 && state.current === viewer,
+      target: victoryTarget(state),
+      score: scoreParts(state, viewer),
+      deck: view.devDeckCount,
       hand: me.hand,
       devCards: [
         ...me.devCards.map((kind) => ({ kind, playable: playable(kind), isNew: false })),
@@ -1077,31 +1150,29 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         ),
       },
       mode,
-      log,
+      // a copy: the panels may keep this model while the log already goes on
+      log: [...log],
       dev,
       ...(view.exp ? { x: expModel(view, legal) } : {}),
       ...(isSea
         ? {
-            sea: {
-              shipsLeft: shipsLeft(state, viewer),
-              target: victoryTarget(state),
-              score: scoreParts(state, viewer),
-            },
+            sea: { shipsLeft: shipsLeft(state, viewer) },
           }
         : {}),
       ...(view.exp || isSea ? { choice: choiceModel(legal) } : {}),
     };
+    shownModel = model;
     hud.update(model);
     refit();
     tradeDlg?.update(tradeModel(legal));
     syncDialogs(legal);
   }
 
-  /** The HUD's height changes with its panels: keep every spot clear of them. */
+  /** The free sea depends on the parts this game has: fit the board to it when it changes. */
   function refit(): void {
-    const ins = hud.insets();
-    if (ins.top === lastInsets.top && ins.bottom === lastInsets.bottom) return;
-    lastInsets = ins;
+    const now = JSON.stringify(hud.insets());
+    if (now === room) return;
+    room = now;
     renderer.fit();
   }
 
@@ -1110,6 +1181,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     const has = (id: IntentId) => candidatesOf(id, legal).length > 0;
     return {
       raiders: x.raiders,
+      omen: x.lastOmen,
       strength: raiderStrength(state),
       defense: contributions(state).reduce((n, c) => n + c, 0),
       boonLimit: BOON_HAND_LIMIT,
@@ -1147,17 +1219,35 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   };
   window.addEventListener('keydown', onKey);
 
-  if (o.tutorial && isX && human !== null && !expansionTutorialSeen())
-    expansionTutorial({ target: victoryTarget(state), sea: isSea }, () => {
-      markExpansionTutorialSeen();
-      if (isSea) markSeaTutorialSeen();
-    });
-  else if (o.tutorial && isX && isSea && human !== null && !seaTutorialSeen())
-    utility = tutorialDialog({ target: victoryTarget(state), sea: 'only' }, () =>
-      markSeaTutorialSeen(),
-    ).show();
-  else if (o.tutorial && !isX) showTutorial();
+  /** The lesson that belongs to a first game of this kind. */
+  function firstLesson(): void {
+    if (stopped) return;
+    if (o.tutorial && isX && human !== null && !expansionTutorialSeen())
+      utility = expansionTutorial({ target: victoryTarget(state), sea: isSea }, () => {
+        markExpansionTutorialSeen();
+        if (isSea) markSeaTutorialSeen();
+      });
+    else if (o.tutorial && isX && isSea && human !== null && !seaTutorialSeen())
+      utility = tutorialDialog({ target: victoryTarget(state), sea: 'only' }, () =>
+        markSeaTutorialSeen(),
+      ).show();
+    else if (o.tutorial && !isX) showTutorial();
+  }
+
+  // the game is busy until its island lies there: the first turn, the bots and the lesson wait
+  inflight += 1;
   refresh();
+  pending = o.onReady().then(async () => {
+    if (o.restored === null && !stopped) {
+      const laid = renderer.open();
+      await new Promise<void>((done) => opening(hud.root, done));
+      renderer.finish();
+      await laid;
+    }
+    inflight -= 1;
+    firstLesson();
+    refresh();
+  });
   void run();
 
   // Test hooks: only with ?dev=1, never part of normal play.
@@ -1214,12 +1304,11 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   return {
     destroy() {
       stopped = true;
-      onStage = false;
       window.removeEventListener('keydown', onKey);
       motion.removeEventListener('change', onMotion);
       for (const m of [victory, auto?.modal, tradeDlg?.modal, devDlg, utility]) m?.close();
       renderer.destroy();
-      hud.root.remove();
+      hud.destroy();
     },
   };
 }

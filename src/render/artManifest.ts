@@ -14,6 +14,26 @@ import iconAnchor from '../assets/art/icon-anchor.webp?url';
 import iconCompassRose from '../assets/art/icon-compass-rose.webp?url';
 import iconCompass from '../assets/art/icon-compass.webp?url';
 import iconCrates from '../assets/art/icon-crates.webp?url';
+import uiSea from '../assets/art/ui-sea.webp?url';
+import uiPaper from '../assets/art/ui-paper.webp?url';
+import uiPlanks from '../assets/art/ui-planks.webp?url';
+import uiShipRed from '../assets/art/ui-ship-red.webp?url';
+import uiShipBlue from '../assets/art/ui-ship-blue.webp?url';
+import uiShipYellow from '../assets/art/ui-ship-yellow.webp?url';
+import uiBeam from '../assets/art/ui-beam.webp?url';
+import uiRose from '../assets/art/ui-rose.webp?url';
+import uiCrates from '../assets/art/ui-crates.webp?url';
+import uiTrackCoins from '../assets/art/ui-track-coins.webp?url';
+import uiTrackScales from '../assets/art/ui-track-scales.webp?url';
+import uiTrackSacks from '../assets/art/ui-track-sacks.webp?url';
+import uiTrackRoll from '../assets/art/ui-track-roll.webp?url';
+import uiTrackShield from '../assets/art/ui-track-shield.webp?url';
+import uiTrackCrown from '../assets/art/ui-track-crown.webp?url';
+import uiTrackLily from '../assets/art/ui-track-lily.webp?url';
+import uiTrackScroll from '../assets/art/ui-track-scroll.webp?url';
+import uiTrackGear from '../assets/art/ui-track-gear.webp?url';
+import uiTrackGlass from '../assets/art/ui-track-glass.webp?url';
+import uiTrackGlobe from '../assets/art/ui-track-globe.webp?url';
 
 import svgIconBrick from '../assets/art/svg/icon-brick.svg?url';
 
@@ -581,6 +601,26 @@ export const ART_IMAGES = {
   'icon-compass-rose': iconCompassRose,
   'icon-compass': iconCompass,
   'icon-crates': iconCrates,
+  'ui-sea': uiSea,
+  'ui-paper': uiPaper,
+  'ui-planks': uiPlanks,
+  'ui-ship-red': uiShipRed,
+  'ui-ship-blue': uiShipBlue,
+  'ui-ship-yellow': uiShipYellow,
+  'ui-beam': uiBeam,
+  'ui-rose': uiRose,
+  'ui-crates': uiCrates,
+  'ui-track-coins': uiTrackCoins,
+  'ui-track-scales': uiTrackScales,
+  'ui-track-sacks': uiTrackSacks,
+  'ui-track-roll': uiTrackRoll,
+  'ui-track-shield': uiTrackShield,
+  'ui-track-crown': uiTrackCrown,
+  'ui-track-lily': uiTrackLily,
+  'ui-track-scroll': uiTrackScroll,
+  'ui-track-gear': uiTrackGear,
+  'ui-track-glass': uiTrackGlass,
+  'ui-track-globe': uiTrackGlobe,
   'icon-brick': svgIconBrick,
   'icon-fabric': svgIconFabric,
   'icon-grain': svgIconGrain,

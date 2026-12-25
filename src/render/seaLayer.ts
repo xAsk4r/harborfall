@@ -1,10 +1,12 @@
-import { Container, Graphics, Sprite, Text } from 'pixi.js';
+import { Container, Graphics, GraphicsPath, Sprite, Text } from 'pixi.js';
 import { SEA_MAPS, type PlayerId, type SeaMap } from '../engine';
-import { easeInOutCubic, easeOutCubic, type Tweener } from './fx';
+import type { Tweener } from './fx';
 import type { Layout } from './layout';
 import type { Baked } from './textures';
 import type { SeaTextures } from './seaArt';
-import type { Theme } from './theme';
+import { DEFAULT_THEME, EMBLEMS, type Theme } from './theme';
+
+const WHITE = DEFAULT_THEME.fx.white;
 
 /** Public facts of the seafaring module (part of both GameState and PlayerView). */
 export interface SeaRender {
@@ -50,8 +52,8 @@ export function seatMarks(
         y + k * uy * 3 + ny * half,
       );
   }
-  if (p.pattern === 'dots') g.fill({ color: 0xffffff, alpha: 0.7 });
-  else g.stroke({ width: 1.3, color: 0xffffff, alpha: 0.6 });
+  if (p.pattern === 'dots') g.fill({ color: WHITE, alpha: 0.7 });
+  else g.stroke({ width: 1.3, color: WHITE, alpha: 0.6 });
 }
 
 /** Ships, pirate and island markers. Draws the public sea facts and animates their changes. */
@@ -124,8 +126,8 @@ export class SeaLayer {
       const t = at(0.9);
       const line = (width: number, color: number, alpha: number) =>
         g.moveTo(s.x, s.y).lineTo(t.x, t.y).stroke({ width, color, alpha, cap: 'round' });
-      line(16, 0xffffff, 0.35);
-      line(11, 0x1a2c38, 0.85);
+      line(16, WHITE, 0.35);
+      line(11, this.theme.sea.lane, 0.85);
       line(8, p.color, 1);
       seatMarks(g, p, s.x, s.y, t.x, t.y, 3);
     }
@@ -137,13 +139,13 @@ export class SeaLayer {
     const { x, y } = s.position;
     // slides in from open water rather than dropping like a building
     await this.tween.run(
-      this.theme.motion.drop * 1.2,
+      this.theme.motion.ms.launch,
       (k) => {
-        s.position.set(x - (1 - k) * 46, y - (1 - k) * 8);
+        s.position.set(x - (1 - k) * this.theme.motion.go.launch, y - (1 - k) * 8);
         s.rotation = Math.sin(k * Math.PI * 2) * 0.09 * (1 - k);
         s.alpha = Math.min(1, k * 2.5);
       },
-      easeOutCubic,
+      this.theme.motion.ease.arrive,
     );
     this.drawLanes();
   }
@@ -158,7 +160,7 @@ export class SeaLayer {
     const b = this.shipSpot(to);
     const z = s.zIndex;
     s.zIndex = 1e6;
-    await this.sail(s, a, b, 900);
+    await this.sail(s, a, b);
     s.zIndex = z;
     this.drawLanes();
   }
@@ -168,12 +170,11 @@ export class SeaLayer {
     s: Sprite,
     a: { x: number; y: number },
     b: { x: number; y: number },
-    ms: number,
   ): Promise<void> {
     const wake = new Graphics();
     if (!this.tween.reduced) this.fx.addChild(wake);
     await this.tween.run(
-      ms,
+      this.theme.motion.ms.sail,
       (k) => {
         const x = a.x + (b.x - a.x) * k;
         const y = a.y + (b.y - a.y) * k;
@@ -184,9 +185,9 @@ export class SeaLayer {
           .clear()
           .moveTo(a.x + (b.x - a.x) * back, a.y + (b.y - a.y) * back)
           .lineTo(x, y)
-          .stroke({ width: 7, color: 0xffffff, alpha: 0.4 * (1 - k), cap: 'round' });
+          .stroke({ width: 7, color: WHITE, alpha: 0.4 * (1 - k), cap: 'round' });
       },
-      easeInOutCubic,
+      this.theme.motion.ease.glide,
     );
     s.rotation = 0;
     s.position.set(b.x, b.y);
@@ -209,7 +210,7 @@ export class SeaLayer {
   async pirateMoved(h: number): Promise<void> {
     const from = this.pirateSpot(this.pirateHex < 0 ? h : this.pirateHex);
     this.pirateHex = h;
-    await this.sail(this.pirate, from, this.pirateSpot(h), 1000);
+    await this.sail(this.pirate, from, this.pirateSpot(h));
   }
 
   // ---------- island bonus ----------
@@ -241,14 +242,10 @@ export class SeaLayer {
         const x = (i - (got.length - 1) / 2) * 19;
         const col = this.theme.players[seat] as Theme['players'][number];
         const g = new Graphics();
-        g.circle(x, 25, 9).fill(col.color).stroke({ width: 2, color: 0xfbf3dc });
-        const e = new Text({
-          text: '●▲■◆'[seat] ?? '',
-          style: { fontFamily: this.theme.fontSans, fontSize: 9, fill: 0xffffff },
-        });
-        e.resolution = 3;
-        e.anchor.set(0.5);
-        e.position.set(x, 25);
+        g.circle(x, 25, 9).fill(col.color).stroke({ width: 2, color: this.theme.harbor.badge });
+        const e = new Graphics().path(new GraphicsPath(EMBLEMS[col.emblem])).fill(col.on);
+        e.scale.set(0.45);
+        e.position.set(x - 9, 25 - 9);
         c.addChild(g, e);
       });
       this.markers.addChild(c);
@@ -271,18 +268,18 @@ export class SeaLayer {
     const label = new Text({
       text: `+${points}`,
       style: {
-        fontFamily: this.theme.fontSerif,
+        fontFamily: this.theme.type.display,
         fontSize: 64,
         fontWeight: 'bold',
         fill: this.theme.highlight.color,
-        stroke: { color: 0x2b2118, width: 8 },
+        stroke: { color: this.theme.token.ink, width: 8 },
       },
     });
     label.anchor.set(0.5);
     label.scale.set(grow);
     this.fx.addChild(ring, label);
     await this.tween.run(
-      1300,
+      this.theme.motion.ms.gain,
       (k) => {
         ring
           .clear()
@@ -296,7 +293,7 @@ export class SeaLayer {
         label.position.set(p.x, p.y - (40 + k * 60) * grow);
         label.alpha = k > 0.7 ? (1 - k) / 0.3 : 1;
       },
-      easeOutCubic,
+      this.theme.motion.ease.arrive,
     );
     ring.destroy();
     label.destroy();

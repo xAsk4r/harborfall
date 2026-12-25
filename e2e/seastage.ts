@@ -15,6 +15,7 @@ import {
   type GameState,
 } from '../src/engine';
 import { FAST, idle, loadState, type Act } from './helpers';
+import { unhurried } from './stage';
 
 export interface Saved {
   readonly seed: number;
@@ -49,7 +50,10 @@ function explore(s: GameState, legal: readonly Action[]): Action | undefined {
 }
 
 /** The first moment of a Normal-bot game where `pred` holds and seat 0 has to act. */
-export function recordTo(
+export function recordTo(...of: Parameters<typeof record>): Saved {
+  return unhurried(() => record(...of));
+}
+function record(
   map: string,
   mode: GameMode,
   pred: Pred,

@@ -1,0 +1,231 @@
+/* Card faces: a painted window in a parchment frame. Change how cards look here only. */
+.card {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper-hi);
+  border: 2px solid var(--ink);
+  border-radius: var(--r8);
+  box-shadow: 2px 3px 0 var(--cast);
+}
+.card .face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  overflow: hidden;
+  background: var(--t);
+  border-block-end: 2px solid var(--ink);
+}
+.card .face > * {
+  grid-area: 1 / 1;
+}
+.card .face .ico {
+  color: var(--paper-hi);
+  font-size: 26px;
+}
+.card .name {
+  line-height: 1.2;
+  text-align: center;
+}
+.wood {
+  --t: var(--res-wood);
+}
+.brick {
+  --t: var(--res-brick);
+}
+.wool {
+  --t: var(--res-wool);
+}
+.grain {
+  --t: var(--res-grain);
+}
+.ore {
+  --t: var(--res-ore);
+}
+.charter {
+  --t: var(--timber-edge);
+  --td: var(--timber-d);
+  --tl: var(--paper-lo);
+}
+
+/* face down: the same back in every deck */
+.card-back {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--timber) url(../assets/art/ui-planks.webp) center / 700px;
+}
+.card-back::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  background: url(../assets/art/ui-rose.webp) center / auto 58% no-repeat;
+  border: 1.5px solid var(--brass);
+  border-radius: 4px;
+}
+
+/* in the hand: a picture, a word and a count */
+.rcard {
+  inline-size: var(--card-w, 60px);
+  block-size: var(--card-h, 92px);
+}
+.rcard .face {
+  block-size: calc(var(--card-h, 92px) - 32px);
+}
+.rcard .face .land {
+  inline-size: 170%;
+  block-size: 170%;
+}
+.goods-card.commerce .face,
+.goods-card.council .face,
+.goods-card.academy .face {
+  background: radial-gradient(circle at 35% 25%, var(--tl), var(--t));
+}
+.goods-card .face .art {
+  inline-size: var(--art, 38px);
+  block-size: var(--art, 38px);
+  /* a light rim keeps the picture readable on the painted land */
+  filter: drop-shadow(0 0 1px var(--paper-hi)) drop-shadow(0 0 1px var(--paper-hi))
+    drop-shadow(1px 2px 0 var(--cast-piece));
+}
+.goods-card .name {
+  inline-size: 100%;
+  padding-block-start: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.card .count {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  min-inline-size: 24px;
+  block-size: 24px;
+  font: 400 18px/20px var(--display);
+  text-align: center;
+  background: var(--paper-hi);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+}
+.boon-card .face .art,
+.dev-card .face .art {
+  -webkit-mask: radial-gradient(circle, var(--ink) 48%, transparent 69%);
+  mask: radial-gradient(circle, var(--ink) 48%, transparent 69%);
+}
+.dev-card.charter .face .art {
+  -webkit-mask: none;
+  mask: none;
+}
+.rcard.boon-card,
+.rcard.dev-card {
+  background: var(--td);
+  cursor: pointer;
+}
+.rcard.boon-card .face,
+.rcard.dev-card .face {
+  block-size: calc(var(--card-h, 92px) - 38px);
+}
+.rcard.boon-card .art,
+.rcard.dev-card .art {
+  inline-size: calc(var(--art, 38px) + 12px);
+  block-size: calc(var(--art, 38px) + 12px);
+  object-fit: contain;
+}
+.rcard.boon-card .name,
+.rcard.dev-card .name {
+  padding: 4px 2px 0;
+  font: 700 12px/1.1 var(--text);
+  color: var(--paper-hi);
+}
+.rcard.playable {
+  box-shadow:
+    0 0 0 2px var(--brass-hi),
+    2px 3px 0 2px var(--cast);
+}
+
+/*
+ * A hand: each card covers the end of the one before. The fan says how many cards it holds (--n), so
+ * it can be squeezed until --least px of each covered card still show.
+ */
+.fan {
+  --step-w: calc(var(--card-w, 60px) - 12px);
+  display: flex;
+  flex: 0 1 calc((var(--n) - 1) * var(--step-w) + var(--card-w, 60px));
+  align-items: flex-end;
+  min-inline-size: calc((var(--n) - 1) * var(--least, 22px) + var(--card-w, 60px));
+}
+.fan .slot {
+  flex: 0 1 var(--step-w);
+  min-inline-size: 0;
+}
+.fan .slot:last-child {
+  flex: 0 0 var(--card-w, 60px);
+}
+.fan .slot:not(:last-child) :is(.face, .name) {
+  padding-inline-end: 11px;
+}
+.fan .card:is(:hover, :focus-visible) {
+  z-index: 2;
+  translate: 0 -12px;
+}
+.rcard:focus-visible {
+  outline: 3px solid transparent;
+  box-shadow:
+    0 0 0 3px var(--cream),
+    0 0 0 6px var(--focus);
+}
+
+/* open: the whole text */
+.card.full {
+  inline-size: 100%;
+  min-block-size: 260px;
+}
+.full .face {
+  flex: none;
+  block-size: 110px;
+}
+.full .face .art {
+  block-size: 96px;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.full .face::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1.5px solid var(--card-rim);
+  border-radius: 4px;
+}
+.full .name {
+  margin: 10px 6px 0;
+  font: 800 20px/1.25 var(--text);
+  color: var(--td, var(--ink));
+}
+.full .text {
+  flex: 1;
+  margin: 0;
+  padding: 4px 12px;
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  text-align: center;
+}
+.full .btn {
+  margin: 0 10px 12px;
+}
+.card.used .face,
+.card.used .text,
+.card.used .name {
+  opacity: 0.55;
+}
+.empty-card {
+  background: var(--slot);
+  border: 2px dashed var(--paper-line);
+  box-shadow: none;
+}

@@ -1,0 +1,130 @@
+/* The raiders' attack and the first lesson of the expansion, both inside the dialog frame. */
+.modal.raid {
+  inline-size: min(560px, 100%);
+}
+.raid .modal-title {
+  font: 400 32px/1.3 var(--display);
+}
+.raid-sea {
+  position: relative;
+  block-size: clamp(120px, 26vh, 200px);
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: var(--r8);
+}
+.raid-sea .coast {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.raid-sea .attacker {
+  position: absolute;
+  inset-block-end: 6%;
+  inset-inline-start: 50%;
+  block-size: 78%;
+  translate: 50% 0;
+  filter: drop-shadow(4px 6px 0 var(--cast-piece));
+}
+.forces {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--s16);
+  align-items: center;
+}
+.force {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: var(--s8);
+  align-items: center;
+  justify-content: center;
+}
+.force b {
+  font: 400 46px/1 var(--display);
+}
+.force .ico {
+  font-size: 26px;
+}
+.force span {
+  grid-column: 1 / -1;
+  font-weight: 700;
+  text-align: center;
+}
+.raid .raid-result {
+  display: flex;
+  gap: var(--s8);
+  align-items: center;
+  justify-content: center;
+  padding: var(--s8) var(--s12);
+  font: 400 28px/1.3 var(--display);
+  background: var(--veil);
+  border: 2px solid currentColor;
+  border-radius: var(--r8);
+}
+.raid-result.won {
+  color: var(--good);
+}
+.raid-result.lost {
+  color: var(--bad);
+}
+.raid-detail {
+  --seal: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8);
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.lessons {
+  display: grid;
+  gap: var(--s12);
+  margin: 0;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  list-style: none;
+}
+.lessons li {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: var(--s12);
+  align-items: start;
+}
+.lessons .ico {
+  font-size: 26px;
+  color: var(--timber-d);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:is([data-motion='full'], [data-motion='fast']) {
+    .raid-sea .attacker {
+      animation: raid-sail var(--ms-raidShip) var(--ease-arrive) both;
+    }
+    .force b {
+      animation: raid-pop var(--ms-pop) var(--ms-raidForces) var(--ease-settle) both;
+    }
+    .raid-result {
+      animation: raid-pop var(--ms-pop) var(--ms-raidResult) var(--ease-settle) both;
+    }
+    .raid-detail {
+      animation: raid-pop var(--ms-pop) var(--ms-raidThanks) var(--ease-settle) both;
+    }
+    .raid.quick * {
+      animation-duration: var(--ms-answer);
+      animation-delay: var(--ms-now);
+    }
+  }
+}
+@keyframes raid-sail {
+  from {
+    transform: translateX(-60%) rotate(-6deg);
+  }
+}
+@keyframes raid-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}

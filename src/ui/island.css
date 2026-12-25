@@ -1,0 +1,162 @@
+/* The drawn island of table mode and of the menu. */
+.island {
+  display: block;
+  overflow: visible;
+}
+.coast path {
+  fill: none;
+  stroke-linejoin: round;
+}
+.coast .shelf {
+  stroke: var(--shelf);
+  opacity: 0.3;
+}
+.coast .foam {
+  stroke: var(--foam);
+  stroke-width: 62;
+}
+.coast .shore {
+  stroke: var(--shore);
+  stroke-width: 47;
+}
+.coast .beach {
+  fill: var(--beach);
+  stroke: var(--beach);
+  stroke-width: 41;
+}
+.sea-cell,
+.hex-edge {
+  fill: none;
+  stroke-width: 3;
+}
+.sea-cell {
+  stroke: var(--sea-lit);
+}
+.hex-edge {
+  stroke: var(--hex-edge);
+}
+.dim {
+  fill: var(--dim);
+}
+.dim:not(.on),
+.glow:not(.on) {
+  display: none;
+}
+.dims:not(.on),
+.glows:not(.on) {
+  opacity: 0;
+}
+.glow path {
+  fill: none;
+  stroke-linejoin: round;
+}
+.glow .lit-halo {
+  fill: var(--lit-fill);
+  stroke: var(--lit-glow);
+  stroke-width: 26;
+}
+.glow .lit-ink {
+  stroke: var(--ink);
+  stroke-width: 17;
+}
+.glow .lit {
+  stroke: var(--lit);
+  stroke-width: 11;
+}
+.island .cast {
+  fill: var(--cast-piece);
+}
+.disc-hi {
+  stop-color: var(--disc-hi);
+}
+.disc-mid {
+  stop-color: var(--disc);
+}
+.disc-lo {
+  stop-color: var(--disc-lo);
+}
+.token {
+  transform: scale(var(--token-size, 1));
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.token .disc {
+  stroke: var(--ink);
+  stroke-width: 2.6;
+}
+.token .ring {
+  fill: none;
+  stroke: var(--disc-ring);
+  stroke-width: 1.8;
+}
+.token text {
+  font: 400 50px var(--display);
+  text-anchor: middle;
+}
+.token text,
+.token .pip {
+  fill: var(--ink);
+}
+.token.hot text,
+.token.hot .pip {
+  fill: var(--bad);
+}
+.pier-ink {
+  stroke: var(--ink);
+  stroke-width: 15;
+  stroke-linecap: round;
+}
+.pier {
+  stroke: var(--pier);
+  stroke-width: 9.5;
+  stroke-linecap: round;
+}
+.plate {
+  transform: scale(var(--sign-size, 1));
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.sign {
+  fill: var(--sign);
+  stroke: var(--sign-rim);
+  stroke-width: 5;
+}
+.ratio {
+  font: 800 25px var(--text);
+  text-anchor: middle;
+  fill: var(--ink);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.ratio.big {
+  font-size: 31px;
+}
+.road,
+.road-ink,
+.road-cast,
+.road-hi {
+  fill: none;
+}
+.road-cast {
+  stroke: var(--cast-piece);
+  stroke-width: 20;
+}
+.road-ink {
+  stroke: var(--ink);
+  stroke-width: 21;
+  stroke-linecap: square;
+}
+.road {
+  stroke: var(--c);
+  stroke-width: 14;
+}
+.road-hi {
+  stroke: var(--l);
+  stroke-width: 4;
+}
+@media (max-width: 700px) {
+  /* the ratio on a sign stays at about 12 px on a phone */
+  .island {
+    --sign-size: 1.28;
+  }
+}

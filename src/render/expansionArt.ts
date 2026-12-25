@@ -1,7 +1,7 @@
 import { Graphics } from 'pixi.js';
 import type { Packer, Baked } from './textures';
 import { patternRect, yieldTask } from './textures';
-import type { Theme } from './theme';
+import { GAME_SEATS, type Theme } from './theme';
 
 export type TrackKey = 'commerce' | 'council' | 'academy';
 export type OmenKey = 'sail' | TrackKey;
@@ -199,7 +199,7 @@ export async function buildExpansionTextures(
     Object.fromEntries(keys.map((k) => [k, f(k)])) as Record<K, Baked>;
   const knights: Baked[][] = [];
   const knightOff: Baked[][] = [];
-  for (const [seat] of theme.players.entries()) {
+  for (const [seat] of theme.players.slice(0, GAME_SEATS).entries()) {
     const file = (l: number, off = '') => art?.[`knight.${seat}.${l}${off}`];
     knights.push([1, 2, 3].map((l) => file(l) ?? knight(pk, theme, seat, l)));
     if (art) knightOff.push([1, 2, 3].map((l) => file(l, '.off') as Baked));

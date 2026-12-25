@@ -13,9 +13,6 @@ export interface ScorePart {
 /** Seafaring facts for the HUD; absent when the module is off. */
 export interface SeaHudModel {
   readonly shipsLeft: number;
-  readonly target: number;
-  /** The viewer's points, line by line. */
-  readonly score: readonly ScorePart[];
 }
 
 export interface Settings {
@@ -58,9 +55,17 @@ export interface DevCardView {
 export interface HudModel {
   readonly turn: number;
   readonly players: readonly PlayerPanel[];
+  /** What the game is doing, or what it waits for. */
   readonly status: string;
+  /** The viewer may build and trade now. */
+  readonly open: boolean;
+  /** Points that win this game, and the viewer's own by where they come from. */
+  readonly target: number;
+  readonly score: readonly ScorePart[];
   readonly hand: Hand;
   readonly devCards: readonly DevCardView[];
+  /** Development cards nobody has bought yet. */
+  readonly deck: number;
   readonly dice: readonly [number, number] | null;
   readonly can: {
     readonly roll: boolean;
@@ -89,8 +94,6 @@ export interface HudHandlers {
   roll(): void;
   mode(m: BuildButton): void;
   moveShip(): void;
-  /** The panels above the board changed height. */
-  resized(): void;
   /** Fits the whole board on screen again. */
   wholeMap(): void;
   /** Confirms the spot chosen by a finger. */
@@ -100,4 +103,7 @@ export interface HudHandlers {
   trade(): void;
   playDev(kind: DevCard): void;
   settings(): void;
+  help(): void;
+  /** Back to the menu; the game is saved. */
+  home(): void;
 }

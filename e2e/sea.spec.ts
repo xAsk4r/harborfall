@@ -16,8 +16,9 @@ for (const map of MAP_IDS)
       const used = await playToEnd(page);
       console.log(map, mode, JSON.stringify(used));
       await expect(page.locator('.victory')).toBeVisible();
-      // the end table has the two seafaring columns
-      await expect(page.locator('table.stats thead th')).toHaveCount(10);
+      // the end table has a column for each player and the two seafaring rows
+      await expect(page.locator('table.stats thead th')).toHaveCount(4);
+      await expect(page.locator('table.stats tbody tr')).toHaveCount(8);
       // whether seat 0 sails is up to the seed, but somebody did
       const fleet = await page.evaluate(
         () =>

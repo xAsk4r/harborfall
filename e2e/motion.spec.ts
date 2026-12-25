@@ -1,7 +1,7 @@
 // Animations stay decoration: they obey every "less motion" switch, never take a click, and leave
 // nothing behind. Pictures of them mid-flight are written only when SHOTS names a folder.
 import { expect, test, type Page } from '@playwright/test';
-import { applyAction } from '../src/engine';
+import { applyAction, type GameState } from '../src/engine';
 import { clickSpot, idle, loadState, perform, startGame, type Act } from './helpers';
 import {
   afterSetup,
@@ -12,6 +12,7 @@ import {
   onePointFromWin,
   rollsSeven,
 } from './stage';
+import { raidReady, raidRoll, scan } from './xstage';
 
 const SEED = 7;
 const base = afterSetup(SEED);
@@ -97,6 +98,74 @@ test('?still turns the page still from the menu on', async ({ page }) => {
   expect(await running(page)).toEqual(NONE);
 });
 
+/** Waits for a new table, which is laid first unless nothing may move. */
+const openTable = async (page: Page) => {
+  await page.check('#play-table');
+  await page.check('#mode-expansion');
+  await page.locator('[data-act="tb-start"]').click();
+  await page.locator('.tb').waitFor();
+};
+for (const [name, prepare] of Object.entries({
+  skip: (page: Page) =>
+    page.addInitScript(() =>
+      localStorage.setItem(
+        'harborfall.settings.v1',
+        JSON.stringify({ speed: 'normal', skip: true }),
+      ),
+    ),
+  'reduced motion': (page: Page) => page.emulateMedia({ reducedMotion: 'reduce' }),
+  '?still': async () => undefined,
+}))
+  test(`table mode shows every end state at once with ${name}`, async ({ page }) => {
+    const act = (id: string) => page.locator(`[data-act="${id}"]`);
+    await prepare(page);
+    await page.goto(name === '?still' ? '/?still=1' : '/');
+    expect(await running(page)).toEqual(NONE);
+    await openTable(page);
+    // nothing waits: the interface stands in the same moment
+    expect(await page.evaluate(() => document.querySelectorAll('.opening, .bare').length)).toBe(0);
+    expect(await running(page)).toEqual(NONE);
+    for (let i = 0; i < 4; i++) {
+      await act('tb-roll').click();
+      expect(await act('tb-next').getAttribute('aria-disabled')).toBeNull();
+      await expect(page.locator('.total')).toBeVisible();
+      expect(await running(page)).toEqual(NONE);
+      await act('tb-next').click();
+      expect(await running(page)).toEqual(NONE);
+    }
+    await act('tb-raid').click();
+    expect(await running(page)).toEqual(NONE);
+    await act('tb-seat-0').click();
+    await act('tb-cards').click();
+    await act('tb-draw-council').click();
+    expect(await running(page)).toEqual(NONE);
+    await act('tb-close').click();
+    expect(await running(page)).toEqual(NONE);
+    await act('home').click();
+    await page.locator('.menu').waitFor();
+    expect(await running(page)).toEqual(NONE);
+  });
+
+test('one tap ends the opening of a table and of a computer game', async ({ page }) => {
+  await page.goto('/?dev=1');
+  await openTable(page);
+  await expect(page.locator('.tb.opening')).toBeAttached();
+  await expect(page.locator('.dock')).toBeHidden();
+  await page.mouse.click(683, 330);
+  await expect(page.locator('.opening')).toHaveCount(0);
+  await expect(page.locator('.dock')).toBeVisible();
+  expect(await page.evaluate(() => document.querySelector('.tb')?.className)).toBe('tb');
+  await page.locator('[data-act="home"]').click();
+  await page.check('#play-bots');
+  await page.uncheck('#tut');
+  await page.click('#btn-new');
+  await page.locator('.hud.opening').waitFor();
+  expect(await page.evaluate(() => window.__hf.busy())).toBe(true);
+  await page.mouse.click(683, 330);
+  await expect(page.locator('.opening')).toHaveCount(0, { timeout: 500 });
+  await expect(page.locator('.hud-bottom')).toBeVisible();
+});
+
 test('a banner never blocks the board', async ({ page }) => {
   const { state, next } = longestRoadDuel(base);
   // enough for two more roads: the second is placed while the first one's banner still hangs
@@ -158,6 +227,47 @@ test('the HUD keeps the roll secret until the dice land', async ({ page }) => {
   await expect(page.locator('.dice')).toHaveClass(/rolling/);
   await expect(page.locator('.dice')).not.toHaveClass(/rolling/);
   await expect(page.locator('.dice .die').first()).toBeVisible();
+});
+
+test('the panels tell a roll when the dice lie still, and a raid when it was played', async ({
+  page,
+}) => {
+  const ready = scan(
+    SEED,
+    (s) => s.phase === 'roll' && s.turnNumber >= 10 && raidReady(s),
+  ) as GameState;
+  await startGame(page, SEED, { mode: 'expansion', fast: false });
+  await idle(page);
+  await loadState(page, raidRoll(ready, true));
+  await settle(page);
+  await page.evaluate(() => {
+    (window.__hf as unknown as { renderer: { speed: number } }).renderer.speed = 0.4;
+  });
+  const told = () =>
+    page.evaluate(() => {
+      const text = (q: string) => [...document.querySelectorAll(q)].map((e) => e.textContent);
+      return {
+        points: text('.vp'),
+        panels: text('.player .stats'),
+        hand: text('.hud-hands'),
+        log: text('.log-list'),
+        ship: document.querySelector<HTMLElement>('.raid-track .course')?.style.translate,
+      };
+    });
+  const before = await told();
+  await page.locator('[data-act="roll"]').click();
+  await expect(page.locator('.dice')).toHaveClass(/rolling/);
+  expect(await told()).toEqual(before);
+  await expect(page.locator('.dice')).not.toHaveClass(/rolling/);
+  // down: the dice and the ship may be known, but not how the raid ends
+  const landed = await told();
+  expect(landed.ship).not.toBe(before.ship);
+  expect({ ...landed, ship: before.ship }).toEqual(before);
+  await page.locator('#raid').waitFor();
+  expect((await told()).points).toEqual(before.points);
+  await page.locator('[data-act="raid-skip"]').click();
+  await idle(page);
+  expect((await told()).points).not.toEqual(before.points);
 });
 
 test('pictures of every animation', async ({ page }) => {

@@ -1,0 +1,1637 @@
+/* Direction A places: islands of parchment on open sea, one timber rail along the bottom edge.
+   Move a panel by changing its row here; nothing else knows where it sits. */
+.a .board-box {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--board-top);
+  display: grid;
+  justify-items: center;
+}
+.a .board {
+  width: var(--board);
+  height: var(--board);
+}
+.a .dock {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: var(--rail);
+  align-items: center;
+}
+.a .tabs {
+  display: none;
+}
+
+/* ---------- menu ---------- */
+.a.menu {
+  --rail: 100px;
+  --board: 790px;
+}
+.a.menu .hero {
+  position: absolute;
+  left: -64px;
+  top: -66px;
+}
+.a.menu .sail {
+  position: absolute;
+  filter: drop-shadow(5px 9px 0 var(--cast));
+}
+.a.menu .s0 {
+  width: 128px;
+  left: 706px;
+  top: 508px;
+}
+.a.menu .s1 {
+  width: 104px;
+  left: 78px;
+  top: 90px;
+}
+.a.menu .s2 {
+  width: 92px;
+  left: 634px;
+  top: 82px;
+}
+.a.menu .rose {
+  display: none;
+}
+.a.menu .brand {
+  position: absolute;
+  right: 56px;
+  top: 34px;
+  width: 500px;
+  text-align: center;
+}
+.a.menu h1 {
+  font-size: 60px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.a.menu .brand p {
+  font-size: 20px;
+  font-weight: 700;
+  margin-top: 8px;
+}
+.a.menu .options {
+  position: absolute;
+  right: 56px;
+  bottom: 124px;
+  width: 500px;
+  padding: 18px 20px 10px;
+  display: grid;
+  gap: 13px;
+}
+.a .choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+}
+.a .choice {
+  padding: 9px 12px;
+  display: grid;
+}
+.a .choice b {
+  font-size: 17px;
+}
+.a small {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.a .switch {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  column-gap: 12px;
+  align-items: center;
+}
+.a .switch small {
+  grid-column: 2;
+}
+.a .knob {
+  width: 50px;
+  height: 28px;
+  border-radius: 14px;
+  position: relative;
+}
+.a .knob::after {
+  content: '';
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-start: 2px;
+  width: 20px;
+  border-radius: 50%;
+  background: var(--paper-hi);
+  border: 2px solid var(--ink);
+}
+.a .line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.a .segments {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+}
+.a .segment {
+  flex: 1;
+  min-height: 40px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+}
+.a summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  border-top: 1.5px solid var(--paper-lo);
+  cursor: pointer;
+}
+.a summary::before {
+  content: '';
+  border: 5px solid transparent;
+  border-inline-start: 0;
+  border-inline-end-color: var(--ink);
+  margin-inline-end: 8px;
+}
+.a.menu .dock {
+  justify-content: flex-start;
+  gap: 14px;
+  padding-inline: 56px;
+}
+.a.menu .primary {
+  width: 236px;
+  min-height: 62px;
+  font-size: 32px;
+}
+.a.menu .second {
+  width: 250px;
+  min-height: 56px;
+  font-size: 16px;
+}
+.a.menu .util {
+  position: absolute;
+  left: 24px;
+  bottom: 26px;
+}
+.a.menu .util .btn:first-child {
+  display: none;
+}
+
+/* ---------- bot game ---------- */
+.a.game {
+  --rail: 94px;
+  --board: 664px;
+  --board-top: -36px;
+}
+.a.game .players {
+  position: absolute;
+  right: 14px;
+  top: 12px;
+  width: 238px;
+  display: grid;
+  gap: 9px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.a.game .player {
+  --seal: 48px;
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  gap: 0 10px;
+  padding: 8px 12px;
+  align-items: center;
+  border-inline-start: 9px solid var(--c);
+}
+.a.game .player .seal {
+  grid-row: span 2;
+}
+.a.game .player .who {
+  font-size: 17px;
+  line-height: 1.3;
+}
+.a.game .player .vp {
+  font-size: 38px;
+  line-height: 1;
+  grid-column: 3;
+  grid-row: 1 / 3;
+}
+.a.game .player .stats {
+  grid-column: 2;
+  font-size: 14px;
+}
+.a.game .player .mini {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  border-top: 1.5px solid var(--paper-lo);
+  margin-top: 5px;
+  padding-top: 6px;
+}
+.a .mini .levels {
+  gap: 2px;
+}
+.a .mini .levels i {
+  width: 9px;
+  height: 9px;
+  border-width: 1.4px;
+}
+.a.game .log {
+  position: absolute;
+  right: 14px;
+  top: 312px;
+  width: 238px;
+  min-height: 58px;
+  padding: 7px 14px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 9px;
+  text-align: start;
+  font-size: 14px;
+  line-height: 1.5;
+  align-items: center;
+}
+.a.game .log .ico {
+  grid-row: span 2;
+  font-size: 19px;
+}
+.a.game .log span:last-child {
+  color: var(--ink-soft);
+}
+.a.game .util {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+}
+.a.game .turn {
+  position: absolute;
+  left: 182px;
+  top: 12px;
+  height: 46px;
+  padding: 0 12px;
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+}
+.a.game .raid {
+  position: absolute;
+  left: 14px;
+  top: 72px;
+  width: 250px;
+  padding: 8px;
+  display: grid;
+  gap: 5px;
+}
+.a .scene {
+  height: 112px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.a.game .scene {
+  height: 132px;
+}
+.a.game .steps {
+  justify-content: space-between;
+  padding-inline: 6px;
+  min-height: 30px;
+}
+.a.game .tracks {
+  position: absolute;
+  left: 14px;
+  top: 300px;
+  width: 250px;
+  padding: 8px 12px 10px;
+}
+.a .track {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  column-gap: 9px;
+  align-items: center;
+  padding-block: 6px;
+  border-top: 1.5px solid var(--paper-lo);
+}
+.a .track .track-pic {
+  grid-row: span 2;
+}
+.a .track-name {
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--td);
+}
+.a .track .levels {
+  grid-column: 2;
+}
+.a .track .improve {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  display: grid;
+  gap: 0;
+  padding: 2px 9px;
+  min-width: 62px;
+  line-height: 1.25;
+}
+.a.game .dock {
+  padding-inline: 16px;
+  gap: 14px;
+}
+.a.game .me {
+  --seal: 50px;
+  display: grid;
+  grid-template-columns: 50px auto;
+  column-gap: 8px;
+  align-items: center;
+  color: var(--cream);
+  text-shadow: 0 2px 0 var(--timber-d);
+}
+.a.game .me .who {
+  display: none;
+}
+.a.game .me .vp {
+  font-size: 42px;
+  line-height: 1;
+}
+.a.game .me small {
+  grid-column: 1 / -1;
+  color: var(--cream);
+  font-weight: 700;
+  text-align: center;
+}
+.a.game .hand {
+  display: flex;
+  gap: 14px;
+  align-self: flex-end;
+}
+.a.game .fan .card {
+  margin-bottom: 26px;
+  transition: transform 0.14s;
+}
+.a.game .fan .card + .card {
+  margin-inline-start: -17px;
+}
+.a.game .fan .card:hover {
+  transform: translateY(-12px);
+  z-index: 2;
+}
+.a.game .build {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.a .build-tile {
+  width: 66px;
+  min-height: 80px;
+  padding: 3px 2px 6px;
+  flex-direction: column;
+  gap: 0;
+}
+.a .pic-box {
+  height: 36px;
+  display: grid;
+  place-items: center;
+}
+.a .pic {
+  height: 38px;
+  max-width: 58px;
+  object-fit: contain;
+  filter: drop-shadow(1px 2px 0 var(--cast-piece));
+}
+.a .wall path {
+  fill: var(--stone);
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.a .wall .line {
+  fill: none;
+  stroke-width: 1.4;
+}
+.a .build-tile .label {
+  font-size: 13px;
+  line-height: 1.25;
+}
+.a .build-tile .price {
+  min-height: 16px;
+  font-size: 12px;
+  gap: 1px;
+}
+.a .build-tile .goods {
+  width: 14px;
+  height: 14px;
+}
+.a .lack b {
+  color: var(--bad);
+}
+.a .sheet .lack b,
+.a .improve .lack b {
+  color: var(--bad);
+}
+.a.game .dice {
+  --die: 40px;
+  gap: 5px;
+}
+.a.game .status {
+  position: absolute;
+  left: 16px;
+  bottom: calc(var(--rail) + 10px);
+  padding: 6px 16px;
+  font-weight: 700;
+  font-size: 16px;
+}
+.a.game .primary {
+  width: 146px;
+  min-height: 66px;
+  padding-inline: 8px;
+}
+
+/* ---------- second pass ---------- */
+.a.game .fan .card + .card {
+  margin-inline-start: -12px;
+}
+.a.game .build {
+  gap: 5px;
+}
+.a .build-tile {
+  width: 67px;
+  min-height: 82px;
+  padding: 2px 3px 4px;
+  justify-content: space-between;
+}
+.a .build-tile .label {
+  font-size: 13.5px;
+}
+/* costs are information, so they sit on parchment even inside a timber button */
+.a .build-tile .price,
+.a .improve .price {
+  width: 100%;
+  justify-content: center;
+  min-height: 20px;
+  border-radius: 4px;
+  background: var(--paper-hi);
+  color: var(--ink);
+  text-shadow: none;
+  font-size: 13px;
+}
+.a .build-tile .price:empty {
+  background: none;
+}
+.a .build-tile .goods,
+.a .improve .goods {
+  width: 15px;
+  height: 15px;
+}
+.a .improve .price {
+  padding-inline: 6px;
+}
+.a .build-tile .lack b,
+.a .improve .lack b {
+  color: var(--bad);
+}
+
+@media (min-width: 701px) and (max-width: 1100px) {
+  /* a tablet lying on the table: the raid strip joins the rail, the sea keeps the board */
+}
+
+.a.menu {
+  --board: 736px;
+}
+.a.menu .hero {
+  left: -34px;
+  top: -34px;
+}
+.a.menu .s1 {
+  width: 80px;
+  left: 8px;
+  top: 10px;
+}
+.a.menu .s2 {
+  left: 600px;
+  top: 60px;
+}
+.a.menu .s0 {
+  left: 652px;
+  top: 500px;
+}
+.a.menu .t2 {
+  font-size: 42px;
+}
+.a.menu .t3 {
+  font-size: 30px;
+}
+@media (max-width: 1100px) {
+  .a .btn.small,
+  .a .segment,
+  .a summary {
+    min-height: 44px;
+  }
+}
+
+.a.menu .s1 {
+  left: 42px;
+  top: 44px;
+}
+
+/* ---------- phone ---------- */
+@media (max-width: 700px) {
+  body.a {
+    background-size: 480px;
+  }
+  .a.menu {
+    --board: 452px;
+    --rail: 148px;
+  }
+  .a.menu .hero {
+    left: -31px;
+    top: 84px;
+  }
+  .a.menu .brand {
+    right: 12px;
+    left: 12px;
+    width: auto;
+    top: 16px;
+    z-index: 2;
+  }
+  .a.menu h1 {
+    font-size: 40px;
+    line-height: 1.25;
+  }
+  .a.menu .brand p {
+    font-size: 16px;
+    margin-top: 2px;
+  }
+  .a.menu .s0 {
+    width: 72px;
+    left: 300px;
+    top: 330px;
+  }
+  .a.menu .s1 {
+    width: 60px;
+    left: 12px;
+    top: 166px;
+  }
+  .a.menu .s2 {
+    display: none;
+  }
+  .a.menu .options {
+    right: 12px;
+    left: 12px;
+    width: auto;
+    bottom: 160px;
+    padding: 13px 14px 4px;
+    gap: 9px;
+  }
+  .a.menu .choice small,
+  .a.menu .switch small {
+    display: none;
+  }
+  .a.menu .choice {
+    min-height: 48px;
+    align-content: center;
+    text-align: center;
+  }
+  .a.menu .dock {
+    flex-direction: column;
+    justify-content: center;
+    gap: 9px;
+    padding-inline: 14px;
+    align-items: stretch;
+  }
+  .a.menu .primary,
+  .a.menu .second {
+    width: 100%;
+  }
+  .a.menu .primary {
+    min-height: 60px;
+  }
+  .a.menu .second {
+    min-height: 46px;
+  }
+  .a.menu .util {
+    left: 12px;
+    top: 118px;
+    bottom: auto;
+    flex-direction: column;
+    z-index: 3;
+  }
+
+  .a.game {
+    --board: 410px;
+    --board-top: 104px;
+    --rail: 76px;
+  }
+  .a.game .players {
+    right: 8px;
+    left: 8px;
+    top: 8px;
+    width: auto;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .a.game .player {
+    --seal: 32px;
+    grid-template-columns: 32px 1fr auto;
+    padding: 5px 8px;
+    gap: 0 6px;
+    border-inline-start-width: 6px;
+    box-shadow: 2px 3px 0 var(--cast);
+  }
+  .a.game .player .who {
+    font-size: 13.5px;
+  }
+  .a.game .player .vp {
+    font-size: 27px;
+  }
+  .a.game .player .stats {
+    font-size: 12.5px;
+  }
+  .a.game .player .stat:not(:first-child),
+  .a.game .player .mini,
+  .a.game .log,
+  .a.game .turn {
+    display: none;
+  }
+  .a.game .raid {
+    left: auto;
+    right: 8px;
+    top: 68px;
+    width: 174px;
+    padding: 3px 8px;
+    display: flex;
+    min-height: 44px;
+  }
+  .a.game .raid .scene,
+  .a.game .raid .versus {
+    display: none;
+  }
+  .a.game .raid .steps {
+    flex: 1;
+    gap: 2px;
+    padding: 0;
+  }
+  .a.game .raid .steps i {
+    width: 11px;
+    height: 11px;
+  }
+  .a.game .raid .steps .now,
+  .a.game .raid .steps .now img {
+    width: 32px;
+    height: 28px;
+  }
+  .a.game .tracks {
+    left: 62px;
+    top: 68px;
+    width: 138px;
+    min-height: 44px;
+    padding: 4px 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .a.game .tracks h2,
+  .a.game .track-name,
+  .a.game .improve {
+    display: none;
+  }
+  .a.game .track {
+    display: flex;
+    padding: 0;
+    border: 0;
+    position: relative;
+  }
+  .a.game .track-pic {
+    width: 32px;
+    height: 32px;
+  }
+  .a.game .track .levels {
+    position: absolute;
+    inset-inline: -3px;
+    bottom: -4px;
+    gap: 0;
+    justify-content: center;
+  }
+  .a.game .track .levels i {
+    width: 8px;
+    height: 8px;
+    border-width: 1.4px;
+    background: var(--paper-hi);
+  }
+  .a.game .track .levels i.on {
+    background: var(--t);
+  }
+  .a.game .util {
+    left: 8px;
+    top: 68px;
+  }
+  .a.game .util .btn {
+    width: 46px;
+    min-height: 44px;
+  }
+  .a.game .util .btn:not(:last-child) {
+    display: none;
+  }
+  .a.game .dock {
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding-inline: 12px;
+  }
+  .a.game .me {
+    --seal: 42px;
+    order: 1;
+  }
+  .a.game .me small {
+    display: none;
+  }
+  .a.game .me .vp {
+    font-size: 38px;
+  }
+  .a.game .dice {
+    order: 2;
+    --die: 42px;
+  }
+  .a.game .primary {
+    order: 3;
+    flex: 1;
+    min-height: 56px;
+  }
+  .a.game .build {
+    position: absolute;
+    bottom: calc(var(--rail) + 8px);
+    inset-inline: 8px;
+    margin: 0;
+  }
+  .a.game .build-tile {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+  .a.game .hand {
+    position: absolute;
+    bottom: calc(var(--rail) + 100px);
+    inset-inline: 8px;
+    gap: 8px;
+    justify-content: center;
+  }
+  .a.game .fan .card {
+    margin: 0;
+    width: 52px;
+    height: 82px;
+  }
+  .a.game .fan .card .face {
+    height: 50px;
+  }
+  .a.game .fan .card + .card {
+    margin-inline-start: -20px;
+  }
+  .a.game .fan .goods {
+    width: 32px;
+    height: 32px;
+  }
+  .a.game .status {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(var(--rail) + 192px);
+    white-space: nowrap;
+    font-size: 15px;
+    padding: 4px 14px;
+  }
+  .a.game .hand {
+    bottom: calc(var(--rail) + 98px);
+  }
+  .a.game .fan .card {
+    width: 52px;
+    height: 68px;
+  }
+  .a.game .fan .card .face {
+    height: 100%;
+    border: 0;
+  }
+  .a.game .fan .card .name {
+    display: none;
+  }
+  .a.game .fan .card + .card {
+    margin-inline-start: -24px;
+  }
+  .a.game .fan .card:not(:last-child) .face {
+    padding-inline-end: 23px;
+  }
+  .a.game .fan .goods {
+    width: 27px;
+    height: 27px;
+    margin-top: 18px;
+  }
+  .a.game .fan .count {
+    min-width: 22px;
+    height: 22px;
+    font-size: 16px;
+    line-height: 18px;
+  }
+  .a.game .fan .boon-card .face img {
+    width: 44px;
+    height: 44px;
+    max-width: none;
+    margin-inline-end: -8px;
+  }
+  .a.game .status {
+    bottom: calc(var(--rail) + 174px);
+  }
+  .a.menu .util {
+    left: 12px;
+    right: 12px;
+    top: 70px;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  .a.menu .hero {
+    top: 100px;
+  }
+  .a.menu .s1 {
+    left: 16px;
+    top: 128px;
+  }
+  .a.menu .s1 {
+    display: none;
+  }
+  .a.game .build-tile .label {
+    font-size: 12px;
+  }
+  .a.menu {
+    --board: 432px;
+  }
+  .a.menu .hero {
+    left: -21px;
+  }
+  .a.menu .t2 {
+    font-size: 27px;
+  }
+  .a.menu .t3 {
+    font-size: 22px;
+  }
+  .a.menu:has(.t2) .util,
+  .a.menu:has(.t3) .util {
+    top: 104px;
+  }
+  .a.menu:has(.t2) .hero,
+  .a.menu:has(.t3) .hero {
+    top: 122px;
+  }
+  .a.game .build-tile .price {
+    padding: 0;
+    gap: 0;
+  }
+  .a.game .build-tile .goods {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+/* ---------- table mode: the map fills the screen, everything else floats over the sea ---------- */
+.a.table {
+  --board: 758px;
+  --board-top: -37px;
+  --edge-gap: 18px;
+  --dock-h: 60px;
+  --dock-b: 14px;
+  --col: 78px;
+}
+.a.table.big {
+  --board: 622px;
+  --board-top: 31px;
+}
+.a.table .board-box {
+  right: 60px;
+}
+.a.table .util {
+  position: absolute;
+  left: var(--edge-gap);
+  top: 14px;
+}
+.a.table .side {
+  position: absolute;
+  right: var(--edge-gap);
+  top: 14px;
+  width: var(--col);
+  display: grid;
+  gap: 10px;
+}
+.a .side-btn {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-height: 62px;
+  padding: 7px 4px 6px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.a .side-btn .badge {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 13px;
+  direction: ltr;
+}
+.a.table .dock {
+  inset-inline: var(--edge-gap);
+  bottom: var(--dock-b);
+  height: var(--dock-h);
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0;
+}
+.a .places {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 12px;
+}
+.a .place {
+  --seal: 38px;
+  position: relative;
+  flex: 0 1 172px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 11px;
+}
+.a .place .who {
+  font-size: 19px;
+  line-height: 1.4;
+}
+.a .place .score {
+  position: absolute;
+  top: -17px;
+  left: 10px;
+  min-width: 34px;
+  height: 31px;
+  padding: 1px 7px 0;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  font: 400 21px/1 var(--display);
+}
+.a .place .got {
+  position: absolute;
+  top: -14px;
+  right: 9px;
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.a .place .got .ico {
+  width: 17px;
+  height: 17px;
+}
+.a .place.current {
+  transform: translateY(-6px);
+}
+.a .grow {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: var(--col);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.a.table .result {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.a.table .total {
+  min-width: 48px;
+  text-align: center;
+  font: 400 58px/1 var(--display);
+}
+.a.table .dice {
+  display: flex;
+  gap: 6px;
+}
+.a.table .die {
+  width: 50px;
+  height: 50px;
+}
+.a.table .primary {
+  flex: none;
+  width: 184px;
+}
+.a.table .status {
+  position: absolute;
+  left: var(--edge-gap);
+  bottom: calc(var(--dock-b) + var(--dock-h) + 14px);
+  max-width: 270px;
+  display: grid;
+  padding: 7px 13px;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: normal;
+}
+.a.table .status b {
+  font-size: 17px;
+}
+
+.a .side-btn .ico,
+.a .grow .ico {
+  width: 28px;
+  height: 28px;
+}
+
+/* sheets: beside the side buttons, over open sea */
+.a .drawer {
+  position: absolute;
+  right: calc(var(--edge-gap) + var(--col) + 10px);
+  top: 14px;
+  width: 268px;
+  padding: 11px 13px 13px;
+  display: grid;
+  gap: 8px;
+  z-index: 3;
+}
+.a .drawer header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.a .drawer h2 {
+  font:
+    800 17px/1.4 Tajawal,
+    sans-serif;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.a .drawer p,
+.a .drawer ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.a .drawer .shut {
+  margin-inline-start: auto;
+}
+.a .drawer .shut,
+.a .drawer .pen {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.a .drawer .scene {
+  height: 128px;
+}
+.a .drawer .steps {
+  justify-content: space-between;
+}
+.a .drawer .note {
+  text-align: center;
+  font-weight: 700;
+}
+.a .player-sheet,
+.a .develop-sheet {
+  top: auto;
+  bottom: calc(var(--dock-b) + var(--dock-h) + 30px);
+}
+.a .seat-head {
+  --seal: 36px;
+}
+.a .drawer .row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  border-top: 1px solid var(--paper-lo);
+}
+.a .drawer .row > :last-child {
+  margin-inline-start: auto;
+}
+.a .drawer .track-pic {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.a .drawer .track-name {
+  color: var(--td);
+}
+.a .track-text {
+  display: grid;
+  gap: 4px;
+}
+.a .develop-sheet .levels i {
+  width: 9px;
+  height: 9px;
+}
+.a .develop-sheet .track-pic {
+  display: none;
+}
+.a .drawer .stepper .btn {
+  width: 44px;
+  height: 44px;
+}
+.a .drawer .stepper output,
+.a .big-n {
+  font: 400 26px/1 var(--display);
+}
+.a .drawer .hint {
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+.a .costs li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 32px;
+  font-size: 14px;
+  border-top: 1px solid var(--paper-lo);
+}
+.a .costs .goods {
+  width: 22px;
+  height: 22px;
+}
+.a .trio {
+  display: flex;
+  justify-content: space-between;
+}
+.a .costs .trio li {
+  flex-direction: column;
+  gap: 3px;
+  border: 0;
+}
+.a .drawer .rule {
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.a .deck {
+  width: 530px;
+}
+.a .deck .segments {
+  flex: 1;
+}
+.a .deck .segment {
+  flex: 1;
+  color: var(--td);
+}
+.a .ref {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 18px;
+}
+.a .ref li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  column-gap: 8px;
+  min-height: 76px;
+  padding-block: 7px;
+  border-top: 1px solid var(--paper-lo);
+}
+.a .ref p {
+  grid-column: 1 / 3;
+}
+
+/* folded: points, whose turn, dice and the next step stay; the map takes the rest */
+.a.table.fold {
+  --board: 804px;
+  --board-top: -46px;
+  --dock-h: 44px;
+  --dock-b: 10px;
+}
+.a.table.big.fold {
+  --board: 660px;
+  --board-top: 16px;
+}
+.a.fold .side > :not(.zoom),
+.a.fold .grow,
+.a.fold .status,
+.a.fold .place:not(.current) .who {
+  display: none;
+}
+.a.fold .place,
+.a.big.fold .place {
+  --seal: 30px;
+  flex: none;
+  flex-direction: row;
+  gap: 7px;
+  padding: 2px 8px;
+}
+.a.fold .place .got {
+  display: none;
+}
+.a.fold .place .who {
+  max-width: 92px;
+}
+.a.fold .place .score {
+  position: static;
+  height: 28px;
+}
+.a.fold .die {
+  width: 38px;
+  height: 38px;
+}
+.a.fold .total {
+  font-size: 44px;
+}
+.a.fold .primary {
+  width: 140px;
+  font-size: 23px;
+}
+
+/* the other arrangement: every second player sits across the table and reads from there */
+.a.around .odd {
+  position: fixed;
+  top: 14px;
+  right: calc(var(--edge-gap) + var(--col) + 14px);
+  width: 168px;
+  height: 60px;
+  transform: rotate(180deg);
+}
+.a.around .odd ~ .odd {
+  right: auto;
+  left: 192px;
+}
+.a.around .odd ~ .odd ~ .odd {
+  top: 88px;
+  left: var(--edge-gap);
+}
+
+/* ---------- private screen: secret cards only ---------- */
+.a .secret-sheet {
+  position: absolute;
+  inset: 26px 70px 104px;
+  padding: 16px 24px 20px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 14px;
+  border-top: 9px solid var(--c);
+}
+.a .secret-sheet .head {
+  --seal: 52px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.a .secret-sheet .head h1 {
+  font-size: 34px;
+  line-height: 1.3;
+}
+.a .secret-sheet .head .long {
+  font-size: 25px;
+}
+.a .secret-sheet .head p {
+  margin: 0 auto 0 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+.a .secret-sheet .cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+}
+.a .secret-sheet .empty-card {
+  width: 100%;
+  height: 100%;
+}
+.a .draws {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+.a .draws .btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding-inline: 18px;
+  white-space: normal;
+}
+.a .draws .goods {
+  width: 24px;
+  height: 24px;
+}
+.a.private .dock {
+  bottom: 20px;
+  height: 66px;
+  display: flex;
+  justify-content: center;
+}
+.a.private .primary {
+  width: 230px;
+  height: 64px;
+}
+
+/* tablet on a table: names stay large, an open sheet may cover part of the map until it is closed */
+@media (min-width: 701px) and (max-width: 1100px) {
+  .a.table {
+    --board: 740px;
+    --board-top: -32px;
+    --col: 70px;
+  }
+  .a.table.big {
+    --board: 610px;
+    --board-top: 34px;
+  }
+  .a.table.big.fold {
+    --board: 640px;
+    --board-top: 24px;
+  }
+  .a.table .board-box {
+    right: 40px;
+  }
+  .a.table .dock {
+    gap: 10px;
+  }
+  .a .places {
+    gap: 9px;
+  }
+  .a .place {
+    --seal: 32px;
+    gap: 7px;
+    padding: 4px 8px;
+  }
+  .a.table .die {
+    width: 44px;
+    height: 44px;
+  }
+  .a.table .result {
+    gap: 6px;
+  }
+  .a.table .primary {
+    width: 158px;
+    font-size: 27px;
+  }
+  .a.table .status {
+    max-width: 210px;
+  }
+  .a .drawer {
+    width: 290px;
+  }
+  .a .deck {
+    width: 530px;
+  }
+}
+/* six players share the strip: the seal stands above the name */
+@media (max-width: 1100px) {
+  .a.big .place {
+    --seal: 27px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    padding: 3px 4px 0;
+  }
+  .a.big .place .who {
+    max-width: 100%;
+    font-size: 14px;
+  }
+  .a.table.big.fold .place {
+    --seal: 26px;
+    gap: 5px;
+    padding-inline: 6px;
+  }
+  .a.table.big.fold .place .score {
+    min-width: 30px;
+    padding-inline: 5px;
+  }
+  .a.table.big.fold .place .who {
+    max-width: 64px;
+  }
+  .a.big .place .score {
+    left: 4px;
+  }
+  .a.big .place .got {
+    right: 4px;
+  }
+}
+@media (max-width: 700px) {
+  .a.table {
+    --board: 412px;
+    --board-top: 116px;
+    --edge-gap: 10px;
+    --dock-h: 146px;
+    --dock-b: 10px;
+  }
+  .a.table.big {
+    --board: 332px;
+    --board-top: 160px;
+  }
+  .a.table .board-box {
+    right: 0;
+    left: 7px;
+  }
+  .a.table.big .board-box {
+    left: 0;
+  }
+  .a.table .util {
+    top: 10px;
+  }
+  .a.table .util > :not(:last-child) {
+    display: none;
+  }
+  .a.table .side {
+    top: 10px;
+    width: auto;
+    display: flex;
+    gap: 7px;
+  }
+  .a.table .side-btn,
+  .a.table .grow {
+    width: 48px;
+    min-height: 48px;
+    height: 48px;
+    padding: 0;
+    place-content: center;
+  }
+  .a.table .side-btn > span,
+  .a.table .grow > span {
+    display: none;
+  }
+  .a .side-btn .badge {
+    top: auto;
+    bottom: -9px;
+    left: 6px;
+    font-size: 12px;
+  }
+  .a.table .grow {
+    position: fixed;
+    top: 10px;
+    left: 68px;
+  }
+  .a.table .dock {
+    display: grid;
+    grid-template: 62px 70px / 1fr auto;
+    gap: 14px 10px;
+  }
+  .a .places {
+    grid-area: 2 / 1 / 3 / 3;
+    gap: 8px;
+  }
+  .a .place,
+  .a.big .place {
+    --seal: 32px;
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    padding: 5px 4px 1px;
+  }
+  .a .place .who,
+  .a.big .place .who {
+    max-width: 100%;
+    font-size: 14px;
+  }
+  .a .place .score {
+    top: -12px;
+    left: 5px;
+    min-width: 29px;
+    height: 27px;
+    font-size: 18px;
+  }
+  .a .place .got {
+    top: -11px;
+    right: 4px;
+    width: 24px;
+    height: 24px;
+  }
+  .a.table .result {
+    grid-area: 1 / 1;
+    gap: 9px;
+  }
+  .a.table .die {
+    width: 44px;
+    height: 44px;
+  }
+  .a.table .primary {
+    grid-area: 1 / 2;
+    width: 146px;
+    font-size: 26px;
+  }
+  .a.table .status {
+    max-width: none;
+    right: var(--edge-gap);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+  }
+  .a .drawer,
+  .a .player-sheet,
+  .a .develop-sheet {
+    inset: auto var(--edge-gap) calc(var(--dock-b) + var(--dock-h) + 16px);
+    width: auto;
+    max-height: 600px;
+    overflow: auto;
+  }
+  .a .drawer .shut,
+  .a .drawer .pen {
+    width: 44px;
+    height: 44px;
+  }
+  .a .drawer .scene {
+    height: 168px;
+  }
+  .a .deck {
+    top: 70px;
+    max-height: none;
+    align-content: start;
+  }
+  .a .deck header {
+    flex-wrap: wrap;
+  }
+  .a .deck .segments {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .a .ref {
+    grid-template-columns: 1fr;
+  }
+  .a .ref li {
+    min-height: 0;
+  }
+  .a.table.fold {
+    --board: 412px;
+    --board-top: 150px;
+    --dock-h: 104px;
+  }
+  .a.table.big.fold {
+    --board: 332px;
+    --board-top: 190px;
+  }
+  .a.fold .dock {
+    grid-template: 48px 46px / 1fr auto;
+    gap: 10px;
+  }
+  .a.fold .place,
+  .a.table.big.fold .place {
+    --seal: 26px;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: row;
+    justify-content: center;
+    gap: 5px;
+    padding: 2px 3px;
+  }
+  .a.fold .place .who {
+    display: none;
+  }
+  .a.table.big.fold .place {
+    --seal: 21px;
+    gap: 2px;
+  }
+  .a.table.big.fold .place .score {
+    min-width: 25px;
+    height: 24px;
+    padding-inline: 3px;
+    font-size: 16px;
+  }
+  .a.around .odd,
+  .a.around .odd ~ .odd,
+  .a.around .odd ~ .odd ~ .odd {
+    top: 70px;
+    left: auto;
+    right: calc(10px + var(--slot) * (100% - 12px) / 3);
+    width: calc((100% - 36px) / 3);
+    height: 58px;
+    --seal: 28px;
+  }
+  .a .secret-sheet {
+    inset: 10px 10px 88px;
+    padding: 10px 12px 12px;
+    gap: 10px;
+  }
+  .a .secret-sheet .head {
+    --seal: 38px;
+    gap: 9px;
+  }
+  .a .secret-sheet .head h1 {
+    font-size: 23px;
+  }
+  .a .secret-sheet .head .long {
+    font-size: 16px;
+  }
+  .a .secret-sheet .head p {
+    font-size: 16px;
+  }
+  .a .secret-sheet .cards {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .a .draws {
+    gap: 8px;
+  }
+  .a .draws .btn {
+    flex: 1;
+    padding-inline: 6px;
+    gap: 5px;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .a.private .dock {
+    bottom: 10px;
+  }
+  .a.private .primary {
+    width: calc(100% - 20px);
+  }
+}

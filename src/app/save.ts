@@ -10,12 +10,14 @@ import {
 } from '../engine';
 // type-only: the bot code itself loads with the game, not with the menu
 import type { Difficulty } from '../bots';
-import type { MenuPrefs, Settings } from '../ui';
+import type { MenuPrefs, Settings, Table } from '../ui';
+import { parseTable } from '../ui';
 
 const SAVE_KEY = 'harborfall.save.v1';
 const SETTINGS_KEY = 'harborfall.settings.v1';
 const TUTORIAL_KEY = 'harborfall.tutorial.v1';
 const MENU_KEY = 'harborfall.menu.v1';
+const TABLE_KEY = 'harborfall.table.v1';
 const X_TUTORIAL_KEY = 'harborfall.tutorial.expansion.v1';
 const SEA_TUTORIAL_KEY = 'harborfall.tutorial.sea.v1';
 
@@ -93,6 +95,22 @@ export function saveGame(
 export function clearSave(): void {
   try {
     localStorage.removeItem(SAVE_KEY);
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+/** The tabletop session. `present` with no table means the stored one cannot be read. */
+export function loadTable(): { readonly table: Table | null; readonly present: boolean } {
+  const raw = read(TABLE_KEY);
+  return { table: raw === null ? null : parseTable(raw), present: raw !== null };
+}
+
+/** Null forgets the session. */
+export function saveTable(table: Table | null): void {
+  if (table !== null) return void write(TABLE_KEY, JSON.stringify(table));
+  try {
+    localStorage.removeItem(TABLE_KEY);
   } catch {
     /* nothing to clear */
   }
@@ -195,6 +213,7 @@ export function loadMenuPrefs(): MenuPrefs {
       mode: p?.mode === 'expansion' ? 'expansion' : 'base',
       levels: levels ? (p.levels as MenuPrefs['levels']) : DEFAULT_PREFS.levels,
       ...(typeof p?.map === 'string' && Object.hasOwn(SEA_MAPS, p.map) ? { map: p.map } : {}),
+      ...(p?.play === 'table' ? { play: 'table' as const } : {}),
     };
   } catch {
     return DEFAULT_PREFS;
