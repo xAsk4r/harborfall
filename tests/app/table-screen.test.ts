@@ -8,7 +8,14 @@ import {
   type TableSession,
 } from '../../src/engine';
 import { fixSpots, type FixState } from '../../src/app/tableFix';
-import { lastThrow, lived, paymentOf, resultsOf, seatView } from '../../src/app/tableModel';
+import {
+  lastThrow,
+  lived,
+  paymentOf,
+  ratesText,
+  resultsOf,
+  seatView,
+} from '../../src/app/tableModel';
 import { countRolls } from '../../src/app/stats';
 
 const step = (t: TableSession, a: Action): TableSession => {
@@ -53,6 +60,19 @@ describe('what the table screen tells', () => {
       t = step(t, { type: 'end_turn', player: 0 });
       expect(lastThrow(t.state, lived(t.log))).toMatchObject({ dice: [a, b], by: 0, now: false });
     }
+  });
+
+  it('says the price most cards share once, and then the better ones', () => {
+    const at = (wool: number, rest: number) =>
+      ratesText([
+        ['wood', rest],
+        ['brick', rest],
+        ['wool', wool],
+      ]);
+    expect(at(4, 4)).toBe('');
+    expect(at(3, 3)).toBe('3:1');
+    expect(at(2, 3)).toBe('3:1، صوف 2:1');
+    expect(at(2, 4)).toBe('صوف 2:1');
   });
 
   it('counts every throw for the closing screen', () => {

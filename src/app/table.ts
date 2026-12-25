@@ -37,7 +37,6 @@ import {
   type Pick,
 } from '../render';
 import {
-  cardName,
   describeEvent,
   errorText,
   opening,
@@ -83,6 +82,7 @@ import {
   lastThrow,
   lived,
   paymentOf,
+  ratesText,
   resultsOf,
   seatView,
 } from './tableModel';
@@ -822,16 +822,8 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
       });
     }
     if (s.phase !== 'main') return '';
-    const good = seatView(table, [], s.current).rates.filter(([, n]) => n < 4);
-    if (good.length === 0) return '';
-    // one harbour for everything is one price, not a list of eight
-    const [first] = good;
-    const all = good.length === (isX ? 8 : 5) && good.every(([, n]) => n === first?.[1]);
-    return t('table.rates', {
-      rates: all
-        ? `${first?.[1] ?? 4}:1`
-        : good.map(([c, n]) => t('table.rate', { card: cardName(c), n })).join(t('log.sep')),
-    });
+    const rates = ratesText(seatView(table, [], s.current).rates);
+    return rates === '' ? '' : t('table.rates', { rates });
   }
 
   const logLines = (): string[] => {

@@ -26,6 +26,17 @@ import { scoreParts } from './score';
 type Done = Extract<TableLogEntry, { kind: 'action' }>;
 type Found<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 
+/** What the bank asks below its usual four. One price for everything is said once, not eight times. */
+export function ratesText(rates: SeatView['rates']): string {
+  const usual = Math.max(...rates.map(([, n]) => n));
+  return [
+    ...(usual < 4 ? [`${usual}:1`] : []),
+    ...rates
+      .filter(([, n]) => n < usual)
+      .map(([card, n]) => t('table.rate', { card: cardName(card), n })),
+  ].join(t('log.sep'));
+}
+
 /** What was done and not taken back. */
 export function lived(log: readonly TableLogEntry[]): Done[] {
   const out: Done[] = [];
