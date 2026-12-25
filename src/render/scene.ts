@@ -1664,6 +1664,9 @@ export class BoardRenderer {
     this.setArmed(null);
     const { theme, L } = this;
     const gold = theme.highlight.color;
+    // people around a table look from further away: dark edges keep the marks off the pale beach
+    const far = this.opts.round ?? false;
+    const ink = theme.token.ink;
     // on a small map view marks and mouse areas grow in world units, so they keep a usable size
     const zoom = this.world.scale.x;
     const k = Math.min(1.7, Math.max(1, 0.42 / zoom));
@@ -1696,9 +1699,13 @@ export class BoardRenderer {
       g.moveTo(-half, 0)
         .lineTo(half, 0)
         .stroke({ width: 16 * k, color: gold, alpha: 0.35, cap: 'round' });
+      if (far)
+        g.moveTo(-half, 0)
+          .lineTo(half, 0)
+          .stroke({ width: 16 * k, color: ink, cap: 'round' });
       g.moveTo(-half, 0)
         .lineTo(half, 0)
-        .stroke({ width: 6 * k, color: gold, alpha: 1, cap: 'round' });
+        .stroke({ width: (far ? 9 : 6) * k, color: gold, alpha: 1, cap: 'round' });
       const w = reach(12);
       g.hitArea = new Polygon([-half - 6, -w, half + 6, -w, half + 6, w, -half - 6, w]);
       g.position.set(x, y);
@@ -1708,6 +1715,7 @@ export class BoardRenderer {
     for (const v of targets.vertices) {
       const g = new Graphics();
       g.circle(0, 0, 19 * k).fill({ color: gold, alpha: 0.3 });
+      if (far) g.circle(0, 0, 14 * k).stroke({ width: 11 * k, color: ink });
       g.circle(0, 0, 14 * k).stroke({ width: 5 * k, color: gold });
       g.circle(0, 0, 4.5 * k).fill(theme.highlight.hover);
       g.hitArea = new Circle(0, 0, reach(24));

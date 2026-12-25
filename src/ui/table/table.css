@@ -1206,7 +1206,8 @@
   .tb [data-slot] {
     inset: auto var(--edge) calc(var(--dock-b) + var(--dock-h) + 16px);
     inline-size: auto;
-    max-block-size: calc(100% - var(--dock-b) - var(--dock-h) - 26px);
+    /* the buttons at the top stay free, so one sheet can follow another */
+    max-block-size: calc(100% - var(--dock-b) - var(--dock-h) - 90px);
   }
   .tb .window {
     inset: auto 10px calc(var(--dock-b) + var(--dock-h) + 16px);
