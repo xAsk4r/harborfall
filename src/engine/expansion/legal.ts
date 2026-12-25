@@ -1,4 +1,4 @@
-import { canPay } from '../core';
+import { affords } from '../core';
 import { pirateTargets, robberTargets } from '../sea/rules';
 import { topologyFor } from '../topology';
 import { RESOURCES, type Action, type GameState, type Hand, type PlayerId } from '../types';
@@ -64,32 +64,29 @@ function discardChoices(
   return out;
 }
 
-function mainExtras(s: GameState, p: PlayerId): Action[] {
+/** Everything cities and knights add to the main phase, progress cards apart. */
+export function mainExtras(s: GameState, p: PlayerId): Action[] {
   const out: Action[] = [];
-  const me = s.players[p] as GameState['players'][number];
   const x = X(s);
 
   for (const track of TRACKS)
     if (improveBlock(s, p, track) === null) out.push({ type: 'improve', player: p, track });
 
   const mine = knightsOf(s, p);
-  if (
-    canPay(me.hand, KNIGHT_COST) &&
-    mine.filter((k) => k.level === 1).length < KNIGHTS_PER_LEVEL
-  ) {
+  if (affords(s, p, KNIGHT_COST) && mine.filter((k) => k.level === 1).length < KNIGHTS_PER_LEVEL) {
     for (let v = 0; v < s.vertices.length; v++) {
       if (vertexEmpty(s, v) && knightSpot(s, p, v))
         out.push({ type: 'build_knight', player: p, vertex: v });
     }
   }
   for (const k of mine) {
-    if (!k.active && canPay(me.hand, ACTIVATE_COST))
+    if (!k.active && affords(s, p, ACTIVATE_COST))
       out.push({ type: 'activate_knight', player: p, vertex: k.vertex });
     const next = k.level + 1;
     if (
       k.level < 3 &&
       !k.promoted &&
-      canPay(me.hand, KNIGHT_COST) &&
+      affords(s, p, KNIGHT_COST) &&
       mine.filter((o) => o.level === next).length < KNIGHTS_PER_LEVEL &&
       (next < 3 || (x.improvements[p]?.council ?? 0) >= 3)
     )
@@ -119,7 +116,7 @@ function mainExtras(s: GameState, p: PlayerId): Action[] {
     }
   }
 
-  if (canPay(me.hand, RAMPART_COST) && rampartsOf(s, p) < MAX_RAMPARTS) {
+  if (affords(s, p, RAMPART_COST) && rampartsOf(s, p) < MAX_RAMPARTS) {
     for (const [v, b] of s.vertices.entries()) {
       if (b !== null && b.owner === p && b.kind === 'city' && !x.ramparts.includes(v))
         out.push({ type: 'build_rampart', player: p, vertex: v });

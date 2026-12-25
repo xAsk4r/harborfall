@@ -2,12 +2,16 @@ import { shuffle } from '../rng';
 import { BOONS, type BoonId } from './progressCards';
 import { COMMODITY_SUPPLY, TRACKS, type ExpansionState, type Track } from './types';
 
-/** Fresh expansion state for a new game; shuffles the three progress decks with `rng`. */
-export function createExpansion(playerCount: number, rng: number): [ExpansionState, number] {
+/** Fresh expansion state; shuffles the three progress decks with `rng`, or leaves them empty. */
+export function createExpansion(
+  playerCount: number,
+  rng: number,
+  withDecks: boolean,
+): [ExpansionState, number] {
   const zero = () => ({ fabric: 0, ingot: 0, scroll: 0 });
   let r = rng;
-  const decks = {} as Record<Track, BoonId[]>;
-  for (const track of TRACKS) {
+  const decks: Record<Track, BoonId[]> = { commerce: [], council: [], academy: [] };
+  for (const track of withDecks ? TRACKS : []) {
     const bag = BOONS.filter((b) => b.deck === track).flatMap((b) =>
       Array<BoonId>(b.count).fill(b.id),
     );

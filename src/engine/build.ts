@@ -1,7 +1,8 @@
 import { updateLongestRoad } from './awards';
 import {
   COST,
-  canPay,
+  affords,
+  buyBlock,
   changePhase,
   fail,
   payBank,
@@ -78,11 +79,12 @@ export function buildRoad(
   a: Extract<Action, { type: 'build_road' }>,
 ): StepResult {
   const free = state.phase === 'road_building';
-  if (!free && state.phase !== 'main') return fail('WRONG_PHASE', 'cannot build now');
-  if (a.player !== state.current) return fail('NOT_YOUR_TURN', 'not your turn');
+  if (free && a.player !== state.current) return fail('NOT_YOUR_TURN', 'not your turn');
+  const block = free ? null : buyBlock(state, a.player);
+  if (block) return block;
   const bad = checkRoad(state, a.player, a.edge);
   if (bad) return { error: bad };
-  if (!free && !canPay(player(state, a.player).hand, COST.road))
+  if (!free && !affords(state, a.player, COST.road))
     return fail('CANNOT_AFFORD', 'need brick + wood');
 
   const events: GameEvent[] = [{ type: 'built', player: a.player, piece: 'road', at: a.edge }];
@@ -125,11 +127,11 @@ export function buildSettlement(
   state: GameState,
   a: Extract<Action, { type: 'build_settlement' }>,
 ): StepResult {
-  if (state.phase !== 'main') return fail('WRONG_PHASE', 'cannot build now');
-  if (a.player !== state.current) return fail('NOT_YOUR_TURN', 'not your turn');
+  const block = buyBlock(state, a.player);
+  if (block) return block;
   const bad = checkSettlement(state, a.player, a.vertex);
   if (bad) return { error: bad };
-  if (!canPay(player(state, a.player).hand, COST.settlement))
+  if (!affords(state, a.player, COST.settlement))
     return fail('CANNOT_AFFORD', 'need brick, wood, wool, grain');
 
   const events: GameEvent[] = [
@@ -153,12 +155,11 @@ export function buildCity(
   state: GameState,
   a: Extract<Action, { type: 'build_city' }>,
 ): StepResult {
-  if (state.phase !== 'main') return fail('WRONG_PHASE', 'cannot build now');
-  if (a.player !== state.current) return fail('NOT_YOUR_TURN', 'not your turn');
+  const block = buyBlock(state, a.player);
+  if (block) return block;
   const bad = checkCity(state, a.player, a.vertex);
   if (bad) return { error: bad };
-  if (!canPay(player(state, a.player).hand, COST.city))
-    return fail('CANNOT_AFFORD', 'need 2 grain + 3 ore');
+  if (!affords(state, a.player, COST.city)) return fail('CANNOT_AFFORD', 'need 2 grain + 3 ore');
 
   let next: GameState = {
     ...state,

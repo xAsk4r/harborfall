@@ -1,6 +1,7 @@
 import { at } from './at';
 import { topologyFor } from '../topology';
-import { PLAYER_IDS, type GameState } from '../types';
+import { seatsOf } from '../state';
+import type { GameState } from '../types';
 import {
   S,
   edgeTouchesLand,
@@ -18,7 +19,7 @@ export function seaInvariants(s: GameState): string[] {
   const sea = S(s);
   const topo = topologyFor(s.board);
   if (sea.ships.length !== topo.edgeVertices.length) bad.push('ship array size');
-  for (const p of PLAYER_IDS) {
+  for (const p of seatsOf(s)) {
     if (shipsOf(s, p).length > SHIPS_PER_PLAYER) bad.push(`p${p} has too many ships`);
     const got = at(sea.bonus, p);
     if (new Set(got).size !== got.length || got.some((i) => at(sea.home, p).includes(i)))

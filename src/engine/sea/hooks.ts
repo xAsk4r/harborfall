@@ -2,7 +2,7 @@ import { at } from './at';
 /** What the module does around other rules: reveals, gold, island bonus, turn end. */
 import { changePhase } from '../core';
 import { topologyFor } from '../topology';
-import { PLAYER_COUNT, TERRAIN_RESOURCE, setAt } from '../state';
+import { TERRAIN_RESOURCE, setAt, turnOrder } from '../state';
 import {
   RESOURCES,
   type GameEvent,
@@ -54,7 +54,7 @@ export function reveal(s: GameState, actor: PlayerId, events: GameEvent[]): Game
 /** Gold picks each player is owed by a roll, in turn order from the current player. */
 export function goldOwed(s: GameState, total: number): PlayerId[] {
   const topo = topologyFor(s.board);
-  const owed = [0, 0, 0, 0];
+  const owed = s.players.map(() => 0);
   s.board.hexes.forEach((hex, h) => {
     if (hex.terrain !== 'gold' || hex.token !== total || h === s.robber) return;
     for (const v of at(topo.hexVertices, h)) {
@@ -63,11 +63,19 @@ export function goldOwed(s: GameState, total: number): PlayerId[] {
         owed[b.owner] = at(owed, b.owner) + (b.kind === 'city' ? 2 : 1);
     }
   });
-  return owed.flatMap((_, i) => {
-    const p = ((s.current + i) % PLAYER_COUNT) as PlayerId;
-    return Array<PlayerId>(at(owed, p)).fill(p);
-  });
+  return turnOrder(s, s.current).flatMap((p) => Array<PlayerId>(at(owed, p)).fill(p));
 }
+
+/** The same picks, told to a table instead of waited for. */
+export const goldDue = (s: GameState, total: number): GameEvent[] => {
+  if (s.sea === undefined) return [];
+  const picks = goldOwed(s, total);
+  return [...new Set(picks)].map((player) => ({
+    type: 'gold_due',
+    player,
+    count: picks.filter((p) => p === player).length,
+  }));
+};
 
 const GATED: readonly Phase[] = [
   'setup_forward',

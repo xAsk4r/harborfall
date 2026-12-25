@@ -4,12 +4,14 @@ import { edgeTouchesLand, isStartVertex, robberTargets } from './sea/rules';
 import {
   COST,
   bankRatio,
+  affords,
   canPay,
   player as pstate,
   stealTargets,
   vertexFreeForSettlement,
 } from './core';
-import { PLAYER_COUNT, emptyHand } from './state';
+import { emptyHand, seatsOf } from './state';
+import { tableLegal } from './table/legal';
 import { topologyFor } from './topology';
 import { expansionLegal } from './expansion/legal';
 import { holds, validTerms } from './trade';
@@ -47,9 +49,9 @@ function discardChoices(hand: Hand, count: number): Hand[] {
 export function getLegalActions(state: GameState, player: PlayerId): Action[] {
   const base = baseLegalActions(state, player);
   const all = state.mode === 'expansion' ? expansionLegal(state, player, base) : base;
-  return state.sea === undefined || state.phase === 'game_over'
-    ? all
-    : seaLegal(state, player, all);
+  if (state.phase === 'game_over') return all;
+  const withShips = state.sea === undefined ? all : seaLegal(state, player, all);
+  return state.table === undefined ? withShips : [...withShips, ...tableLegal(state, player)];
 }
 
 function baseLegalActions(state: GameState, player: PlayerId): Action[] {
@@ -137,7 +139,7 @@ function devPlays(state: GameState, player: PlayerId, kinds: readonly DevCard[])
   if (state.devPlayed) return [];
   const out: Action[] = [];
   for (const kind of kinds) {
-    if (!me.devCards.includes(kind)) continue;
+    if (state.table === undefined && !me.devCards.includes(kind)) continue;
     if (kind === 'knight') out.push({ type: 'play_knight', player });
     if (kind === 'road_building' && anyFreeSpot(state, player))
       out.push({ type: 'play_road_building', player });
@@ -176,26 +178,35 @@ function responses(state: GameState, player: PlayerId): Action[] {
   return out;
 }
 
-function mainActions(state: GameState, player: PlayerId): Action[] {
-  const me = pstate(state, player);
-  const out: Action[] = [{ type: 'end_turn', player }];
-  if (canPay(me.hand, COST.road)) {
+/** Roads, settlements and cities the player can pay for. */
+export function builds(state: GameState, player: PlayerId): Action[] {
+  const out: Action[] = [];
+  if (affords(state, player, COST.road)) {
     for (let edge = 0; edge < state.edges.length; edge++) {
       if (checkRoad(state, player, edge) === null) out.push({ type: 'build_road', player, edge });
     }
   }
-  if (canPay(me.hand, COST.settlement)) {
+  if (affords(state, player, COST.settlement)) {
     for (let vertex = 0; vertex < state.vertices.length; vertex++) {
       if (checkSettlement(state, player, vertex) === null)
         out.push({ type: 'build_settlement', player, vertex });
     }
   }
-  if (canPay(me.hand, COST.city)) {
+  if (affords(state, player, COST.city)) {
     for (let vertex = 0; vertex < state.vertices.length; vertex++) {
       if (checkCity(state, player, vertex) === null)
         out.push({ type: 'build_city', player, vertex });
     }
   }
+  return out;
+}
+
+function mainActions(state: GameState, player: PlayerId): Action[] {
+  const me = pstate(state, player);
+  const out: Action[] = [{ type: 'end_turn', player }, ...builds(state, player)];
+  // buying cards and trading happen in the hands
+  if (state.table !== undefined)
+    return [...out, ...devPlays(state, player, ['knight', 'road_building'])];
   if (canPay(me.hand, COST.dev) && state.devDeck.length > 0)
     out.push({ type: 'buy_dev_card', player });
   for (const give of RESOURCES) {
@@ -212,13 +223,13 @@ function mainActions(state: GameState, player: PlayerId): Action[] {
       out.push({ type: 'propose_trade', player, give, want });
   } else {
     out.push({ type: 'cancel_trade', player });
-    for (let partner = 0; partner < PLAYER_COUNT; partner++) {
+    for (const partner of seatsOf(state)) {
       if (
         t.responses[partner] === 'accept' &&
         holds(state, player, t.give, t.giveCom) &&
-        holds(state, partner as PlayerId, t.want, t.wantCom)
+        holds(state, partner, t.want, t.wantCom)
       )
-        out.push({ type: 'confirm_trade', player, partner: partner as PlayerId });
+        out.push({ type: 'confirm_trade', player, partner });
     }
   }
   return out;

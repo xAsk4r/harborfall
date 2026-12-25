@@ -47,7 +47,7 @@ function gate(
   if (!phases.includes(state.phase)) return fail('WRONG_PHASE', 'cannot play that card now');
   if (p !== state.current) return fail('NOT_YOUR_TURN', 'not your turn');
   if (state.devPlayed) return fail('DEV_CARD_RULE', 'one development card per turn');
-  if (!player(state, p).devCards.includes(card))
+  if (state.table === undefined && !player(state, p).devCards.includes(card))
     return fail('DEV_CARD_RULE', 'you have no playable card of that kind');
   return null;
 }

@@ -9,6 +9,7 @@ import type {
 } from './expansion/types';
 import type { BoonId } from './expansion/progressCards';
 import type { SeaState } from './sea/types';
+import type { CardCounts, HandCard, TableState } from './table/types';
 
 export const RESOURCES = ['wood', 'brick', 'wool', 'grain', 'ore'] as const;
 export type Resource = (typeof RESOURCES)[number];
@@ -28,7 +29,9 @@ export type Terrain =
 export type HarborType = 'generic' | Resource;
 export type DevCard = 'knight' | 'victory_point' | 'road_building' | 'year_of_plenty' | 'monopoly';
 
-export type PlayerId = 0 | 1 | 2 | 3;
+/** Seats 4 and 5 exist only at a table; the seats of a game are `seatsOf(state)`. */
+export type PlayerId = 0 | 1 | 2 | 3 | 4 | 5;
+/** The four seats of a bot game. */
 export const PLAYER_IDS: readonly PlayerId[] = [0, 1, 2, 3];
 
 export type Phase =
@@ -113,6 +116,8 @@ export interface GameState {
   readonly exp?: ExpansionState;
   /** Present only when the sea module is on. */
   readonly sea?: SeaState;
+  /** Present only at a table, where the cards are real and outside the device. */
+  readonly table?: TableState;
 }
 
 export type GameMode = 'base' | 'expansion';
@@ -243,7 +248,13 @@ export type Action =
     }
   | { readonly type: 'take_boon'; readonly player: PlayerId; readonly card: BoonId }
   | { readonly type: 'surrender_knight'; readonly player: PlayerId; readonly vertex: number }
-  | { readonly type: 'place_capital'; readonly player: PlayerId; readonly vertex: number };
+  | { readonly type: 'place_capital'; readonly player: PlayerId; readonly vertex: number }
+  // ---- table ----
+  /** Points of real cards (a landmark, a point card), for any seat at any time. */
+  | { readonly type: 'add_points'; readonly player: PlayerId; readonly amount: number }
+  | { readonly type: 'declare_win'; readonly player: PlayerId }
+  /** A card whose effect is in the hands only. */
+  | { readonly type: 'play_by_hand'; readonly player: PlayerId; readonly card: HandCard };
 
 /** The card played and the choices its player makes up front (other players answer prompts). */
 export type BoonPlay =
@@ -480,7 +491,46 @@ export type GameEvent =
       readonly receive: Card;
       readonly ratio: number;
     }
-  | { readonly type: 'academy_resource'; readonly player: PlayerId; readonly resource: Resource };
+  | { readonly type: 'academy_resource'; readonly player: PlayerId; readonly resource: Resource }
+  // ---- table: what the hands must do. Never emitted in a bot game ----
+  | { readonly type: 'payment_due'; readonly player: PlayerId; readonly cards: CardCounts }
+  /** What the robber kept from one player; `gold` counts free picks. */
+  | {
+      readonly type: 'land_blocked';
+      readonly hex: number;
+      readonly reason: 'robber';
+      readonly player: PlayerId;
+      readonly cards: CardCounts;
+      readonly gold: number;
+    }
+  | { readonly type: 'gold_due'; readonly player: PlayerId; readonly count: number }
+  /** Academy level 3 and nothing received: one resource of the player's choice. */
+  | { readonly type: 'academy_due'; readonly player: PlayerId }
+  /** After a 7: the most cards each seat may keep without discarding half. */
+  | { readonly type: 'discard_limits'; readonly limits: readonly number[] }
+  /** `player` draws one card from one victim, or with `each` from every one of them. */
+  | {
+      readonly type: 'rob_due';
+      readonly player: PlayerId;
+      readonly victims: readonly PlayerId[];
+      readonly each: boolean;
+    }
+  /** Strength of each seat's active knights when the raiders land. */
+  | { readonly type: 'raid_shares'; readonly shares: readonly number[] }
+  /** Takes one progress card of `track`, or of any track when null. */
+  | { readonly type: 'boon_due'; readonly player: PlayerId; readonly track: Track | null }
+  | {
+      readonly type: 'card_by_hand';
+      readonly player: PlayerId;
+      readonly card: HandCard;
+      /** Cards to take from the bank. */
+      readonly count?: number;
+      /** The seats the card touches. */
+      readonly players?: readonly PlayerId[];
+    }
+  | { readonly type: 'points_added'; readonly player: PlayerId; readonly amount: number }
+  /** The seat on turn has reached the target: the table is asked, nothing ends. */
+  | { readonly type: 'win_ready'; readonly player: PlayerId };
 
 // ---------- Errors / results ----------
 export type ErrorCode =
@@ -501,7 +551,9 @@ export type ErrorCode =
   | 'DEV_CARD_RULE'
   | 'BANK_EMPTY'
   | 'EXPANSION_RULE'
-  | 'BAD_CHOICE';
+  | 'BAD_CHOICE'
+  | 'CARDS_OUTSIDE'
+  | 'NOT_ENOUGH_POINTS';
 
 export interface ActionError {
   readonly code: ErrorCode;

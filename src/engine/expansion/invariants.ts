@@ -1,4 +1,5 @@
-import { PLAYER_IDS, type GameState, type PlayerId } from '../types';
+import { seatsOf } from '../state';
+import type { GameState, PlayerId } from '../types';
 import {
   COMMODITIES,
   COMMODITY_SUPPLY,
@@ -40,7 +41,7 @@ export function expansionInvariants(s: GameState): string[] {
   }
   const pending = x.choice?.kind === 'relocate' ? [x.choice.knight] : [];
   const all = [...x.knights, ...pending];
-  for (const p of PLAYER_IDS) {
+  for (const p of seatsOf(s)) {
     for (const level of [1, 2, 3]) {
       const n = all.filter((k) => k.owner === p && k.level === level).length;
       if (n > KNIGHTS_PER_LEVEL) bad.push(`p${p} has ${n} level-${level} knights`);
@@ -84,7 +85,8 @@ function boonInvariants(s: GameState): string[] {
   for (const t of TRACKS) {
     const want = BOONS.filter((b) => b.deck === t).reduce((n, b) => n + b.count, 0);
     const have = x.decks[t].length + held.filter((c) => deckOf(c) === t).length;
-    if (have !== want) bad.push(`${t} progress cards ${have} != ${want}`);
+    // a table's cards are real: tableInvariants asks for empty decks instead
+    if (s.table === undefined && have !== want) bad.push(`${t} progress cards ${have} != ${want}`);
     if (x.decks[t].some((c) => deckOf(c) !== t)) bad.push(`foreign card in the ${t} deck`);
     const v = x.metropolis[t];
     if (v === null) continue;

@@ -33,7 +33,7 @@ export const tParts = <T>(key: Key, params: Readonly<Record<string, T>>): (strin
 export const resName = (r: Resource): string => t(`res.${r}`);
 export const devName = (d: DevCard): string => t(`dev.${d}`);
 export const devDesc = (d: DevCard): string => t(`devDesc.${d}`);
-export const playerName = (p: PlayerId): string => t(`player.${p}`);
+export const playerName = (p: PlayerId): string => t(`player.${p as 0}`);
 export const boonName = (c: BoonId): string => t(`boon.${c}.name`);
 export const boonText = (c: BoonId): string => t(`boon.${c}.text`);
 export const comName = (c: Commodity): string => t(`com.${c}`);

@@ -6,6 +6,8 @@ import {
   type CommodityHand,
   type Track,
 } from './expansion/types';
+import { PLAYER_COUNT } from './state';
+import { MAX_ADDED_POINTS, isHandCard } from './table/types';
 import { TOPOLOGY, type Topology } from './topology';
 import { isBoonId } from './expansion/deck';
 import {
@@ -33,7 +35,7 @@ const isRecord = (x: unknown): x is Record<string, unknown> =>
 const isIntIn = (x: unknown, max: number): x is number =>
   typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < max;
 
-const isPlayer = (x: unknown): x is PlayerId => isIntIn(x, 4);
+const isPlayer = (x: unknown, seats: number): x is PlayerId => isIntIn(x, seats);
 
 const isTrack = (x: unknown): x is Track =>
   typeof x === 'string' && (TRACKS as readonly string[]).includes(x);
@@ -70,12 +72,16 @@ function parseHand(x: unknown): Hand | null {
   return out;
 }
 
-/** Validates untrusted input (e.g. from a network) into a typed Action, for a board of `topo`. */
-export function parseAction(raw: unknown, topo: Topology = TOPOLOGY): ParseResult {
-  const size = sizeOf(topo);
+/** Validates untrusted input into a typed Action, for a board of `topo` and `seats` players. */
+export function parseAction(
+  raw: unknown,
+  topo: Topology = TOPOLOGY,
+  seats: number = PLAYER_COUNT,
+): ParseResult {
+  const size = { ...sizeOf(topo), seats };
   if (!isRecord(raw)) return bad('action must be an object');
   const player = raw['player'];
-  if (!isPlayer(player)) return bad('player must be an integer 0-3');
+  if (!isPlayer(player, seats)) return bad(`player must be an integer 0-${seats - 1}`);
   switch (raw['type']) {
     case 'place_setup_settlement': {
       const vertex = raw['vertex'];
@@ -107,7 +113,7 @@ export function parseAction(raw: unknown, topo: Topology = TOPOLOGY): ParseResul
     }
     case 'steal': {
       const victim = raw['victim'];
-      if (!isPlayer(victim)) return bad('victim must be an integer 0-3');
+      if (!isPlayer(victim, seats)) return bad(`victim must be an integer 0-${seats - 1}`);
       return { ok: true, action: { type: 'steal', player, victim } };
     }
     case 'build_road': {
@@ -160,7 +166,7 @@ export function parseAction(raw: unknown, topo: Topology = TOPOLOGY): ParseResul
     }
     case 'confirm_trade': {
       const partner = raw['partner'];
-      if (!isPlayer(partner)) return bad('partner must be an integer 0-3');
+      if (!isPlayer(partner, seats)) return bad(`partner must be an integer 0-${seats - 1}`);
       return { ok: true, action: { type: 'confirm_trade', player, partner } };
     }
     case 'improve': {
@@ -258,6 +264,20 @@ export function parseAction(raw: unknown, topo: Topology = TOPOLOGY): ParseResul
       if (!isResource(resource)) return bad('resource expected');
       return { ok: true, action: { type: 'pick_gold', player, resource } };
     }
+    case 'add_points': {
+      const amount = raw['amount'];
+      if (typeof amount !== 'number' || !Number.isInteger(amount) || amount === 0)
+        return bad('amount must be a whole number');
+      if (Math.abs(amount) > MAX_ADDED_POINTS) return bad('too many points at once');
+      return { ok: true, action: { type: 'add_points', player, amount } };
+    }
+    case 'declare_win':
+      return { ok: true, action: { type: 'declare_win', player } };
+    case 'play_by_hand': {
+      const card = raw['card'];
+      if (!isHandCard(card)) return bad('not a card for the hands only');
+      return { ok: true, action: { type: 'play_by_hand', player, card } };
+    }
     default:
       return bad('unknown action type');
   }
@@ -274,7 +294,7 @@ const sizeOf = (t: Topology) => ({
 /** The card-specific part of a play_boon action, or an error message. */
 function parseBoonPlay(
   raw: Record<string, unknown>,
-  size: ReturnType<typeof sizeOf>,
+  size: ReturnType<typeof sizeOf> & { readonly seats: number },
 ): BoonPlay | string {
   const card = raw['card'];
   if (!isBoonId(card)) return 'unknown progress card';
@@ -330,7 +350,7 @@ function parseBoonPlay(
     }
     case 'dock_levy': {
       const offers = raw['offers'];
-      return Array.isArray(offers) && offers.length === 3 && offers.every(isResource)
+      return Array.isArray(offers) && offers.length === size.seats - 1 && offers.every(isResource)
         ? { card, offers: offers as Resource[] }
         : 'one resource per opponent expected';
     }
@@ -348,7 +368,9 @@ function parseBoonPlay(
     case 'informant':
     case 'turncoat': {
       const target = raw['target'];
-      return isPlayer(target) ? { card, target } : 'target must be an integer 0-3';
+      return isPlayer(target, size.seats)
+        ? { card, target }
+        : `target must be an integer 0-${size.seats - 1}`;
     }
     case 'caravan':
     case 'tax_collector': {

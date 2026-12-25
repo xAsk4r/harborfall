@@ -1,5 +1,13 @@
 import { updateLongestRoad } from '../awards';
-import { canPay, changePhase, fail, payBank, stealVictims, type StepResult } from '../core';
+import {
+  affords,
+  afterThief,
+  buyBlock,
+  changePhase,
+  fail,
+  payBank,
+  type StepResult,
+} from '../core';
 import { topologyFor } from '../topology';
 import type { Action, GameEvent, GameState, PlayerId } from '../types';
 import {
@@ -29,15 +37,14 @@ const replace = (s: GameState, vertex: number, k: Knight | null): GameState =>
   });
 
 export function buildKnight(s: GameState, a: Of<'build_knight'>): StepResult {
-  const bad = guard(s, a.player);
+  const bad = buyBlock(s, a.player);
   if (bad) return bad;
   if (!vertexEmpty(s, a.vertex)) return fail('OCCUPIED', 'that intersection is taken');
   if (!knightSpot(s, a.player, a.vertex))
     return fail('NOT_CONNECTED', 'a knight must stand next to one of your roads');
   if (countAt(s, a.player, 1) >= KNIGHTS_PER_LEVEL)
     return fail('NO_PIECES', 'no basic knights left');
-  const me = s.players[a.player] as GameState['players'][number];
-  if (!canPay(me.hand, KNIGHT_COST)) return fail('CANNOT_AFFORD', 'need wool + ore');
+  if (!affords(s, a.player, KNIGHT_COST)) return fail('CANNOT_AFFORD', 'need wool + ore');
   let next = payBank(s, a.player, KNIGHT_COST);
   const knight: Knight = {
     vertex: a.vertex,
@@ -53,13 +60,12 @@ export function buildKnight(s: GameState, a: Of<'build_knight'>): StepResult {
 }
 
 export function activateKnight(s: GameState, a: Of<'activate_knight'>): StepResult {
-  const bad = guard(s, a.player);
+  const bad = buyBlock(s, a.player);
   if (bad) return bad;
   const k = knightAt(s, a.vertex);
   if (k === null || k.owner !== a.player) return fail('EXPANSION_RULE', 'no knight of yours there');
   if (k.active) return fail('EXPANSION_RULE', 'already active');
-  const me = s.players[a.player] as GameState['players'][number];
-  if (!canPay(me.hand, ACTIVATE_COST)) return fail('CANNOT_AFFORD', 'need 1 grain');
+  if (!affords(s, a.player, ACTIVATE_COST)) return fail('CANNOT_AFFORD', 'need 1 grain');
   const next = replace(payBank(s, a.player, ACTIVATE_COST), a.vertex, {
     ...k,
     active: true,
@@ -72,7 +78,7 @@ export function activateKnight(s: GameState, a: Of<'activate_knight'>): StepResu
 }
 
 export function promoteKnight(s: GameState, a: Of<'promote_knight'>): StepResult {
-  const bad = guard(s, a.player);
+  const bad = buyBlock(s, a.player);
   if (bad) return bad;
   const k = knightAt(s, a.vertex);
   if (k === null || k.owner !== a.player) return fail('EXPANSION_RULE', 'no knight of yours there');
@@ -83,8 +89,7 @@ export function promoteKnight(s: GameState, a: Of<'promote_knight'>): StepResult
     return fail('EXPANSION_RULE', 'council level 3 needed for the strongest knights');
   if (countAt(s, a.player, level) >= KNIGHTS_PER_LEVEL)
     return fail('NO_PIECES', 'no knights of that level left');
-  const me = s.players[a.player] as GameState['players'][number];
-  if (!canPay(me.hand, KNIGHT_COST)) return fail('CANNOT_AFFORD', 'need wool + ore');
+  if (!affords(s, a.player, KNIGHT_COST)) return fail('CANNOT_AFFORD', 'need wool + ore');
   const next = replace(payBank(s, a.player, KNIGHT_COST), a.vertex, {
     ...k,
     level,
@@ -192,10 +197,5 @@ export function chaseRobber(s: GameState, a: Of<'chase_robber'>): StepResult {
     active: false,
   });
   if (next.sea !== undefined) next = withSea(next, { robbed: 'robber' });
-  next = changePhase(
-    next,
-    stealVictims(next, a.hex, a.player).length > 0 ? 'steal' : 'main',
-    events,
-  );
-  return { state: next, events };
+  return { state: afterThief(next, a.player, 'main', events), events };
 }

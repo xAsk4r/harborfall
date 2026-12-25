@@ -2,12 +2,14 @@ import { longestRoadLength } from './awards';
 import { expansionInvariants, recountVpExpansion } from './expansion/invariants';
 import { seaInvariants } from './sea/invariants';
 import { ISLAND_BONUS_VP } from './sea/types';
-import { PLAYER_COUNT, victoryPoints } from './state';
+import { tableInvariants } from './table/invariants';
+import { seatsOf, victoryPoints } from './state';
 import { RESOURCES, type GameState, type PlayerId } from './types';
 
 /** Independent recount of a player's points straight from the raw state. */
 function recountVp(state: GameState, p: PlayerId): number {
-  const island = ISLAND_BONUS_VP * (state.sea?.bonus[p]?.length ?? 0);
+  const island =
+    ISLAND_BONUS_VP * (state.sea?.bonus[p]?.length ?? 0) + (state.table?.points[p] ?? 0);
   let vp = 0;
   for (const b of state.vertices) if (b !== null && b.owner === p) vp += b.kind === 'city' ? 2 : 1;
   if (state.exp !== undefined) return island + recountVpExpansion(state, p);
@@ -54,14 +56,13 @@ export function checkInvariants(state: GameState): string[] {
   if (dev > 25) bad.push('more than 25 dev cards');
   const lr = state.awards.longestRoad;
   if (lr !== null) {
-    const lens = Array.from({ length: PLAYER_COUNT }, (_, i) =>
-      longestRoadLength(state, i as PlayerId),
-    );
+    const lens = seatsOf(state).map((p) => longestRoadLength(state, p));
     if ((lens[lr] as number) < 5 || lens.some((n, i) => i !== lr && n > (lens[lr] as number)))
       bad.push('longest road holder invalid');
   }
   if (state.exp !== undefined) bad.push(...expansionInvariants(state));
   if (state.sea !== undefined) bad.push(...seaInvariants(state));
+  if (state.table !== undefined) bad.push(...tableInvariants(state, state.table));
   const la = state.awards.largestArmy;
   if (la !== null) {
     const k = state.players.map((p) => p.knightsPlayed);

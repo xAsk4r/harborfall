@@ -114,8 +114,12 @@ export const countCard = (s: GameState, p: PlayerId, c: Card): number =>
   isCommodity(c) ? (X(s).commodities[p] as CommodityHand)[c] : handOf(s, p)[c];
 export const allCards: readonly Card[] = [...RESOURCES, ...COMMODITIES];
 
-/** Moves `n` cards of one kind from the bank to a player (negative: from the player to the bank). */
+/**
+ * Moves `n` cards of one kind from the bank to a player (negative: from the player to the bank).
+ * At a table the players do.
+ */
 export function moveCard(s: GameState, p: PlayerId, card: Card, n: number): GameState {
+  if (s.table !== undefined) return s;
   if (isCommodity(card)) {
     const x = X(s);
     return {

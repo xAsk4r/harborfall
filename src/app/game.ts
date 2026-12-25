@@ -236,7 +236,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     batch.flatMap((e) => describeEvent(redactEvent(e, viewer), isSea) ?? []),
   );
   const config = o.restored?.config ?? o.config ?? DEFAULT_CONFIG;
-  const bots: Bot[] = PLAYER_IDS.map((p) => createBot(config.levels[p]));
+  const bots: Bot[] = PLAYER_IDS.map((p) => createBot(config.levels[p as 0]));
   const rngs: BotRng[] = PLAYER_IDS.map((p) => createBotRng(seed * 31 + p + actions.length));
 
   let settings = o.settings;

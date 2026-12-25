@@ -1,5 +1,5 @@
 import { topologyFor } from './topology';
-import { PLAYER_COUNT } from './state';
+import { seatsOf } from './state';
 import { player } from './core';
 import type { GameEvent, GameState, PlayerId } from './types';
 
@@ -41,9 +41,7 @@ export function longestRoadLength(state: GameState, p: PlayerId): number {
 
 /** Recomputes the longest-road holder. Call after any road or settlement is placed. */
 export function updateLongestRoad(state: GameState, events: GameEvent[]): GameState {
-  const len = Array.from({ length: PLAYER_COUNT }, (_, i) =>
-    longestRoadLength(state, i as PlayerId),
-  );
+  const len = seatsOf(state).map((p) => longestRoadLength(state, p));
   const holder = state.awards.longestRoad;
   const others = (h: PlayerId): number => Math.max(...len.filter((_, i) => i !== h));
   let next: PlayerId | null;
