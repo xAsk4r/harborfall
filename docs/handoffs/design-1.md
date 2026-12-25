@@ -4,7 +4,7 @@
 - Read first: `docs/design/DESIGN.md` (direction A), then `screens.md` (74 screens and states, parity table), `baseline.md`, `ART-REQUESTS.md`.
 - Direction A "open sea" (recommended): one painted sea on every screen, parchment to read, timber to press, brass for the next step. One rail holds the actions. Rakkas for title and numbers, Tajawal for the rest.
 - Direction B "map table": an inked chart on a wooden table, all information in one ledger column, wax seal as primary button, Amiri and Tajawal.
-- See them: `npm run dev`, then `/docs/design/prototypes/?dir=a|b&screen=menu|game|table|private`. Pictures: `docs/design/prototypes/shots/`.
+- See them: `npm run dev`, then `/docs/design/prototypes/?dir=a|b&screen=menu|game|table|private`. Pictures: `docs/design/prototypes/shots/`; A beside B in `shots/pairs/`.
 - Retake and check: `npx playwright test -c docs/design/tools prototypes` (or `baseline`). Rebuild materials: `npx tsx docs/design/tools/kit.ts`.
 - The checks also fail on: a colour outside `look.css`, text under 12 px, touch targets under 44 px, cut or overlapping text.
 - One markup for both directions. Looks: `look.css`. Places: `layout.css`. Card faces: `cards.css`. Phase 2 keeps this split.
