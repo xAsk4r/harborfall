@@ -64,7 +64,7 @@ export class TableHud {
   // ---- the column of the player on turn ----
   private readonly turnSeal = h('span', { cls: 'badge-slot' });
   private readonly title = h('b', { cls: 'whose' });
-  private readonly line = h('span');
+  private readonly line = h('span', { cls: 'line' });
   private readonly note = h('small');
   private readonly pay = h('p', { cls: 'pay' });
   private readonly builders = h('div', { cls: 'builders', attrs: { role: 'group' } });

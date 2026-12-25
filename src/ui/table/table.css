@@ -148,10 +148,12 @@
 .builders {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-block-start: 5px;
+  /* five people beside each other, each as wide as a finger needs */
+  gap: 0;
+  margin: 5px -5px 0;
 }
 .builders small {
+  padding-inline: 5px;
   flex: 1 0 100%;
 }
 .builder {
@@ -1026,6 +1028,16 @@
 .standings .tally b {
   font: 400 19px/1.2 var(--display);
 }
+/* a big table leaves less room for the throws */
+.standings:has(> :nth-child(5)) {
+  gap: 5px;
+}
+.standings:has(> :nth-child(5)) > li {
+  padding-block: 4px;
+}
+.standings:has(> :nth-child(5)) ~ .rolls {
+  block-size: 92px;
+}
 
 /* ---------- the notebook: everything but the strip and the side buttons ---------- */
 .tb .sheet-book {
@@ -1475,6 +1487,20 @@
 }
 
 /* ---------- a phone on its side ---------- */
+/* a laptop with the bars of its browser: ten tiles and the question who builds end below the buttons */
+@media (max-height: 700px) and (min-width: 701px) {
+  .tb {
+    --tile-h: 72px;
+  }
+  .tb .work,
+  .tb .tiles {
+    gap: 5px;
+  }
+  /* the brass button says it too */
+  .tb .status:has(.builders:not([hidden])) .line {
+    display: none;
+  }
+}
 @media (max-height: 520px) and (min-width: 701px) {
   .tb {
     --tile-h: 44px;
@@ -1483,11 +1509,7 @@
     --low: calc(var(--dock-b) + var(--dock-h) + 18px);
   }
   .tb .work {
-    bottom: calc(var(--dock-b) + var(--dock-h) + 16px);
-    gap: 5px;
-  }
-  .tb .tiles {
-    gap: 5px;
+    bottom: calc(var(--dock-b) + var(--dock-h) + 12px);
   }
   .tb .build-tile {
     padding: 1px;
@@ -1511,6 +1533,12 @@
   .tb .status {
     padding-block: 4px;
     font-size: 13px;
+  }
+  .builders {
+    margin-inline: -12px;
+  }
+  .builders small {
+    padding-inline: 12px;
   }
   .tb .status .whose {
     font-size: 16px;

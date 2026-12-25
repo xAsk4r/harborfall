@@ -2,8 +2,8 @@
 // docs/screenshots/design and the checks of looks.ts.
 import { expect, type Page } from '@playwright/test';
 import { SIZES, look, test } from './looks';
-import { tableSessionToText, type TableSession } from '../src/engine';
-import { TABLE_KEY, played, ready } from './tablestage';
+import { getLegalActions, tableSessionToText, type Action, type TableSession } from '../src/engine';
+import { TABLE_KEY, played, ready, step } from './tablestage';
 
 const problems = (page: Page): string[] => {
   const list: string[] = [];
@@ -219,4 +219,17 @@ for (const [width, height, share65] of [
     await seat(page, played({ seats: 6, mode: 'expansion', islands: true }, 30));
     await share(page);
     await look(page, `table-${width}x${height}-2-islands`, TABLE);
+    // the fullest column: ten tiles and who builds between two turns, then what was built and its price
+    const big = { seats: 6, mode: 'expansion', islands: true } as const;
+    await seat(page, played(big, 40, 'roll'));
+    await expect(page.locator('.builder')).toHaveCount(5);
+    await look(page, `table-${width}x${height}-3-builders`, TABLE);
+    const free = played(big, 40);
+    const road = getLegalActions(free.state, free.state.current).find((a) =>
+      ['build_road', 'build_ship'].includes(a.type),
+    );
+    await seat(page, step(free, road as Action));
+    await share(page);
+    await expect(page.locator('.pay')).toBeVisible();
+    await look(page, `table-${width}x${height}-4-paid`, TABLE);
   });
