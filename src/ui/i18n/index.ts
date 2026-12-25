@@ -38,7 +38,7 @@ export const playerName = (p: PlayerId): string => t(`player.${p as 0}`);
 export const boonName = (c: BoonId): string => t(`boon.${c}.name`);
 export const boonText = (c: BoonId): string => t(`boon.${c}.text`);
 /** What a real card does at a table: the device's part, the hands' part, and a note; null = nothing. */
-export const cardPart = (card: TableCard, part: 'device' | 'people' | 'note'): string | null => {
+export const cardPart = (card: TableCard, part: 'device' | 'people'): string | null => {
   const key = `card.${card}.${part}`;
   return key in dictionary ? t(key as Key) : null;
 };

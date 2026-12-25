@@ -1287,23 +1287,12 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.entry .note {
-  grid-column: 1 / 3;
-  font-size: 13.5px;
-  line-height: 1.45;
-  color: var(--ink-soft);
-}
-.touch,
-.review {
+.touch {
   padding: 1px 9px;
   font: 700 13px/1.5 var(--text);
   background: var(--slot);
   border: 1px solid var(--paper-lo);
   border-radius: 10px;
-}
-.review {
-  color: var(--brass-ink);
-  background: var(--brass-hi);
 }
 
 /* counting out before the evening */
@@ -1355,11 +1344,6 @@
   display: grid;
   gap: 3px;
   justify-items: center;
-}
-.stand-in {
-  display: flex;
-  gap: 11px;
-  align-items: center;
 }
 .page > .notes {
   flex: 1;

@@ -13,17 +13,8 @@ import {
 } from '../../engine';
 import { h } from '../dom';
 import { cardName, t, trackName } from '../i18n';
-import {
-  goods,
-  goodsOf,
-  iconButton,
-  options,
-  price,
-  toggle,
-  trackPicture,
-  type Price,
-} from '../parts';
-import { colorName, faceName, ranks, tinted } from './faces';
+import { goods, goodsOf, iconButton, options, price, trackPicture, type Price } from '../parts';
+import { ranks, tinted } from './faces';
 import { COLORS, DECK_COLOR, WILDS_PER_BOX, packing, type CardColor } from './links';
 import {
   PAGES,
@@ -196,13 +187,7 @@ function entry(color: CardColor, r: CardRow): HTMLElement {
     ),
     h('h3', { text: r.name }),
     h('p', { text: r.text }),
-    h(
-      'footer',
-      {},
-      h('span', { cls: 'touch', text: t(`book.touch.${r.touches}`) }),
-      r.review ? h('span', { cls: 'review', text: t('book.review') }) : null,
-    ),
-    r.note === null ? null : h('small', { cls: 'note', text: r.note }),
+    h('footer', {}, h('span', { cls: 'touch', text: t(`book.touch.${r.touches}`) })),
   );
 }
 
@@ -283,21 +268,6 @@ function prep(g: BookGame, again: (next: BookGame) => void): Page {
           h('h3', { text: t('book.aside') }),
           h('p', { cls: 'hint', text: t('book.asideNote', { n: WILDS_PER_BOX * p.boxes }) }),
           h('ul', { cls: 'aside' }, ...COLORS.map(out)),
-          ...p.swaps.map((s) =>
-            h(
-              'p',
-              { cls: 'stand-in' },
-              tinted(s.color, s.to),
-              h('span', {
-                text: t('book.swap', {
-                  to: faceName(s.to),
-                  from: faceName(s.from),
-                  color: colorName(s.color),
-                }),
-              }),
-              h('span', { cls: 'review', text: t('book.review') }),
-            ),
-          ),
         ),
       ),
     ],
@@ -324,7 +294,6 @@ export function bookSheet(kind: TableKind, notes: Notes, close: () => void): She
   let counted: BookGame | null = null;
   let picked: PageId | null = null;
   let shown = '';
-  let onlyReview = false;
   const tabs = new Map(
     PAGES.map((id) => [
       id,
@@ -351,26 +320,10 @@ export function bookSheet(kind: TableKind, notes: Notes, close: () => void): She
   function colour(id: CardColor, g: BookGame): Page {
     const rows = cardRows(id, g.seats);
     const deck = deckOfColor(id);
-    const list = h('ul', { cls: 'entries' });
-    const fill = () =>
-      list.replaceChildren(...rows.filter((r) => !onlyReview || r.review).map((r) => entry(id, r)));
-    fill();
+    const list = h('ul', { cls: 'entries' }, ...rows.map((r) => entry(id, r)));
     const here = (deck !== null) === g.expansion;
     return {
       title: `${t(`book.${id}`)}: ${deck ? trackName(deck) : t('book.devs')}`,
-      tools: rows.some((r) => r.review)
-        ? [
-            toggle({
-              id: 'book-review',
-              label: t('book.onlyReview'),
-              on: onlyReview,
-              onChange: (on) => {
-                onlyReview = on;
-                fill();
-              },
-            }).el,
-          ]
-        : [],
       body: [here ? null : h('p', { cls: 'hint', text: t('book.notHere') }), list],
     };
   }

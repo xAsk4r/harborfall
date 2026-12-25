@@ -28,7 +28,6 @@ export const TOUCHES_AR = {
   turn: 'هذا الدور فقط',
   points: 'النقاط',
 } as const;
-export const STATUS_AR = { confirmed: 'مؤكد', review: 'للمراجعة' } as const;
 export const ASIDE_NOTE =
   'أبعدوا دائمًا أوراق تغيير اللون ({n} في كل علبة) وكل ورقة في القوائم التالية.';
 
@@ -80,8 +79,6 @@ export const LIVE = {
   aside: 'أبعدوا من الأونو',
   asideNote: 'أوراق تغيير اللون ({n}) وكل ورقة هنا. ثم اخلطوا كل لون وحده.',
   asideAll: 'كل الأوراق الحمراء',
-  swap: 'ورقة {to} تحل محل {from} الثالثة',
-  onlyReview: 'للمراجعة فقط',
   copies: '×{n}',
 } as const;
 

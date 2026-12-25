@@ -23,7 +23,7 @@ import {
   type Card,
   type TableCard,
 } from '../../engine';
-import { cardPart, t, tableCardName, tableCardText, type Key } from '../i18n';
+import { t, tableCardName, tableCardText, type Key } from '../i18n';
 import {
   FACES,
   PLAYING,
@@ -65,9 +65,6 @@ export interface CardRow {
   readonly count: number;
   readonly links: readonly Link[];
   readonly touches: Touches;
-  /** A link the table has not agreed on yet. */
-  readonly review: boolean;
-  readonly note: string | null;
 }
 
 /** Same face from two boxes: one link with all its copies. */
@@ -93,8 +90,6 @@ export const cardRows = (color: CardColor, seats: number): CardRow[] =>
         count: all.reduce((n, l) => n + l.copies, 0),
         links: merged(all),
         touches: entry.touches,
-        review: all.some((l) => l.status === 'review'),
-        note: cardPart(id, 'note'),
       };
     })
     .sort((a, b) => first(a) - first(b));

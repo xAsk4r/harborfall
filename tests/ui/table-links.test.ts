@@ -5,6 +5,7 @@ import {
   COLORS,
   DECK_COLOR,
   DEV_CARDS,
+  PER_BOX,
   PLAYING,
   linkOf,
   packing,
@@ -36,18 +37,28 @@ describe('the real cards that stand for the cards of the game', () => {
     const taken = new Map<string, string>();
     const see = (id: string, color: CardColor, links: readonly Link[]) => {
       expect(links.length).toBeGreaterThan(0);
-      for (const l of links)
-        for (const face of [l.face, ...(l.instead ? [l.instead] : [])]) {
-          const key = `${color} ${face}`;
-          expect(`${key}: ${taken.get(key) ?? id}`).toBe(`${key}: ${id}`);
-          taken.set(key, id);
-        }
+      for (const l of links) {
+        const key = `${color} ${l.face}`;
+        expect(`${key}: ${taken.get(key) ?? id}`).toBe(`${key}: ${id}`);
+        taken.set(key, id);
+      }
     };
     for (const b of BOONS) {
       expect(linkOf(b.id).color).toBe(DECK_COLOR[b.deck]);
       see(b.id, DECK_COLOR[b.deck], BOON_CARDS[b.id].links);
     }
     for (const id of devs) see(id, 'red', DEV_CARDS[id].links);
+  });
+
+  it('asks one classic box for no more copies of a card than it holds', () => {
+    for (const { links } of [...Object.values(BOON_CARDS), ...Object.values(DEV_CARDS)])
+      for (const { face } of links)
+        expect([face, copies(links.filter((l) => l.face === face)) <= PER_BOX(face)]).toEqual([
+          face,
+          true,
+        ]);
+    for (const players of [2, 6]) expect(packing('expansion', players).boxes).toBe(1);
+    expect([packing('base', 4).boxes, packing('base', 6).boxes]).toEqual([1, 2]);
   });
 
   it('gives every rank of the playing cards one meaning', () => {

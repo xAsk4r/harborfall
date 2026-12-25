@@ -18,13 +18,9 @@ import {
 export type CardColor = 'yellow' | 'blue' | 'green' | 'red';
 export type Face =
   '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'skip' | 'reverse' | '+2';
-export type Status = 'confirmed' | 'review';
 export interface Link {
   readonly face: Face;
   readonly copies: number;
-  readonly status: Status;
-  /** Used when the boxes at hand have too few of `face`. */
-  readonly instead?: Face;
 }
 /** What playing the card touches: the map, only the hands, this turn's dice or prices, or points. */
 export type Touches = 'map' | 'hands' | 'turn' | 'points';
@@ -35,8 +31,7 @@ export interface CardEntry {
   readonly touches: Touches;
 }
 
-const ok = (face: Face, copies = 2): Link => ({ face, copies, status: 'confirmed' });
-const review = (face: Face, copies = 2): Link => ({ face, copies, status: 'review' });
+const of = (face: Face, copies = 2): Link => ({ face, copies });
 
 export const DECK_COLOR: Readonly<Record<Track, CardColor>> = {
   academy: 'green',
@@ -46,76 +41,63 @@ export const DECK_COLOR: Readonly<Record<Track, CardColor>> = {
 
 export const BOON_CARDS: Readonly<Record<BoonId, CardEntry>> = {
   // ---------- green: academy ----------
-  fate_weaver: { links: [ok('2')], touches: 'turn' },
-  mason_guild: { links: [ok('1', 1)], touches: 'map' },
-  star_chart: { links: [ok('reverse')], touches: 'map' },
-  deep_shaft: { links: [ok('9')], touches: 'hands' },
-  canal_works: { links: [ok('3')], touches: 'hands' },
-  paved_way: { links: [ok('+2')], touches: 'map' },
-  healers_hall: { links: [ok('5')], touches: 'map' },
-  scaffold: { links: [ok('skip')], touches: 'turn' },
-  great_codex: { links: [ok('0', 1)], touches: 'points' },
-  forge_master: { links: [ok('4')], touches: 'map' },
+  fate_weaver: { links: [of('2')], touches: 'turn' },
+  mason_guild: { links: [of('1', 1)], touches: 'map' },
+  star_chart: { links: [of('reverse')], touches: 'map' },
+  deep_shaft: { links: [of('9')], touches: 'hands' },
+  canal_works: { links: [of('3')], touches: 'hands' },
+  paved_way: { links: [of('+2')], touches: 'map' },
+  healers_hall: { links: [of('5')], touches: 'map' },
+  scaffold: { links: [of('skip')], touches: 'turn' },
+  great_codex: { links: [of('0', 1)], touches: 'points' },
+  forge_master: { links: [of('4')], touches: 'map' },
   // ---------- blue: council ----------
-  royal_feast: { links: [ok('+2')], touches: 'hands' },
-  rally: { links: [ok('6')], touches: 'map' },
-  informant: {
-    links: [
-      ok('skip'),
-      {
-        face: 'skip',
-        copies: 1,
-        status: 'review',
-        instead: '9',
-      },
-    ],
-    touches: 'hands',
-  },
-  agitator: { links: [ok('8')], touches: 'hands' },
-  envoy: { links: [ok('5')], touches: 'map' },
-  turncoat: { links: [ok('reverse')], touches: 'map' },
-  royal_charter: { links: [ok('0', 1)], touches: 'points' },
-  tax_collector: { links: [ok('3')], touches: 'map' },
-  palace_plot: { links: [ok('4')], touches: 'map' },
+  royal_feast: { links: [of('+2')], touches: 'hands' },
+  rally: { links: [of('6')], touches: 'map' },
+  // three copies, and a classic box has two blue skips
+  informant: { links: [of('skip'), of('9', 1)], touches: 'hands' },
+  agitator: { links: [of('8')], touches: 'hands' },
+  envoy: { links: [of('5')], touches: 'map' },
+  turncoat: { links: [of('reverse')], touches: 'map' },
+  royal_charter: { links: [of('0', 1)], touches: 'points' },
+  tax_collector: { links: [of('3')], touches: 'map' },
+  palace_plot: { links: [of('4')], touches: 'map' },
   // ---------- yellow: commerce ----------
-  guild_claim: { links: [ok('1')], touches: 'hands' },
-  trade_winds: { links: [ok('2')], touches: 'turn' },
-  grand_broker: { links: [ok('+2')], touches: 'hands' },
-  dock_levy: { links: [ok('reverse')], touches: 'hands' },
-  caravan: {
-    links: [review('3'), review('5'), review('6')],
-    touches: 'map',
-  },
-  harvest_claim: {
-    links: [review('4'), review('7')],
-    touches: 'hands',
-  },
+  guild_claim: { links: [of('1')], touches: 'hands' },
+  trade_winds: { links: [of('2')], touches: 'turn' },
+  grand_broker: { links: [of('+2')], touches: 'hands' },
+  dock_levy: { links: [of('reverse')], touches: 'hands' },
+  caravan: { links: [of('3'), of('5'), of('6')], touches: 'map' },
+  harvest_claim: { links: [of('4'), of('7')], touches: 'hands' },
 };
 
-/** The development cards of the base game: red. */
+/**
+ * The development cards of the base game: red. The draw-two is the card that takes two from the bank,
+ * and the reverse turns everyone's cards towards one player.
+ */
 export const DEV_CARDS: Readonly<Record<DevCard, CardEntry>> = {
   knight: {
-    links: (['1', '2', '3', '4', '5', '6', '7'] as const).map((f) => review(f)),
-    more: (['1', '2', '3'] as const).map((f) => review(f)),
+    links: (['1', '2', '3', '4', '5', '6', '7'] as const).map((f) => of(f)),
+    more: (['1', '2', '3'] as const).map((f) => of(f)),
     touches: 'map',
   },
   victory_point: {
-    links: [review('8'), review('9'), review('0', 1)],
+    links: [of('8'), of('9'), of('0', 1)],
     touches: 'points',
   },
   road_building: {
-    links: [review('skip')],
-    more: [review('skip', 1)],
+    links: [of('skip')],
+    more: [of('skip', 1)],
     touches: 'map',
   },
   year_of_plenty: {
-    links: [review('reverse')],
-    more: [review('reverse', 1)],
+    links: [of('+2')],
+    more: [of('+2', 1)],
     touches: 'hands',
   },
   monopoly: {
-    links: [review('+2')],
-    more: [review('+2', 1)],
+    links: [of('reverse')],
+    more: [of('reverse', 1)],
     touches: 'hands',
   },
 };
@@ -189,13 +171,6 @@ export interface Packing {
   readonly aside: Readonly<
     Record<CardColor, readonly { readonly face: Face; readonly n: number }[]>
   >;
-  /** Replacements in force, because the boxes hold too few of a face. */
-  readonly swaps: readonly {
-    readonly color: CardColor;
-    readonly from: Face;
-    readonly to: Face;
-    readonly n: number;
-  }[];
 }
 export function packing(game: TableGame, players: number): Packing {
   const cards = Object.keys(PLAYING) as Card[];
@@ -208,23 +183,14 @@ export function packing(game: TableGame, players: number): Packing {
     cards.map((c) => [c, decks * perDeck(c) - (inPlay(c) ? bankSupply(c, players) : 0)]),
   ) as Record<Card, number>;
 
-  const links = linksFor(game, players);
-  const count = (replace: boolean) => {
-    const need = new Map<string, number>();
-    for (const l of links) {
-      const face = replace && l.instead !== undefined ? l.instead : l.face;
-      need.set(`${l.color} ${face}`, (need.get(`${l.color} ${face}`) ?? 0) + l.copies);
-    }
-    return need;
-  };
-  const boxesFor = (need: ReadonlyMap<string, number>) =>
-    Math.max(...[...need].map(([k, n]) => Math.ceil(n / PER_BOX(k.split(' ')[1] as Face))));
-  // a replacement is taken only when it saves a box
-  const plain = boxesFor(count(false));
-  const swapped = boxesFor(count(true));
-  const replace = swapped < plain;
-  const boxes = Math.min(plain, swapped);
-  const need = count(replace);
+  const need = new Map<string, number>();
+  for (const l of linksFor(game, players)) {
+    const key = `${l.color} ${l.face}`;
+    need.set(key, (need.get(key) ?? 0) + l.copies);
+  }
+  const boxes = Math.max(
+    ...[...need].map(([k, n]) => Math.ceil(n / PER_BOX(k.split(' ')[1] as Face))),
+  );
   const aside = Object.fromEntries(
     COLORS.map((color) => [
       color,
@@ -234,12 +200,5 @@ export function packing(game: TableGame, players: number): Packing {
       })).filter((x) => x.n > 0),
     ]),
   ) as unknown as Packing['aside'];
-  const swaps = replace
-    ? links.flatMap((l) =>
-        l.instead === undefined
-          ? []
-          : [{ color: l.color, from: l.face, to: l.instead, n: l.copies }],
-      )
-    : [];
-  return { decks, boxes, spare, aside, swaps };
+  return { decks, boxes, spare, aside };
 }

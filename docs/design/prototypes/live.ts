@@ -2,7 +2,7 @@
 // six-player game on 30 hexes, played by the engine of the spike and frozen in live.json.
 // ?dir=a&screen=live&view=setup|turn|gain|raid|prep|blue
 import { BOONS, bankSupply, type BoonId, type Card, type Track } from '../../../src/engine';
-import { boonName, boonText, cardName, cardPart, t, trackName } from '../../../src/ui/i18n';
+import { boonName, boonText, cardName, t, trackName } from '../../../src/ui/i18n';
 import { boardSvg, type BoardData } from './board';
 import {
   BOON_CARDS,
@@ -29,7 +29,7 @@ import {
   type Build,
   type Icon,
 } from './parts';
-import { COLOR_AR, COLOR_F, FACE_AR, LIVE, STATUS_AR, TOUCHES_AR } from './words';
+import { COLOR_AR, COLOR_F, FACE_AR, LIVE, TOUCHES_AR } from './words';
 
 type View = 'setup' | 'turn' | 'gain' | 'raid' | 'prep' | 'blue';
 const view = (new URLSearchParams(location.search).get('view') ?? 'turn') as View;
@@ -165,13 +165,12 @@ const prep = (): string => {
     const all = p.aside[c].reduce((n, x) => n + x.n, 0) === 25 * p.boxes;
     return `<li class="${c}"><b class="name">ال${COLOR_AR[c]}</b>${all ? `${uno(c, null)}<span>${LIVE.asideAll}</span>` : p.aside[c].map((x) => `<span class="out">${uno(c, x.face)}<small>×${x.n}</small></span>`).join('')}</li>`;
   }).join('');
-  const swap = p.swaps[0];
   return sheet(
     0,
     LIVE.prepTitle,
     `<span class="segments"><button type="button" class="segment on">${t('mode.expansion')}</button><button type="button" class="segment">${t('mode.base')}</button></span><span class="segments"><button type="button" class="segment">2 إلى 4</button><button type="button" class="segment on">5 أو 6</button></span>`,
     `<div class="prep"><section><p class="need-big"><b>${p.decks}</b>${LIVE.decks}</p><ul class="bank"><li class="head"><span></span><span></span><span></span><small>${LIVE.bank}</small><small>${LIVE.spare}</small></li>${bank}</ul></section>
-<section><p class="need-big"><b>${p.boxes}</b>${LIVE.boxes}</p><h3>${LIVE.aside}</h3><p class="hint">${say(LIVE.asideNote, { n: WILDS_PER_BOX * p.boxes })}</p><ul class="aside">${aside}</ul>${swap ? `<p class="swap">${uno(swap.color, swap.to)}<span>${say(LIVE.swap, { to: `${swap.to} ${COLOR_F[swap.color]}`, from: `«${FACE_AR[swap.from] ?? swap.from}»` })}</span><small class="review">${STATUS_AR.review}</small></p>` : ''}</section></div>`,
+<section><p class="need-big"><b>${p.boxes}</b>${LIVE.boxes}</p><h3>${LIVE.aside}</h3><p class="hint">${say(LIVE.asideNote, { n: WILDS_PER_BOX * p.boxes })}</p><ul class="aside">${aside}</ul></section></div>`,
   );
 };
 
@@ -179,14 +178,13 @@ const deckPage = (deck: Track, on: number): string => {
   const color = DECK_COLOR[deck];
   const entry = (id: BoonId, count: number): string => {
     const c = BOON_CARDS[id];
-    const review = c.links.find((l) => l.status === 'review');
     const faces = [...new Set(c.links.map((l) => l.face))];
-    return `<li class="entry"><span class="faces">${faces.map((f) => uno(color, f)).join('')}<small>×${count}</small></span><h3>${boonName(id)}</h3><p>${boonText(id)}</p><footer><span class="touch ${c.touches}">${TOUCHES_AR[c.touches]}</span>${review ? `<span class="review">${STATUS_AR.review}</span>` : ''}</footer>${review && cardPart(id, 'note') ? `<small class="note">${cardPart(id, 'note')}</small>` : ''}</li>`;
+    return `<li class="entry"><span class="faces">${faces.map((f) => uno(color, f)).join('')}<small>×${count}</small></span><h3>${boonName(id)}</h3><p>${boonText(id)}</p><footer><span class="touch ${c.touches}">${TOUCHES_AR[c.touches]}</span></footer></li>`;
   };
   return sheet(
     on,
     `${LIVE.pages[on]}: ${trackName(deck)}`,
-    `<label class="switch"><input type="checkbox"><span class="knob"></span><b>${LIVE.onlyReview}</b></label>`,
+    '',
     `<ul class="entries">${BOONS.filter((b) => b.deck === deck)
       .map((b) => entry(b.id, b.count))
       .join('')}</ul>`,

@@ -28,9 +28,7 @@ import { ASIDE_NOTE, COLOR_AR, FACE_AR, TOUCHES_AR } from '../prototypes/words';
 
 const face = (f: Face): string => FACE_AR[f] ?? f;
 const faces = (links: readonly Link[]): string =>
-  links
-    .map((l) => `${face(l.face)} ×${l.copies}${l.status === 'review' ? ' «للمراجعة»' : ''}`)
-    .join('، ');
+  links.map((l) => `${face(l.face)} ×${l.copies}`).join('، ');
 const row = (...cells: readonly string[]): string => `| ${cells.join(' | ')} |`;
 const head = (...cells: readonly string[]): string =>
   `${row(...cells)}\n${row(...cells.map(() => '---'))}`;
@@ -50,7 +48,6 @@ const deck = (k: Track): string =>
   `### ${trackName(k)}: ال${COLOR_AR[DECK_COLOR[k]]}\n\n${HEAD}\n${BOONS.filter((b) => b.deck === k)
     .map((b) => line(b.id, boonName(b.id), BOON_CARDS[b.id]))
     .join('\n')}`;
-const notes = BOONS.flatMap((b) => cardPart(b.id, 'note') ?? []).map((n) => `- ${n}.`);
 
 const prepare = (game: TableGame, players: number): string => {
   const p = packing(game, players);
@@ -81,8 +78,7 @@ const page = `# ربط بطاقات اللعبة بالورق الحقيقي
 يكتبه \`npx tsx docs/design/tools/card-links.ts\` من \`src/ui/table/links.ts\`، ويفحصه \`tests/ui/table-links.test.ts\`. لا تعدّله بيدك.
 
 - كل لون أونو مجموعة سحب مستقلة، فاخلطوا كل لون وحده.
-- «للمراجعة»: ربط لم يتفق عليه الجميع بعد.
-${notes.join('\n')}
+- المخبر ثلاث بطاقات، وعلبة أونو المعتادة فيها ورقتا منع زرقاوان فقط، فالثالثة ورقة 9 زرقاء.
 
 ## ورق اللعب: الموارد والسلع
 
@@ -128,7 +124,7 @@ ${(['academy', 'council', 'commerce'] as const).map(deck).join('\n\n')}
 
 مع 5 أو 6 لاعبين تصير البطاقات 34. الزيادة من علبة ثانية: ${(Object.keys(DEV_CARDS) as DevCard[])
   .filter((d) => DEV_CARDS[d].more)
-  .map((d) => `${devName(d)} (${faces(DEV_CARDS[d].more ?? []).replaceAll(' «للمراجعة»', '')})`)
+  .map((d) => `${devName(d)} (${faces(DEV_CARDS[d].more ?? [])})`)
   .join('، ')}.
 
 ${HEAD}
