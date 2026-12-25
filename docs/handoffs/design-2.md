@@ -13,6 +13,8 @@
 - `--good` is now `#28703d` (was `#2f7d46`): 4.8:1 on parchment instead of 4.0.
 - Waiting for the owner: the texts at the end of DESIGN section 12.
 - Not tested on a real phone or tablet.
+- **Table mode comes first:** the group will play it most, on a laptop or a big screen, seldom on a phone. After this phase it was fitted to those screens: `--k` in `parts.css` makes its controls, all dialogs and the menu grow with the window; an upright tablet gives the players a row of their own. Rules in DESIGN section 10, test `the table at …`, pictures 10 to 13. The panels of the bot game do not grow yet.
+- After that work only the menu, table and 1920x1080 bot-game looks and `table.spec.ts` were run again. Run the full suites once before any merge into `main`.
 - Results of 2026-12-25: lint, typecheck and 409 unit tests pass; engine lines 99.3 %. All e2e specs passed, eleven full games to the end included. With many workers a few ran out of time or lost their browser and passed when run again; the two `perf` specs pass only alone. After the last change (notice, choice strip) only the looks that show it and the unit tests of `ui` and `render` were run again.
 - Frames over 16.7 ms, run alone: 0.83 % with raids, 1.47 % at sea (0.65 % and 1.28 % before, limit 5 %). Lighthouse was not measured again.
 - Island with harbors at 1366x768: at least 65 % of the height in every game, checked by the spec; 60 % on a tablet, where the buttons need two rows.
