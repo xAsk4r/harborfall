@@ -3,10 +3,12 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GAME_TITLE } from '../../src/config';
 import { ART_IMAGES } from '../../src/render/artManifest';
 import { SOUNDS } from '../../src/render/sounds';
 import { DEFAULT_THEME, themeVars, type Theme } from '../../src/render/theme';
 import { CARD_FACES } from '../../src/ui/cards';
+import { t } from '../../src/ui/i18n';
 import { PANELS } from '../../src/ui/panels';
 import type * as Links from '../../src/ui/table/links';
 
@@ -99,6 +101,12 @@ describe('one place for each kind of change', () => {
       elsewhere(new RegExp(`['"\`](?:${named})(?:\\.m4a)?['"\`]`), 'src/render/sounds.ts'),
     ).toEqual([]);
     expect(elsewhere(/new Audio\(|\.m4a['"]/)).toEqual([]);
+  });
+
+  it('the name of the game: src/config.ts', () => {
+    expect(t('app.title')).toBe(GAME_TITLE);
+    expect(elsewhere(new RegExp(GAME_TITLE))).toEqual([]);
+    expect(readFileSync('index.html', 'utf8')).not.toContain(GAME_TITLE);
   });
 
   it("a panel's place: src/ui/panels.ts", () => {

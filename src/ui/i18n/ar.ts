@@ -1,6 +1,8 @@
 /** Every user-facing string lives here. Add `en.ts` with the same keys to localise later. */
+import { GAME_TITLE } from '../../config';
+
 export const ar = {
-  'app.title': 'خالد عبدالله بقصان ابو زهور',
+  'app.title': GAME_TITLE,
   'app.tagline': 'ابنِ وتاجر واستوطن الجزيرة',
 
   'menu.new': 'لعبة جديدة',

@@ -1,5 +1,6 @@
 import type { HtmlTagDescriptor, Rollup } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { GAME_TITLE } from './src/config.ts';
 import { DEFAULT_THEME, themeCss } from './src/render/theme.ts';
 
 /** The first words of the menu are written in these; the page must not find them after its script. */
@@ -55,6 +56,10 @@ export default defineConfig({
   // relative paths so dist/ works from any folder of a static host
   base: './',
   plugins: [
+    {
+      name: 'game-title',
+      transformIndexHtml: (html) => html.replace('%GAME_TITLE%', GAME_TITLE),
+    },
     {
       // colours, type and spacing come from the theme, and must be there before the first paint
       name: 'theme-variables',
