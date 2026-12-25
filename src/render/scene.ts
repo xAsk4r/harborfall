@@ -25,16 +25,7 @@ import {
 } from '../engine';
 import type { Baked as BakedT } from './textures';
 import { Ambient } from './ambient';
-import {
-  bouncePose,
-  DROP_HIT,
-  dropPose,
-  easeInOutCubic,
-  easeOutBack,
-  easeOutCubic,
-  linear,
-  Tweener,
-} from './fx';
+import { bouncePose, DROP_HIT, dropPose, linear, Tweener } from './fx';
 import { Juice, type Point } from './juice';
 import { artRng, createLayout, type Layout } from './layout';
 import { dealStep, momentOf, type Moment } from './moment';
@@ -319,7 +310,8 @@ export class BoardRenderer {
     app.ticker.add((t) => {
       this.scaleLabels();
       if (this.highlights.children.length > 0)
-        this.highlights.alpha = 0.78 + 0.22 * Math.sin(performance.now() / 260);
+        this.highlights.alpha =
+          0.78 + 0.22 * Math.sin((performance.now() * Math.PI) / this.theme.motion.ms.breathe);
       void t;
     });
     this.sync(state);
@@ -836,15 +828,15 @@ export class BoardRenderer {
     s.alpha = 0;
     this.screenFx.addChild(s);
     const cx = (from.x + to.x) / 2;
-    const cy = Math.min(from.y, to.y) - 110;
+    const cy = Math.min(from.y, to.y) - m.go.arc;
     const gold = this.theme.highlight.color;
     let puff = 0;
     return this.tween.wait(delay).then(() =>
       this.tween
         .run(
-          m.card,
+          m.ms.card,
           (t) => {
-            const k = easeInOutCubic(t);
+            const k = m.ease.glide(t);
             const u = 1 - k;
             s.position.set(
               u * u * from.x + 2 * u * k * cx + k * k * to.x,
@@ -862,7 +854,7 @@ export class BoardRenderer {
               colors: [gold],
               speed: 14,
               size: 6,
-              life: 420,
+              life: m.ms.spark,
               gravity: 60,
               area: 8,
             });
@@ -877,7 +869,7 @@ export class BoardRenderer {
             colors: [gold, WHITE],
             speed: 150,
             size: 7,
-            life: 420,
+            life: m.ms.spark,
           });
           if (who !== undefined) this.moment({ kind: 'arrive', who });
         }),
@@ -913,17 +905,18 @@ export class BoardRenderer {
       return { s, shadow, ...d, side: d.side, seed: artRng(d1 * 7 + d2 * 13 + i) };
     });
     const size = Math.max(0.7, Math.min(1.2, Math.min(w, h) / 700));
+    const { ms, ease, go } = this.theme.motion;
     let lastFace = 0;
     let hits = 0;
     this.moment({ kind: 'roll' });
     await this.tween.run(
-      this.theme.motion.dice,
+      ms.dice,
       (k) => {
         const flip = k - lastFace > 0.07 && k < 0.86;
         if (flip) lastFace = k;
         const pose = bouncePose(k);
-        const lift = pose.height * 190 * size;
-        const run = easeOutCubic(k);
+        const lift = pose.height * go.toss * size;
+        const run = ease.arrive(k);
         // flattens for a moment after each contact, stretches while it is fast
         const press = pose.hits > 0 ? Math.max(0, 1 - pose.height * 5) * (1 - k) * 0.5 : 0;
         for (const d of dice) {
@@ -948,14 +941,14 @@ export class BoardRenderer {
                 colors: [this.theme.sea.beach, WHITE],
                 speed: 170 / pose.hits,
                 size: 13,
-                life: 480,
+                life: ms.puff,
                 flat: 0.4,
                 alpha: 0.7,
               },
             );
         }
         if (pose.hits > hits) {
-          if (hits === 0) this.juice.thud(6);
+          if (hits === 0) this.juice.thud(this.theme.motion.go.dipDice);
           hits = pose.hits;
         }
       },
@@ -968,14 +961,14 @@ export class BoardRenderer {
     this.moment({ kind: 'landed' });
     const total = this.diceTotal(d1 + d2, { x: w / 2, y: h / 2 - 78 * size }, size);
     await this.tween.run(
-      160,
+      ms.land,
       (k) => dice.forEach((d) => d.s.scale.set(size * (1.12 - 0.12 * k), size * (0.88 + 0.12 * k))),
-      easeOutBack,
+      ease.settle,
     );
-    await this.tween.wait(430);
+    await this.tween.wait(ms.read);
     // the dice leave while the board already answers, so the reveal costs no extra time
     void this.tween
-      .run(260, (k) => {
+      .run(ms.fade, (k) => {
         for (const d of dice) {
           d.s.alpha = 1 - k;
           d.shadow.alpha = 1 - k;
@@ -996,6 +989,7 @@ export class BoardRenderer {
   private diceTotal(sum: number, at: Point, size: number): Container {
     const { theme, tex } = this;
     const hot = sum === 7;
+    const { ms, ease } = theme.motion;
     const c = new Container({ position: at });
     const label = new Text({
       text: String(sum),
@@ -1009,16 +1003,16 @@ export class BoardRenderer {
     label.anchor.set(0.5);
     c.addChild(sprite(tex.fx.badge), label);
     this.screenFx.addChild(c);
-    void this.tween.run(320, (k) => c.scale.set(size * (0.2 + 0.8 * k)), easeOutBack);
+    void this.tween.run(ms.pop, (k) => c.scale.set(size * (0.2 + 0.8 * k)), ease.settle);
     const color = hot ? theme.token.hot : theme.highlight.color;
-    this.juice.ring(this.screenFx, at, color, 105 * size, 560);
+    this.juice.ring(this.screenFx, at, color, 105 * size, ms.pulse);
     this.juice.burst(this.screenFx, at, {
       shape: 'spark',
       n: 14,
       colors: [color, WHITE],
       speed: 330 * size,
       size: 10,
-      life: 620,
+      life: ms.puff,
     });
     return c;
   }
@@ -1063,7 +1057,7 @@ export class BoardRenderer {
         this.L.hex(h),
         this.theme.highlight.color,
         token ? { baked: token, scale: this.sea && grown ? grown : token.scale } : null,
-        this.theme.motion.glow,
+        this.theme.motion.ms.glow,
         pays ? 1 : 0.4,
       );
     });
@@ -1080,10 +1074,10 @@ export class BoardRenderer {
     const by = obj.scale.y;
     let hit = this.tween.reduced;
     return this.tween.run(
-      this.theme.motion.drop,
+      this.theme.motion.ms.drop,
       (k) => {
         const pose = dropPose(k);
-        obj.y = y - pose.lift * 150;
+        obj.y = y - pose.lift * this.theme.motion.go.drop;
         obj.scale.set(bx * pose.sx, by * pose.sy);
         obj.alpha = Math.min(1, k * 5);
         if (hit || k < DROP_HIT) return;
@@ -1096,6 +1090,7 @@ export class BoardRenderer {
 
   private landing(at: Point, seat: PlayerId | null, rich: boolean): void {
     const { theme, juice, worldFx } = this;
+    const { ms, go } = theme.motion;
     const color = seat === null ? theme.robber.light : (theme.players[seat]?.light ?? WHITE);
     juice.burst(worldFx, at, {
       shape: 'mote',
@@ -1103,12 +1098,12 @@ export class BoardRenderer {
       colors: [theme.sea.beach, WHITE, theme.sea.beach],
       speed: 260,
       size: 18,
-      life: 620,
+      life: ms.puff,
       flat: 0.45,
       alpha: 0.6,
     });
-    juice.ring(worldFx, at, color, rich ? 105 : 66, 480, 0.55);
-    juice.thud(rich ? 5 : 2.5);
+    juice.ring(worldFx, at, color, rich ? 105 : 66, ms.pulse, 0.55);
+    juice.thud(rich ? go.dipRich : go.dip);
     if (rich)
       juice.burst(
         worldFx,
@@ -1119,7 +1114,7 @@ export class BoardRenderer {
           colors: [theme.highlight.color, WHITE, color],
           speed: 420,
           size: 13,
-          life: 850,
+          life: ms.firework,
           gravity: 420,
         },
       );
@@ -1134,21 +1129,21 @@ export class BoardRenderer {
       colors: [color, WHITE],
       speed: 210,
       size: 11,
-      life: 560,
+      life: this.theme.motion.ms.spark,
     });
   }
 
   /** Rings and spray where a hull stops. */
   private splash(at: Point): void {
     const { surf } = this.theme.sea;
-    this.juice.ring(this.worldFx, at, WHITE, 58, 700, 0.5);
+    this.juice.ring(this.worldFx, at, WHITE, 58, this.theme.motion.ms.pulse, 0.5);
     this.juice.burst(this.worldFx, at, {
       shape: 'mote',
       n: 10,
       colors: [WHITE, surf],
       speed: 170,
       size: 9,
-      life: 560,
+      life: this.theme.motion.ms.spark,
       gravity: 260,
       flat: 0.6,
       alpha: 0.85,
@@ -1161,15 +1156,16 @@ export class BoardRenderer {
     const dest = this.robberSpot(to);
     this.shownRobber = to;
     const base = this.tex.robber.scale;
+    const { ms, ease, go } = this.theme.motion;
     /** Share of the time spent in the air; the rest is the heavy landing. */
     const AIR = 0.74;
     let hit = this.tween.reduced;
     await this.tween.run(
-      this.theme.motion.robber,
+      ms.robber,
       (t) => {
         const f = Math.min(1, t / AIR);
-        const k = easeInOutCubic(f);
-        const lift = Math.sin(f * Math.PI) * 80;
+        const k = ease.glide(f);
+        const lift = Math.sin(f * Math.PI) * go.jump;
         const u = Math.max(0, (t - AIR) / (1 - AIR));
         const squash = u > 0 ? Math.cos(u * Math.PI * 2.5) * (1 - u) ** 2 * 0.24 : 0;
         const x = from.x + (dest.x - from.x) * k;
@@ -1183,11 +1179,10 @@ export class BoardRenderer {
         if (hit || t < AIR) return;
         hit = true;
         this.landing(dest, null, false);
-        this.juice.thud(8);
+        this.juice.thud(go.dipRobber);
         // the land he takes goes dark for a moment
-        const { glow } = this.theme.motion;
         const dark = this.theme.token.hot;
-        this.juice.glowHex(this.glowLayer, this.L.hex(to), dark, null, glow * 0.7);
+        this.juice.glowHex(this.glowLayer, this.L.hex(to), dark, null, ms.robber);
       },
       linear,
     );
@@ -1199,7 +1194,13 @@ export class BoardRenderer {
       o === player || next.sea?.ships[e] === player ? [this.L.edge(e)] : [],
     );
     mine.sort((a, b) => a.x - b.x || a.y - b.y);
-    this.juice.sweep(this.worldFx, mine, this.theme.hexRadius, this.theme.highlight.color, 1300);
+    this.juice.sweep(
+      this.worldFx,
+      mine,
+      this.theme.hexRadius,
+      this.theme.highlight.color,
+      this.theme.motion.ms.sweep,
+    );
   }
 
   /** The winner's buildings hop one after another under fireworks. The dialog waits for this. */
@@ -1211,12 +1212,14 @@ export class BoardRenderer {
       .map(([, s]) => ({ s, x: s.x, y: s.y }))
       .sort((a, b) => a.x - b.x);
     let fired = 0;
+    const { ms, go } = this.theme.motion;
     await this.tween.run(
-      this.theme.motion.win,
+      ms.win,
       (k) => {
         mine.forEach((p, i) => {
           const t = (k - (0.5 * i) / mine.length) / 0.5;
-          p.s.y = p.y - (t > 0 && t < 1 ? Math.abs(Math.sin(t * Math.PI * 2)) * 34 * (1 - t) : 0);
+          p.s.y =
+            p.y - (t > 0 && t < 1 ? Math.abs(Math.sin(t * Math.PI * 2)) * go.hop * (1 - t) : 0);
         });
         const due = Math.min(6, Math.floor(k * 7));
         for (; fired < due; fired++) {
@@ -1224,14 +1227,14 @@ export class BoardRenderer {
           if (!p) break;
           // the same house never fires twice from the same height
           const up = { x: p.x + (fired % 3) * 40 - 40, y: p.y - 90 - (fired % 2) * 70 };
-          this.juice.ring(this.worldFx, up, seat.light, 120, 600);
+          this.juice.ring(this.worldFx, up, seat.light, 120, ms.puff);
           this.juice.burst(this.worldFx, up, {
             shape: 'spark',
             n: 26,
             colors: [this.theme.highlight.color, seat.light, WHITE],
             speed: 520,
             size: 15,
-            life: 1000,
+            life: ms.firework,
             gravity: 380,
           });
         }
@@ -1276,7 +1279,7 @@ export class BoardRenderer {
     const s = sprite(fog);
     s.position.set(x, y);
     this.worldFx.addChild(s);
-    await this.tween.run(750, (k) => {
+    await this.tween.run(this.theme.motion.ms.mist, (k) => {
       s.alpha = 1 - k;
       s.scale.set(fog.scale * (1 + 0.3 * k));
       s.position.set(x + 14 * k, y - 26 * k);
@@ -1301,7 +1304,7 @@ export class BoardRenderer {
   private async playEvents(next: RenderState, events: readonly GameEvent[]): Promise<void> {
     const flights: Promise<void>[] = [];
     const m = this.theme.motion;
-    const step = dealStep(events, m.cardStagger);
+    const step = dealStep(events, m.ms.step);
     // the light of the last roll goes out with the turn
     if (next.lastRoll === null) this.lightRoll(0, next.robber);
     let sum = 0;
@@ -1324,7 +1327,7 @@ export class BoardRenderer {
           // the HUD raider panel moves the ship; this keeps the roll's rhythm
           this.shownRaiders = ev.position;
           sound.play('robber');
-          await this.tween.wait(650);
+          await this.tween.wait(m.ms.advance);
           break;
         case 'raiders_attack': {
           const after = events.slice(i + 1);
@@ -1478,7 +1481,7 @@ export class BoardRenderer {
           sound.play('robber');
           await this.sea?.pirateMoved(ev.hex);
           this.splash(this.L.hex(ev.hex));
-          this.juice.thud(6);
+          this.juice.thud(this.theme.motion.go.dipDice);
           break;
         case 'hex_revealed':
           await this.reveal(ev.hex, ev.terrain, ev.token);
@@ -1862,7 +1865,7 @@ export class BoardRenderer {
       pinch = 0;
     };
     app.stage.on('pointertap', (e: FederatedPointerEvent) => {
-      if (this.playing > 0 && !this.dragged) this.tween.rush = 4;
+      if (this.playing > 0 && !this.dragged) this.tween.rush = this.theme.motion.rush;
       if (e.pointerType === 'touch' && !this.dragged) this.tapNearest(e.global.x, e.global.y);
     });
     app.stage.on('pointerup', up);
@@ -2025,5 +2028,4 @@ export class BoardRenderer {
 
   /** Unused-pattern guard so tree-shaking keeps the helper exported for the HUD swatches. */
   static readonly patternRect = patternRect;
-  static readonly ease = { easeOutCubic };
 }

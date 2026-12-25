@@ -11,6 +11,7 @@ import '../ui/fonts.css';
 import '../ui/base.css';
 import '../ui/parts.css';
 import '../ui/cards.css';
+import '../ui/motion.css';
 
 import { SEA_MAPS, victoryPoints } from '../engine';
 import {

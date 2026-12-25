@@ -214,6 +214,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   const { host, human } = o;
   const viewer: PlayerId = human ?? 0;
   const theme = DEFAULT_THEME;
+  const { ms } = theme.motion;
 
   const seed = o.seed;
   let state: GameState =
@@ -285,7 +286,11 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     onRaid: (raid) =>
       raidOverlay(
         raid,
-        settings.skip ? 900 : motion.matches || settings.speed === 'fast' ? 2500 : 5000,
+        settings.skip
+          ? ms.raidSkip
+          : motion.matches || settings.speed === 'fast'
+            ? ms.raidFast
+            : ms.raid,
       ),
     onMoment: (m) => hud.moment(m, human),
     onFocus: (f) =>
@@ -296,7 +301,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   host.prepend(renderer.app.canvas);
   const applySettings = () => {
     renderer.reducedMotion = motion.matches || settings.skip;
-    renderer.speed = settings.speed === 'fast' ? 2.2 : 1;
+    renderer.speed = settings.speed === 'fast' ? 1 / theme.motion.fast : 1;
     setMotion(settings);
   };
   applySettings();
@@ -309,7 +314,8 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   const busy = () => inflight > 0;
   const legalNow = (): Action[] =>
     humanToAct() && human !== null && !busy() ? getLegalActions(state, human) : [];
-  const botPause = () => (settings.skip ? 15 : settings.speed === 'fast' ? 90 : 520);
+  const botPause = () =>
+    settings.skip ? ms.botSkip : settings.speed === 'fast' ? ms.botFast : ms.bot;
   const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
   // ---------- applying actions ----------

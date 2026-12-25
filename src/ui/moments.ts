@@ -1,7 +1,7 @@
 import type { PlayerId } from '../engine';
 import { h } from './dom';
 import { icon, type IconId } from './icons';
-import { motionMs } from './motion';
+import { GO, MS, curve, motionMs, type Ms } from './motion';
 import { seatVars } from './parts';
 
 type Who = PlayerId | 'bank';
@@ -18,8 +18,14 @@ export class Moments {
   constructor(private readonly anchor: (who: Who) => { x: number; y: number } | null) {}
 
   /** A ribbon in the player's color sweeps in over the board, holds, and leaves. */
-  banner(player: PlayerId, sign: IconId, title: string, sub?: string, wait = 0): void {
-    const ms = motionMs(sub ? 2200 : 1400);
+  banner(
+    player: PlayerId,
+    sign: IconId,
+    title: string,
+    sub?: string,
+    wait: Ms | null = null,
+  ): void {
+    const ms = motionMs(sub ? 'news' : 'ribbon');
     if (ms === 0) return;
     this.current?.remove();
     const el = h(
@@ -40,19 +46,19 @@ export class Moments {
         { opacity: 1, transform: 'scaleX(1.05) scaleY(1.05)', offset: 0.13 },
         { opacity: 1, transform: 'none', offset: 0.2 },
         { opacity: 1, transform: 'none', offset: 0.84 },
-        { opacity: 0, transform: 'translateY(-26px) scale(0.96)' },
+        { opacity: 0, transform: `translateY(${-GO.ribbon}px) scale(0.96)` },
       ],
       ms,
-      motionMs(wait),
+      wait === null ? 0 : motionMs(wait),
     );
   }
 
   /** A ring spreads from someone's cards or panel. */
   pulse(who: Who): void {
-    const ms = motionMs(520);
+    const ms = motionMs('pulse');
     const now = performance.now();
     // a dozen cards landing together make one pulse, not a strobe
-    if (ms === 0 || now - (this.lastPulse.get(who) ?? -Infinity) < 220) return;
+    if (ms === 0 || now - (this.lastPulse.get(who) ?? -Infinity) < MS.gap) return;
     this.lastPulse.set(who, now);
     const el = this.spawn('pulse', who);
     if (el)
@@ -68,7 +74,7 @@ export class Moments {
 
   /** "+1" rises from the panel of whoever just scored. */
   gain(who: PlayerId, points: number): void {
-    const ms = motionMs(1300);
+    const ms = motionMs('gain');
     if (ms === 0) return;
     const el = this.spawn('gain', who);
     if (!el) return;
@@ -87,11 +93,11 @@ export class Moments {
 
   /** A quick swell of a lasting HUD part. It scales about its middle, so no measured spot moves. */
   pop(el: HTMLElement): void {
-    const ms = motionMs(320);
+    const ms = motionMs('pop');
     if (ms === 0) return;
     el.animate([{ scale: '1' }, { scale: '1.09', offset: 0.35 }, { scale: '1' }], {
       duration: ms,
-      easing: 'ease-out',
+      easing: curve('arrive'),
     });
   }
 
@@ -107,7 +113,7 @@ export class Moments {
   }
 
   private run(el: HTMLElement, frames: Keyframe[], duration: number, delay = 0): void {
-    const a = el.animate(frames, { duration, delay, easing: 'ease-out', fill: 'both' });
+    const a = el.animate(frames, { duration, delay, easing: curve('arrive'), fill: 'both' });
     a.onfinish = () => el.remove();
   }
 }

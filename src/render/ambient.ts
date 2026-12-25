@@ -4,11 +4,13 @@ import { artRng } from './layout';
 import type { FxTextures } from './textures';
 import { DEFAULT_THEME } from './theme';
 
+const { ms, go } = DEFAULT_THEME.motion;
+
 /** Life around the island when nobody moves: drifting water, sun glints and a few passing gulls. */
 export class Ambient {
   private readonly rnd = artRng(77);
   private glint = 0;
-  private gullWait = 7000;
+  private gullWait = ms.gullFirst;
   private flock: { root: Container; birds: Sprite[]; age: number; ms: number; y: number } | null =
     null;
 
@@ -29,12 +31,13 @@ export class Ambient {
       this.land();
       return;
     }
-    this.water.tilePosition.x += dt * 0.006;
-    this.water.tilePosition.y += dt * 0.0025;
+    const drift = (dt * go.drift) / ms.drift;
+    this.water.tilePosition.x += drift;
+    this.water.tilePosition.y += drift / 2;
     const { width, height } = this.app.screen;
     this.glint -= dt;
     if (this.glint <= 0) {
-      this.glint = 260 + this.rnd() * 420;
+      this.glint = ms.glintWait + this.rnd() * ms.glintMore;
       this.juice.burst(
         this.below,
         { x: this.rnd() * width, y: this.rnd() * height },
@@ -44,7 +47,7 @@ export class Ambient {
           colors: [DEFAULT_THEME.fx.glint],
           speed: 0,
           size: 9,
-          life: 1100,
+          life: ms.glint,
           alpha: 0.75,
         },
       );
@@ -65,7 +68,7 @@ export class Ambient {
       return s;
     });
     this.above.addChildAt(root, 0);
-    this.flock = { root, birds, age: 0, ms: 11000, y: height * (0.22 + this.rnd() * 0.35) };
+    this.flock = { root, birds, age: 0, ms: ms.gull, y: height * (0.22 + this.rnd() * 0.35) };
   }
 
   private fly(dt: number, width: number): void {
@@ -90,6 +93,6 @@ export class Ambient {
     if (!this.flock) return;
     this.flock.root.destroy({ children: true });
     this.flock = null;
-    this.gullWait = 24000 + this.rnd() * 20000;
+    this.gullWait = ms.gullWait + this.rnd() * ms.gullMore;
   }
 }

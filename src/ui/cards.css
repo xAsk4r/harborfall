@@ -157,12 +157,7 @@
 }
 .fan .card:is(:hover, :focus-visible) {
   z-index: 2;
-  transform: translateY(-12px);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .fan .card {
-    transition: transform 0.14s;
-  }
+  translate: 0 -12px;
 }
 .rcard:focus-visible {
   outline: 3px solid transparent;

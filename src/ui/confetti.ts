@@ -1,6 +1,6 @@
 import { DEFAULT_THEME, css } from '../render/theme';
 import { h } from './dom';
-import { motionMs } from './motion';
+import { MS, motionMs } from './motion';
 
 interface Piece {
   x: number;
@@ -14,14 +14,12 @@ interface Piece {
   readonly color: string;
 }
 
-const LIFE = 5200;
-
 /**
  * One shower of paper over a dialog: two cannons at the bottom corners, then it flutters down and
  * is gone. Drawn on a single canvas that takes no clicks; it stops when the dialog closes.
  */
 export function confetti(host: HTMLElement, colors: readonly number[], count: number): void {
-  const life = motionMs(LIFE);
+  const life = motionMs('confetti');
   if (life === 0) return;
   const canvas = h('canvas', { cls: 'confetti', attrs: { 'aria-hidden': 'true' } });
   const ctx = canvas.getContext('2d');
@@ -59,7 +57,7 @@ export function confetti(host: HTMLElement, colors: readonly number[], count: nu
     const dt = Math.min(40, now - last);
     last = now;
     ctx.clearRect(0, 0, w, ht);
-    ctx.globalAlpha = Math.min(1, (life - age) / 900);
+    ctx.globalAlpha = Math.min(1, (life - age) / MS.settle);
     for (const p of pieces) {
       p.vx *= 1 - 0.0011 * dt;
       p.vy = Math.min(0.17, p.vy + 0.0016 * dt);

@@ -15,7 +15,7 @@ let ghost: HTMLElement | null = null;
  */
 function fadeOut(el: HTMLElement): void {
   ghost?.remove();
-  const ms = motionMs(150);
+  const ms = motionMs('leave');
   if (ms === 0) return;
   const g = el.cloneNode(true) as HTMLElement;
   for (const e of [g, ...g.querySelectorAll<HTMLElement>('*')])

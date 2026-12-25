@@ -1,4 +1,6 @@
 import type { HarborType, Resource, Terrain } from '../engine';
+// with its ending, because vite.config.ts reads this file before the bundler exists
+import { MOTION, motionVars, type Motion } from './motion.ts';
 
 /** One of the six players' identities. Colour is never the only sign: pattern and emblem say the same. */
 export interface Seat {
@@ -116,18 +118,8 @@ export interface Theme {
     /** Winner's paper rain, beside the seat's own colours. */
     readonly paper: readonly number[];
   };
-  /** Base durations in ms (scaled to ~0 when reduced motion is on). */
-  readonly motion: {
-    readonly dice: number;
-    readonly card: number;
-    readonly cardStagger: number;
-    readonly drop: number;
-    readonly robber: number;
-    /** A producing hex lights up. */
-    readonly glow: number;
-    /** The board's salute to the winner. */
-    readonly win: number;
-  };
+  /** Times, curves and distances of everything that moves (motion.ts). */
+  readonly motion: Motion;
 }
 
 /** Seats in a game against computer players; the painted pieces exist in these colours only. */
@@ -392,7 +384,7 @@ export const DEFAULT_THEME: Theme = {
   dice: { face: DIE_FACE, pip: INK, edge: DIE_EDGE, red: 0xff9c8c },
   rolled: { rim: LIT, halo: LIT_GLOW, fill: LIT_FILL, dim: DIM },
   fx: { white: 0xffffff, glint: 0xfff6dd, asleep: 0xc4c4c4, paper: [LIT, CREAM, 0x2f7a8a] },
-  motion: { dice: 1000, card: 650, cardStagger: 90, drop: 480, robber: 820, glow: 1100, win: 1150 },
+  motion: MOTION,
 };
 
 const goods = (t: Theme): [string, string][] => [
@@ -424,6 +416,7 @@ export function themeVars(t: Theme): Record<string, string> {
     ...t.space.map((n) => [`--s${n}`, px(n)]),
     ...t.corner.map((n) => [`--r${n}`, px(n)]),
     ...t.depth.map((v, i) => [`--depth-${i + 1}`, v]),
+    ...motionVars(t.motion),
   ]) as Record<string, string>;
 }
 

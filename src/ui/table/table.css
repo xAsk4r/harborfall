@@ -174,7 +174,7 @@
     0 0 0 4px var(--brass),
     0 0 0 6px var(--ink),
     var(--depth-3);
-  transform: translateY(-6px);
+  translate: 0 calc(-1 * var(--go-lift));
 }
 .place.picked {
   box-shadow:
@@ -954,26 +954,5 @@
     gap: 5px;
     padding-inline: 6px;
     font-size: var(--fs-small);
-  }
-}
-
-/* the dice tumble before they tell the total */
-@media (prefers-reduced-motion: no-preference) {
-  .rolling .die {
-    animation: tb-tumble 0.8s cubic-bezier(0.3, 0.7, 0.4, 1);
-  }
-  .rolling .die:nth-child(2) {
-    animation-delay: 0.08s;
-  }
-  .places .place {
-    transition: transform 0.2s;
-  }
-}
-@keyframes tb-tumble {
-  from {
-    transform: translate(60px, -90px) rotate(-420deg) scale(0.6);
-  }
-  70% {
-    transform: translate(0, 0) rotate(20deg) scale(1.08);
   }
 }

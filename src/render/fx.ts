@@ -1,14 +1,7 @@
 import type { Ticker } from 'pixi.js';
+import { EASE, type Ease } from './motion';
 
-export type Ease = (t: number) => number;
 export const linear: Ease = (t) => t;
-export const easeOutCubic: Ease = (t) => 1 - (1 - t) ** 3;
-export const easeInOutCubic: Ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
-export const easeOutBack: Ease = (t) => {
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
-  return 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2;
-};
 
 /** A thrown die: height above the table (1 = highest) and how many times it has touched down. */
 export function bouncePose(k: number): { height: number; hits: number } {
@@ -74,7 +67,7 @@ export class Tweener {
     return this.running.length > 0;
   }
 
-  run(duration: number, update: (k: number) => void, ease: Ease = easeOutCubic): Promise<void> {
+  run(duration: number, update: (k: number) => void, ease: Ease = EASE.arrive): Promise<void> {
     if (this.reduced || duration <= 0) {
       update(1);
       return Promise.resolve();

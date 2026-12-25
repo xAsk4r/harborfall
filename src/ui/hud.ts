@@ -46,7 +46,6 @@ import { awards, playerChip, type PlayerChip } from './players';
 import { buildTile, type Tile } from './tiles';
 
 import './hud.css';
-import './motion.css';
 
 /** Remembers the panels that were folded; the numbers are how older versions wrote them. */
 const FOLDED: PanelStore = {
@@ -323,7 +322,7 @@ export class Hud {
       const who = t('fx.award', { name: playerName(m.player) });
       this.moments.pulse(m.player);
       // the ribbon lets the light run along the road first
-      this.moments.banner(m.player, army ? 'swords' : 'road', title, who, army ? 0 : 900);
+      this.moments.banner(m.player, army ? 'swords' : 'road', title, who, army ? null : 'card');
       this.announce(`${title}: ${who}`);
     }
   }

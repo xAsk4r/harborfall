@@ -102,14 +102,16 @@ canvas:focus-visible {
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:is([data-motion='full'], [data-motion='fast']) .loading img {
-    animation: afloat 2.4s ease-in-out infinite alternate;
+    animation: afloat var(--ms-swell) var(--ease-glide) infinite alternate;
   }
 }
 @keyframes afloat {
   from {
-    transform: translateY(4px) rotate(-2deg);
+    translate: 0 4px;
+    rotate: -2deg;
   }
   to {
-    transform: translateY(-4px) rotate(2deg);
+    translate: 0 -4px;
+    rotate: 2deg;
   }
 }

@@ -67,7 +67,7 @@
   filter: brightness(1.12);
 }
 .btn:active {
-  transform: translateY(2px);
+  translate: 0 2px;
 }
 .btn.small {
   min-block-size: 44px;
@@ -124,7 +124,7 @@
 }
 .btn[aria-disabled='true']:active,
 .btn:disabled:active {
-  transform: none;
+  translate: none;
 }
 
 .ico {
@@ -551,13 +551,6 @@ legend,
     0 0 0 3px var(--cream),
     0 0 0 6px var(--focus);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .btn {
-    transition:
-      transform 0.12s,
-      filter 0.12s;
-  }
-}
 
 /* a line that says something for a moment; two classes, because screens reset their paragraphs */
 .toast.panel {
@@ -587,11 +580,4 @@ legend,
 }
 .toast.bad .ico {
   color: var(--bad);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .toast {
-    transition:
-      opacity 0.15s,
-      visibility 0.15s;
-  }
 }

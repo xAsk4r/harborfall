@@ -16,6 +16,7 @@ import { DEFAULT_THEME, EMBLEMS } from '../render/theme';
 import { h } from './dom';
 import { cardName, t } from './i18n';
 import { icon, type IconId } from './icons';
+import { MS } from './motion';
 import { drawing } from './svg';
 
 import './parts.css';
@@ -428,7 +429,7 @@ export function toggle(o: {
 }
 
 /** A line that says something for a moment: news, or why a button does nothing now. */
-export function toaster(ms = 3500): {
+export function toaster(): {
   readonly el: HTMLElement;
   say(text: string, kind?: 'error' | 'info'): void;
 } {
@@ -441,7 +442,7 @@ export function toaster(ms = 3500): {
       el.classList.toggle('bad', kind === 'error');
       el.classList.add('show');
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => el.classList.remove('show'), ms);
+      timer = window.setTimeout(() => el.classList.remove('show'), MS.toast);
     },
   };
 }

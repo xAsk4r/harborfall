@@ -53,9 +53,6 @@ export interface TableHost {
   restart(): void;
 }
 
-/** How long the dice are in the air before they may tell the total. */
-const ROLL_MS = 900;
-
 /** One place in the strip: seal, name, entered points, and a mark when a gate brought a card. */
 function place(i: number, onPress: () => void) {
   const name = h('b', { cls: 'who' });
@@ -308,7 +305,7 @@ export function showTable(host: HTMLElement, on: TableHost): void {
   });
 
   const throwDice = () => {
-    const ms = motionMs(ROLL_MS);
+    const ms = motionMs('toss') + motionMs('home');
     if (ms > 0)
       timer = window.setTimeout(() => {
         timer = 0;
