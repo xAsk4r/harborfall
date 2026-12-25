@@ -1,0 +1,443 @@
+{
+  "dice-1": {
+    "group": "dice",
+    "bytes": 4931,
+    "seconds": 0.44,
+    "loud": -24.2,
+    "peak": -2.2
+  },
+  "dice-2": {
+    "group": "dice",
+    "bytes": 4868,
+    "seconds": 0.44,
+    "loud": -24.1,
+    "peak": -3.1
+  },
+  "dice-3": {
+    "group": "dice",
+    "bytes": 4800,
+    "seconds": 0.44,
+    "loud": -24.1,
+    "peak": -2.6
+  },
+  "knock-1": {
+    "group": "dice",
+    "bytes": 2118,
+    "seconds": 0.24,
+    "loud": -24.2,
+    "peak": -2.6
+  },
+  "knock-2": {
+    "group": "dice",
+    "bytes": 2518,
+    "seconds": 0.24,
+    "loud": -24.4,
+    "peak": -2.8
+  },
+  "knock-3": {
+    "group": "dice",
+    "bytes": 1971,
+    "seconds": 0.24,
+    "loud": -25.4,
+    "peak": -2.7
+  },
+  "total": {
+    "group": "dice",
+    "bytes": 5502,
+    "seconds": 0.65,
+    "loud": -24.1,
+    "peak": -4.2
+  },
+  "seven": {
+    "group": "dice",
+    "bytes": 19189,
+    "seconds": 2,
+    "loud": -24,
+    "peak": -12.9
+  },
+  "road-1": {
+    "group": "build",
+    "bytes": 4470,
+    "seconds": 0.5,
+    "loud": -20.1,
+    "peak": -2.6
+  },
+  "road-2": {
+    "group": "build",
+    "bytes": 4016,
+    "seconds": 0.5,
+    "loud": -20.1,
+    "peak": -2.3
+  },
+  "road-3": {
+    "group": "build",
+    "bytes": 4175,
+    "seconds": 0.5,
+    "loud": -20.1,
+    "peak": -2.5
+  },
+  "settlement-1": {
+    "group": "build",
+    "bytes": 7558,
+    "seconds": 0.85,
+    "loud": -20,
+    "peak": -9.8
+  },
+  "settlement-2": {
+    "group": "build",
+    "bytes": 7311,
+    "seconds": 0.85,
+    "loud": -20.1,
+    "peak": -7.8
+  },
+  "settlement-3": {
+    "group": "build",
+    "bytes": 6822,
+    "seconds": 0.85,
+    "loud": -20,
+    "peak": -7
+  },
+  "city": {
+    "group": "build",
+    "bytes": 11660,
+    "seconds": 1.2,
+    "loud": -20,
+    "peak": -3.2
+  },
+  "wall": {
+    "group": "build",
+    "bytes": 13454,
+    "seconds": 1.35,
+    "loud": -20.1,
+    "peak": -6.3
+  },
+  "sail-1": {
+    "group": "build",
+    "bytes": 9623,
+    "seconds": 0.95,
+    "loud": -20,
+    "peak": -3.3
+  },
+  "sail-2": {
+    "group": "build",
+    "bytes": 9551,
+    "seconds": 0.95,
+    "loud": -20.1,
+    "peak": -3.4
+  },
+  "sail-3": {
+    "group": "build",
+    "bytes": 9584,
+    "seconds": 0.95,
+    "loud": -20.1,
+    "peak": -3.3
+  },
+  "splash-1": {
+    "group": "build",
+    "bytes": 10003,
+    "seconds": 1,
+    "loud": -20,
+    "peak": -4.7
+  },
+  "splash-2": {
+    "group": "build",
+    "bytes": 10125,
+    "seconds": 1,
+    "loud": -20.1,
+    "peak": -3.2
+  },
+  "splash-3": {
+    "group": "build",
+    "bytes": 9638,
+    "seconds": 1,
+    "loud": -20.1,
+    "peak": -4.5
+  },
+  "knight-1": {
+    "group": "build",
+    "bytes": 8092,
+    "seconds": 0.8,
+    "loud": -20.1,
+    "peak": -10
+  },
+  "knight-2": {
+    "group": "build",
+    "bytes": 7999,
+    "seconds": 0.8,
+    "loud": -20.1,
+    "peak": -10.3
+  },
+  "knight-3": {
+    "group": "build",
+    "bytes": 7973,
+    "seconds": 0.8,
+    "loud": -20.1,
+    "peak": -10.2
+  },
+  "grow-1": {
+    "group": "grow",
+    "bytes": 9198,
+    "seconds": 0.9,
+    "loud": -18,
+    "peak": -9.4
+  },
+  "grow-2": {
+    "group": "grow",
+    "bytes": 10459,
+    "seconds": 1.07,
+    "loud": -18,
+    "peak": -8.2
+  },
+  "grow-3": {
+    "group": "grow",
+    "bytes": 10912,
+    "seconds": 1.07,
+    "loud": -18,
+    "peak": -9
+  },
+  "grow-4": {
+    "group": "grow",
+    "bytes": 12376,
+    "seconds": 1.24,
+    "loud": -18,
+    "peak": -6.4
+  },
+  "grow-5": {
+    "group": "grow",
+    "bytes": 13894,
+    "seconds": 1.4100000000000001,
+    "loud": -18.1,
+    "peak": -4.6
+  },
+  "capital": {
+    "group": "grow",
+    "bytes": 24996,
+    "seconds": 2.6,
+    "loud": -18,
+    "peak": -6.4
+  },
+  "deal-1": {
+    "group": "cards",
+    "bytes": 5145,
+    "seconds": 0.46,
+    "loud": -25.1,
+    "peak": -5.9
+  },
+  "deal-2": {
+    "group": "cards",
+    "bytes": 5210,
+    "seconds": 0.46,
+    "loud": -25,
+    "peak": -4.7
+  },
+  "deal-3": {
+    "group": "cards",
+    "bytes": 5244,
+    "seconds": 0.46,
+    "loud": -25.1,
+    "peak": -6.2
+  },
+  "card-1": {
+    "group": "cards",
+    "bytes": 4904,
+    "seconds": 0.45,
+    "loud": -25,
+    "peak": -3.8
+  },
+  "card-2": {
+    "group": "cards",
+    "bytes": 4916,
+    "seconds": 0.45,
+    "loud": -25.3,
+    "peak": -1.9
+  },
+  "card-3": {
+    "group": "cards",
+    "bytes": 4990,
+    "seconds": 0.45,
+    "loud": -25.3,
+    "peak": -2.6
+  },
+  "robber-1": {
+    "group": "foes",
+    "bytes": 7105,
+    "seconds": 0.66,
+    "loud": -20,
+    "peak": -4.6
+  },
+  "robber-2": {
+    "group": "foes",
+    "bytes": 7048,
+    "seconds": 0.66,
+    "loud": -20,
+    "peak": -6.5
+  },
+  "robber-3": {
+    "group": "foes",
+    "bytes": 6682,
+    "seconds": 0.66,
+    "loud": -20.1,
+    "peak": -4.7
+  },
+  "thump": {
+    "group": "foes",
+    "bytes": 7657,
+    "seconds": 0.8,
+    "loud": -19.9,
+    "peak": -8.6
+  },
+  "pirate": {
+    "group": "foes",
+    "bytes": 13159,
+    "seconds": 1.35,
+    "loud": -20,
+    "peak": -6.8
+  },
+  "march-1": {
+    "group": "foes",
+    "bytes": 14131,
+    "seconds": 1.45,
+    "loud": -20.1,
+    "peak": -7.8
+  },
+  "march-2": {
+    "group": "foes",
+    "bytes": 14254,
+    "seconds": 1.45,
+    "loud": -20,
+    "peak": -7.6
+  },
+  "march-3": {
+    "group": "foes",
+    "bytes": 14231,
+    "seconds": 1.45,
+    "loud": -20,
+    "peak": -11.2
+  },
+  "raid": {
+    "group": "raid",
+    "bytes": 27659,
+    "seconds": 2.9,
+    "loud": -17,
+    "peak": -9
+  },
+  "clash": {
+    "group": "raid",
+    "bytes": 10261,
+    "seconds": 1.1,
+    "loud": -17.1,
+    "peak": -8.2
+  },
+  "raid-won": {
+    "group": "raid",
+    "bytes": 25857,
+    "seconds": 2.7,
+    "loud": -17,
+    "peak": -10
+  },
+  "raid-lost": {
+    "group": "raid",
+    "bytes": 27004,
+    "seconds": 2.9,
+    "loud": -17.1,
+    "peak": -7.5
+  },
+  "turn-1": {
+    "group": "turn",
+    "bytes": 10325,
+    "seconds": 1,
+    "loud": -22,
+    "peak": -16.1
+  },
+  "turn-2": {
+    "group": "turn",
+    "bytes": 10348,
+    "seconds": 1,
+    "loud": -22,
+    "peak": -16.1
+  },
+  "turn-3": {
+    "group": "turn",
+    "bytes": 10365,
+    "seconds": 1,
+    "loud": -22,
+    "peak": -16.2
+  },
+  "route": {
+    "group": "awards",
+    "bytes": 20392,
+    "seconds": 2.1,
+    "loud": -18,
+    "peak": -7.7
+  },
+  "army": {
+    "group": "awards",
+    "bytes": 18922,
+    "seconds": 2.1,
+    "loud": -18,
+    "peak": -7.6
+  },
+  "undo": {
+    "group": "paper",
+    "bytes": 5042,
+    "seconds": 0.5,
+    "loud": -25.2,
+    "peak": -12.6
+  },
+  "win": {
+    "group": "awards",
+    "bytes": 46913,
+    "seconds": 5,
+    "loud": -18,
+    "peak": -10.3
+  },
+  "page-1": {
+    "group": "paper",
+    "bytes": 7099,
+    "seconds": 0.65,
+    "loud": -25.1,
+    "peak": -6.6
+  },
+  "page-2": {
+    "group": "paper",
+    "bytes": 4724,
+    "seconds": 0.45,
+    "loud": -25.2,
+    "peak": -3.3
+  },
+  "page-3": {
+    "group": "paper",
+    "bytes": 4839,
+    "seconds": 0.5,
+    "loud": -25.2,
+    "peak": -8.3
+  },
+  "press-1": {
+    "group": "press",
+    "bytes": 1558,
+    "seconds": 0.11,
+    "loud": -32.1,
+    "peak": -9.6
+  },
+  "press-2": {
+    "group": "press",
+    "bytes": 1619,
+    "seconds": 0.11,
+    "loud": -32,
+    "peak": -8.8
+  },
+  "press-3": {
+    "group": "press",
+    "bytes": 1597,
+    "seconds": 0.11,
+    "loud": -32.2,
+    "peak": -8.7
+  },
+  "sea": {
+    "group": "sea",
+    "bytes": 162877,
+    "seconds": 26,
+    "loud": -23.1,
+    "peak": -11.8
+  }
+}
