@@ -1,6 +1,6 @@
 # Design direction A: on open sea
 
-Draft for Phase 2. The prototypes show it: run `npm run dev` and open `/docs/design/prototypes/?dir=a&screen=game` (or `menu`, `table`, `private`). Pictures are in `prototypes/shots/`.
+The owner chose this direction on 2026-12-25; Phase 2 builds it. The prototypes show it: run `npm run dev` and open `/docs/design/prototypes/?dir=a&screen=game` (or `menu`, `table`, `private`). Pictures are in `prototypes/shots/`.
 
 ## 1. The idea
 
