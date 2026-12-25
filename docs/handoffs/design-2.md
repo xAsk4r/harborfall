@@ -1,6 +1,6 @@
 # Design overhaul, Phase 2 handoff (branch `design-overhaul`)
 
-- Every screen of both modes is rebuilt on direction A. `src/engine` and `src/bots` did not change, no new dependency. Nothing was pushed, merged or published.
+- Every screen of both modes is rebuilt on direction A. `src/engine` and `src/bots` did not change, no new dependency. The branch is on GitHub as a backup; nothing was merged or published.
 - Where to change what: `docs/design/DESIGN.md` section 2. Behaviour: `docs/SPEC.md` section 18 and "tabletop mode". Before/after: `docs/design/after/`.
 - One source of style: `src/render/theme.ts` writes the CSS variables into the page before the first paint. `tests/ui/colours.test.ts` fails on a colour anywhere else except the three files that paint missing art.
 - Shared by both modes: `parts.ts` (button, seal, dice, raid track), `modal.ts`, `cards.ts` (registry of all faces, with an unset `physical` field for Phase 4), `icons.ts`, `panels.ts` (which panels, where, how they start).
