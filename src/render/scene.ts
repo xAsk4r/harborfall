@@ -12,7 +12,7 @@ import {
 } from 'pixi.js';
 import {
   TERRAIN_RESOURCE,
-  SEA_MAPS,
+  boardMap,
   topologyFor,
   type Board,
   type Building,
@@ -34,7 +34,7 @@ import { seatMarks, SeaLayer, type SeaRender } from './seaLayer';
 import { sound } from './sound';
 import type { OmenKey } from './expansionArt';
 import { buildTextures, patternRect, type Baked, type TextureSet } from './textures';
-import { DEFAULT_THEME, type Theme } from './theme';
+import { DEFAULT_THEME, GAME_SEATS, type Theme } from './theme';
 
 const WHITE = DEFAULT_THEME.fx.white;
 /** Radius of a harbor's sign. */
@@ -97,6 +97,12 @@ export interface RendererOptions {
   readonly onRaid?: (raid: RaidInfo) => Promise<void>;
   /** A beat of the playback the HUD may answer. Never waited for. */
   readonly onMoment?: (m: Moment) => void;
+  /** How many seats have pieces here; computer games have four. */
+  readonly seats?: number;
+  /** People sit around the board and read it from every side. */
+  readonly round?: boolean;
+  /** Whoever throws sits across the table: the dice come from there and face them. */
+  readonly turned?: () => boolean;
 }
 
 export interface DevReport {
@@ -189,17 +195,10 @@ export class BoardRenderer {
     this.tex = tex;
     this.tween = new Tweener(app.ticker, opts.reducedMotion ?? false);
     this.juice = new Juice(app.ticker, this.tween, tex.fx, this.world);
+    const map = boardMap(state.board);
     this.sea =
-      tex.sea && state.board.map !== undefined
-        ? new SeaLayer(
-            state.board.map,
-            this.L,
-            this.theme,
-            tex.sea,
-            this.tween,
-            this.buildings,
-            this.worldFx,
-          )
+      tex.sea && map
+        ? new SeaLayer(map, this.L, this.theme, tex.sea, this.tween, this.buildings, this.worldFx)
         : null;
     this.buildStage(state);
   }
@@ -225,6 +224,8 @@ export class BoardRenderer {
     const tex = await buildTextures(app.renderer, theme, {
       expansion: state.exp !== undefined,
       sea: state.sea !== undefined,
+      seats: opts.seats ?? GAME_SEATS,
+      underline: opts.round ?? false,
     });
     const r = new BoardRenderer(app, state, opts, tex);
     r.onResize = () => r.fit();
@@ -334,11 +335,12 @@ export class BoardRenderer {
       c.addChild(g);
       return c;
     }
+    const land = new Set(this.topo.hexes.map((h) => `${h.q},${h.r}`));
     const RING = 7;
     for (let q = -RING; q <= RING; q++) {
       for (let r = -RING; r <= RING; r++) {
         const dist = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
-        if (dist > RING || dist <= 2) continue;
+        if (dist > RING || land.has(`${q},${r}`)) continue;
         const { x, y } = L.axial(q, r);
         g.poly(L.hexCorners(1).map((v, i) => v + (i % 2 ? y : x)));
         g.stroke({ width: 2, color: theme.sea.grid, alpha: Math.max(0.08, 0.5 - dist * 0.06) });
@@ -391,7 +393,7 @@ export class BoardRenderer {
   }
 
   private get hiddenAtStart(): readonly number[] {
-    return this.board.map === undefined ? [] : (SEA_MAPS[this.board.map]?.hidden ?? []);
+    return boardMap(this.board)?.hidden ?? [];
   }
 
   /** Every unexplored or explored hex of the fog zone, as it is known now. */
@@ -415,7 +417,7 @@ export class BoardRenderer {
    */
   private decorationAt(): Map<number, Baked> {
     const out = new Map<number, Baked>();
-    const map = this.board.map === undefined ? undefined : SEA_MAPS[this.board.map];
+    const map = boardMap(this.board);
     const art = this.tex.sea?.decorations ?? [];
     if (!map || art.length === 0) return out;
     const calm = map.tiles.flatMap((t, h) =>
@@ -770,7 +772,12 @@ export class BoardRenderer {
   sync(state: RenderState): void {
     state.vertices.forEach((b, v) => {
       const cur = this.shownVertices[v] ?? null;
-      if (b === null) return;
+      if (b === null) {
+        // taken back, or corrected away
+        this.pieceSprites.get(v)?.destroy();
+        this.pieceSprites.delete(v);
+        return;
+      }
       if (cur === null || cur.kind !== b.kind || cur.owner !== b.owner) this.placeBuilding(v, b);
     });
     this.shownVertices = state.vertices.slice();
@@ -900,6 +907,11 @@ export class BoardRenderer {
       { final: faces[d2 - 1] as BakedT, set: faces, side: omen ? 0 : 1, red: false },
       ...(omen ? [{ final: this.tex.x.omen[omen], set: omenFaces, side: 2, red: false }] : []),
     ];
+    // one pot for all of it: turned about the middle, it comes from the other side of the table
+    const pot = new Container({ position: { x: w / 2, y: h / 2 }, pivot: { x: w / 2, y: h / 2 } });
+    const turned = this.opts.turned?.() ?? false;
+    if (turned) pot.rotation = Math.PI;
+    this.screenFx.addChild(pot);
     const dice = spec.map((d, i) => {
       const s = sprite(this.tex.dieFace[0] as Baked);
       s.anchor.set(0.5);
@@ -907,7 +919,7 @@ export class BoardRenderer {
       if (d.red) s.tint = this.theme.dice.red;
       const shadow = sprite(this.tex.shadow);
       shadow.scale.set(2.2, 2);
-      this.screenFx.addChild(shadow, s);
+      pot.addChild(shadow, s);
       return { s, shadow, ...d, side: d.side, seed: artRng(d1 * 7 + d2 * 13 + i) };
     });
     const size = Math.max(0.7, Math.min(1.2, Math.min(w, h) / 700));
@@ -940,7 +952,7 @@ export class BoardRenderer {
           if (pose.hits > hits)
             this.juice.burst(
               this.screenFx,
-              { x, y: ty + 28 * size },
+              turned ? { x: w - x, y: h - ty } : { x, y: ty + 28 * size },
               {
                 shape: 'mote',
                 n: pose.hits === 1 ? 9 : 5,
@@ -965,7 +977,9 @@ export class BoardRenderer {
       d.s.texture = d.final.texture;
     }
     this.moment({ kind: 'landed' });
-    const total = this.diceTotal(d1 + d2, { x: w / 2, y: h / 2 - 78 * size }, size);
+    const up = turned ? -1 : 1;
+    const total = this.diceTotal(d1 + d2, { x: w / 2, y: h / 2 - up * 78 * size }, size);
+    total.rotation = pot.rotation;
     await this.tween.run(
       ms.land,
       (k) => dice.forEach((d) => d.s.scale.set(size * (1.12 - 0.12 * k), size * (0.88 + 0.12 * k))),
@@ -980,13 +994,14 @@ export class BoardRenderer {
           d.shadow.alpha = 1 - k;
         }
         total.alpha = 1 - k;
-        total.y -= k * 1.5;
+        total.y -= up * k * 1.5;
       })
       .then(() => {
         for (const d of dice) {
           d.s.destroy();
           d.shadow.destroy();
         }
+        pot.destroy();
         total.destroy({ children: true });
       });
   }
@@ -1391,7 +1406,9 @@ export class BoardRenderer {
           this.shownRaiders = 0;
           break;
         }
+        case 'boon_due':
         case 'boon_drawn':
+          if (ev.track === null) break;
           sound.play('card');
           flights.push(
             this.flyCard(

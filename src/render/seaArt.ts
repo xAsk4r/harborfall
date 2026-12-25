@@ -1,7 +1,7 @@
 import { Graphics } from 'pixi.js';
 import { loadIcon } from './art';
 import { patternRect, type Baked, type Packer } from './textures';
-import { GAME_SEATS, type Theme } from './theme';
+import type { Theme } from './theme';
 
 export interface SeaTextures {
   /** Per seat. */
@@ -59,10 +59,11 @@ export async function buildSeaTextures(
   pk: Packer,
   theme: Theme,
   files: Record<string, Baked> | null,
+  seats: number,
 ): Promise<SeaTextures> {
   const icon = await loadIcon('marker-island', 3);
   return {
-    ship: theme.players.slice(0, GAME_SEATS).map(
+    ship: theme.players.slice(0, seats).map(
       (p, i) =>
         files?.[`ship.${i}`] ??
         pk.add(

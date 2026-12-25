@@ -2,7 +2,7 @@ import { at } from './at';
 /** Geometry and legality shared by the reducer, the legal list and the invariants (SPEC 15). */
 import { topologyFor } from '../topology';
 import { handTotal } from '../state';
-import type { ErrorCode, GameState, PlayerId } from '../types';
+import type { Board, ErrorCode, GameState, PlayerId } from '../types';
 import { TABLE_MAPS } from '../table/maps';
 import { SEA_MAPS } from './maps';
 import type { SeaMap } from './mapFormat';
@@ -24,8 +24,10 @@ export const withSea = (s: GameState, patch: Partial<SeaState>): GameState => ({
   sea: { ...S(s), ...patch },
 });
 
-export const mapOf = (s: GameState): SeaMap =>
-  (SEA_MAPS[s.board.map as string] ?? TABLE_MAPS[s.board.map as string]) as SeaMap;
+/** The sea map a board lies on; none for an island alone in the water, small or large. */
+export const boardMap = ({ map = '' }: Board): SeaMap | undefined =>
+  SEA_MAPS[map] ?? TABLE_MAPS[map];
+export const mapOf = (s: GameState): SeaMap => boardMap(s.board) as SeaMap;
 
 const terrain = (s: GameState, h: number) => s.board.hexes[h]?.terrain;
 export const isSeaHex = (s: GameState, h: number): boolean => terrain(s, h) === 'sea';

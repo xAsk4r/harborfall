@@ -1,7 +1,7 @@
 import { Graphics } from 'pixi.js';
 import type { Packer, Baked } from './textures';
 import { patternRect, yieldTask } from './textures';
-import { GAME_SEATS, type Theme } from './theme';
+import type { Theme } from './theme';
 
 export type TrackKey = 'commerce' | 'council' | 'academy';
 export type OmenKey = 'sail' | TrackKey;
@@ -193,16 +193,18 @@ export async function buildExpansionTextures(
   pk: Packer,
   theme: Theme,
   art: Readonly<Record<string, Baked>> | null,
+  seats: number,
 ): Promise<ExpansionTextures> {
   const tracks: TrackKey[] = ['commerce', 'council', 'academy'];
   const rec = <K extends string>(keys: readonly K[], f: (k: K) => Baked): Record<K, Baked> =>
     Object.fromEntries(keys.map((k) => [k, f(k)])) as Record<K, Baked>;
   const knights: Baked[][] = [];
   const knightOff: Baked[][] = [];
-  for (const [seat] of theme.players.slice(0, GAME_SEATS).entries()) {
+  for (const [seat] of theme.players.slice(0, seats).entries()) {
     const file = (l: number, off = '') => art?.[`knight.${seat}.${l}${off}`];
     knights.push([1, 2, 3].map((l) => file(l) ?? knight(pk, theme, seat, l)));
-    if (art) knightOff.push([1, 2, 3].map((l) => file(l, '.off') as Baked));
+    // none for a seat whose file did not load: its drawn knights lie down instead
+    knightOff.push([1, 2, 3].flatMap((l) => file(l, '.off') ?? []));
     await yieldTask();
   }
   return {

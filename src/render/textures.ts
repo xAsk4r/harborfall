@@ -217,6 +217,13 @@ export function patternRect(
         g.circle(x, y, 1.1);
     }
     g.fill({ color, alpha: 0.65 });
+  } else if (pattern === 'waves' || pattern === 'bands') {
+    for (let y = y0 + 3; y < y1; y += step) {
+      g.moveTo(x0, y);
+      if (pattern === 'bands') g.lineTo(x1, y);
+      else for (let x = x0; x < x1; x += 2) g.lineTo(x, y + Math.sin(x * 1.3));
+    }
+    g.stroke({ width: 1.3, color, alpha: 0.6 });
   }
 }
 
@@ -433,7 +440,7 @@ function drawMotif(
   }
 }
 
-function tokenTexture(pk: Packer, theme: Theme, n: number): Baked {
+function tokenTexture(pk: Packer, theme: Theme, n: number, underline: boolean): Baked {
   const r = theme.token.radius * theme.hexRadius;
   const t = theme.token;
   const c = new Container();
@@ -464,6 +471,9 @@ function tokenTexture(pk: Packer, theme: Theme, n: number): Baked {
   label.anchor.set(0.5);
   label.y = -r * 0.14;
   c.addChild(label);
+  // read from the other side 6 and 9 trade places: the line says which way is down
+  if (underline && (n === 6 || n === 9))
+    g.roundRect(-r * 0.27, r * 0.27, r * 0.54, r * 0.08, r * 0.04).fill(ink);
   const dots = new Graphics();
   const k = pipsFor(n);
   for (let i = 0; i < k; i++) dots.circle((i - (k - 1) / 2) * 6.5, r * 0.55, 2.4);
@@ -681,15 +691,24 @@ async function hexIcon(id: 'tile-sea-plain' | 'tile-gold'): Promise<Baked | null
 export async function buildTextures(
   renderer: Renderer,
   theme: Theme,
-  modules: { readonly expansion: boolean; readonly sea: boolean },
+  modules: {
+    readonly expansion: boolean;
+    readonly sea: boolean;
+    readonly seats: number;
+    /** Marks which way 6 and 9 stand, for a board that is read from every side. */
+    readonly underline?: boolean;
+  },
 ): Promise<TextureSet> {
   const pk = new Packer();
   // art files first; code-drawn textures are baked only for what failed to load
-  const [core, exp, seaFiles] = await Promise.all([
+  const none = Promise.resolve(null);
+  const [core, exp, seaFiles, guests] = await Promise.all([
     loadAtlas('core', modules.sea),
-    modules.expansion ? loadAtlas('expansion', modules.sea) : Promise.resolve(null),
-    modules.sea ? loadAtlas('sea', true) : Promise.resolve(null),
+    modules.expansion ? loadAtlas('expansion', modules.sea) : none,
+    modules.sea ? loadAtlas('sea', true) : none,
+    modules.seats > GAME_SEATS ? loadAtlas('guests', modules.sea) : none,
   ]);
+  const pieces = { ...core, ...guests };
   const terrain = {} as Record<Terrain, Baked[]>;
   for (const t of SEA_TERRAINS) terrain[t] = [];
   const files: Partial<Record<Terrain, Baked | null>> = {};
@@ -711,23 +730,26 @@ export async function buildTextures(
     }
   }
   const token: Record<number, Baked> = {};
-  for (const n of [2, 3, 4, 5, 6, 8, 9, 10, 11, 12]) token[n] = tokenTexture(pk, theme, n);
+  for (const n of [2, 3, 4, 5, 6, 8, 9, 10, 11, 12])
+    token[n] = tokenTexture(pk, theme, n, modules.underline ?? false);
   await yieldTask();
   const card = {} as Record<Resource | 'dev', Baked>;
   for (const r of [...RESOURCES, 'dev'] as const) card[r] = cardTexture(pk, theme, r);
-  const seats = theme.players.slice(0, GAME_SEATS);
+  const seats = theme.players.slice(0, modules.seats);
   const settlement = seats.map(
-    (_, i) => core?.[`settlement.${i}`] ?? pieceTexture(pk, theme, i, 'settlement'),
+    (_, i) => pieces[`settlement.${i}`] ?? pieceTexture(pk, theme, i, 'settlement'),
   );
-  const city = seats.map((_, i) => core?.[`city.${i}`] ?? pieceTexture(pk, theme, i, 'city'));
+  const city = seats.map((_, i) => pieces[`city.${i}`] ?? pieceTexture(pk, theme, i, 'city'));
   await yieldTask();
   const robber = core?.['robber'] ?? robberTexture(pk, theme);
   const shadow = shadowTexture(pk, theme);
   const dieFaces = [1, 2, 3, 4, 5, 6].map((n) => dieFace(pk, theme, n));
   const fx = fxTextures(pk, theme);
   await yieldTask();
-  const x = await buildExpansionTextures(pk, theme, exp);
-  const sea = modules.sea ? await buildSeaTextures(pk, theme, seaFiles) : null;
+  const x = await buildExpansionTextures(pk, theme, exp && { ...exp, ...guests }, seats.length);
+  const sea = modules.sea
+    ? await buildSeaTextures(pk, theme, seaFiles && { ...seaFiles, ...guests }, seats.length)
+    : null;
   const harborIcon: Partial<Record<Resource, Texture>> = {};
   await Promise.all(
     RESOURCES.map(async (r) => {

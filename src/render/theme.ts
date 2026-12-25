@@ -82,7 +82,7 @@ export interface Theme {
     readonly pier: number;
     readonly colors: Readonly<Record<HarborType, number>>;
   };
-  /** Six in table mode; computer games use the first `GAME_SEATS`. */
+  /** Up to six at a table; computer games use the first `GAME_SEATS`. */
   readonly players: readonly Seat[];
   readonly robber: { readonly body: number; readonly light: number };
   /** Improvement tracks (expansion): commerce yellow, council blue, academy green. */
@@ -122,7 +122,7 @@ export interface Theme {
   readonly motion: Motion;
 }
 
-/** Seats in a game against computer players; the painted pieces exist in these colours only. */
+/** Seats in a game against computer players. The pieces of the other two are a file of their own. */
 export const GAME_SEATS = 4;
 
 /** The emblems as paths inside a 40-unit square. */
