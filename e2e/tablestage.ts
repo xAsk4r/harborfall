@@ -89,6 +89,7 @@ interface Hook {
   targets(): Record<'vertices' | 'edges' | 'hexes', readonly number[]>;
   spot(p: { kind: string; id: number }): { x: number; y: number };
   commit(a: Action): boolean;
+  readonly renderer: { boardOnScreen(): { readonly width: number } };
 }
 declare global {
   interface Window {

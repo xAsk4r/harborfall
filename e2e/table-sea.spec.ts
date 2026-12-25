@@ -113,6 +113,36 @@ test('a seven may move the pirate instead of the robber', async ({ page }) => {
   expect(after.phase).toBe('main');
 });
 
+test.describe('fingers', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 768, height: 1024 } });
+
+  test('two fingers zoom the map, and one button shows all of it again', async ({ page }) => {
+    await resume(page, played(SEA, 9), '/?dev=1&still=1');
+    if (await act(page, 'tb-shared').isVisible()) await act(page, 'tb-shared').tap();
+    await ready(page);
+    const width = () => page.evaluate(() => window.__tb.renderer.boardOnScreen().width);
+    const fitted = await width();
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', gap = 0) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints:
+          type === 'touchEnd'
+            ? []
+            : [
+                { x: 384 - gap, y: 400, id: 1 },
+                { x: 384 + gap, y: 400, id: 2 },
+              ],
+      });
+    await touch('touchStart', 40);
+    for (const gap of [60, 80, 100]) await touch('touchMove', gap);
+    await touch('touchEnd');
+    expect(await width()).toBeGreaterThan(fitted * 1.5);
+    await act(page, 'whole-map').tap();
+    await expect.poll(width).toBeCloseTo(fitted, 0);
+  });
+});
+
 test('gold tells its owner to take any resource', async ({ page }) => {
   const from = find('roll', (t) => thrown(t).some((e) => e.type === 'gold_due'), besideGold);
   await resume(page, from, '/?dev=1&still=1');
