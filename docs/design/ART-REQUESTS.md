@@ -12,10 +12,10 @@ Begin every prompt with this text, so new paintings match `art/source/`:
 
 ## Priority 1: materials seen on every screen
 
-|              | Timber rail                                 | Parchment sheet                            | Open sea                                                                          |
+|              | Timber planks                               | Parchment sheet                            | Open sea                                                                          |
 | ------------ | ------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------- |
 | File         | `ui-timber.jpg`                             | `ui-parchment.jpg`                         | `ui-sea-open.jpg`                                                                 |
-| Purpose      | Rail and buttons                            | Panels, dialogs, cards                     | Background of every screen                                                        |
+| Purpose      | Buttons                                     | Panels, dialogs, cards                     | Background of every screen                                                        |
 | Size         | 2048x1024                                   | 1024x1024                                  | 2048x2048                                                                         |
 | Transparency | none                                        | none                                       | none                                                                              |
 | Repeats      | left to right and top to bottom             | both ways                                  | both ways                                                                         |
