@@ -38,7 +38,7 @@ export const PANELS = {
   costs: { slot: at('side-bottom', 'side-bottom', 'bottom'), start: CLOSED },
   // on the table
   'table-raid': { slot: at('side-top', 'side-top', 'bottom'), start: CLOSED },
-  'table-costs': { slot: at('side-top', 'side-top', 'bottom'), start: CLOSED },
+  'table-book': { slot: at('side-top', 'side-top', 'bottom'), start: CLOSED },
   'table-log': { slot: at('side-top', 'side-top', 'bottom'), start: CLOSED },
   'table-player': { slot: at('side-bottom', 'side-bottom', 'bottom'), start: CLOSED },
   'table-develop': { slot: at('side-bottom', 'side-bottom', 'bottom'), start: CLOSED },

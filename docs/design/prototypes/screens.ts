@@ -4,6 +4,7 @@ import type { BoonId, Track } from '../../../src/engine';
 import { GAME_TITLE } from '../../../src/config';
 import { ART_IMAGES } from '../../../src/render/artManifest';
 import { playerName, t, trackName } from '../../../src/ui/i18n';
+import { old } from './words';
 import { art, boardSvg, fromTable, type BoardData } from './board';
 import fixture from './fixture.json';
 import {
@@ -103,7 +104,7 @@ export const tabletop = (): string => {
   const tab = (i: number) => {
     const s = table.seats[i];
     if (!s) return '';
-    return `<button type="button" class="place${table.current === i ? ' current' : ''}" style="--c:var(--seat-${i});--d:var(--seat-${i}-d)" aria-label="${t('table.open', { name: s.name })}">${seal(i)}<b class="who">${s.name}</b><span class="last ${table.current === i ? '' : 'old'}"><b class="${same(s.last)}">${s.last}</b></span></button>`;
+    return `<button type="button" class="place${table.current === i ? ' current' : ''}" style="--c:var(--seat-${i});--d:var(--seat-${i}-d)" aria-label="${old('open', { name: s.name })}">${seal(i)}<b class="who">${s.name}</b><span class="last ${table.current === i ? '' : 'old'}"><b class="${same(s.last)}">${s.last}</b></span></button>`;
   };
   return `
 <main class="board-box">${boardSvg({ ...fromTable(table.board), rolled: total }, { underline: true, label: t('table.board') })}</main>
@@ -115,7 +116,7 @@ ${util}
   <p class="turn"><b>${t('table.turn', { name: table.seats[table.current]?.name ?? '' })}</b></p>
   <div class="dice">${die(table.dice.a, true)}${die(table.dice.b)}${eventDie()}</div>
   <div class="total" role="status" aria-label="${t('table.rolled', { n: total })}"><b class="${same(total)}">${total}</b><b class="across ${same(total)}" aria-hidden="true">${total}</b></div>
-  ${button('primary main', t('table.next'))}
+  ${button('primary main', old('next'))}
   ${button('second small', t('table.newGame'))}
   <button type="button" class="btn icon-btn zoom" aria-label="${t('table.hidePanel')}">${icon('expand')}</button>
 </div>`;
@@ -133,10 +134,10 @@ export const personal = (): string => {
 <div class="points"><b>${t('table.vp')}</b>${stepper(t('table.vp'), s.vp, 30)}</div>
 <section class="growth"><h2>${t('x.chart')}</h2>${TRACKS.map((k) => {
     const n = s.levels[k];
-    return `<div class="wing ${k}"><span class="arch" style="background-image:url(${ART_IMAGES[`improve-${k}`]});background-position:0 ${SLICE[n] ?? '0'}"></span>${trackPic(k)}<b class="track-name">${trackName(k)}</b>${levels(n, k)}${stepper(trackName(k), n, 5)}${button('small draw', t('table.draw', { track: trackName(k) }), icon('boon'))}</div>`;
+    return `<div class="wing ${k}"><span class="arch" style="background-image:url(${ART_IMAGES[`improve-${k}`]});background-position:0 ${SLICE[n] ?? '0'}"></span>${trackPic(k)}<b class="track-name">${trackName(k)}</b>${levels(n, k)}${stepper(trackName(k), n, 5)}${button('small draw', old('draw', { track: trackName(k) }), icon('boon'))}</div>`;
   }).join('')}</section>
-<section class="hold"><h2>${t('table.boons')} <small>${t('x.boonCount', { n: s.boons.length, max: 4 })}</small></h2><div class="cards">${s.boons
-    .map((b) => boonCard(b as BoonId, button('small use', t('table.drop'))))
+<section class="hold"><h2>${old('boons')} <small>${t('x.boonCount', { n: s.boons.length, max: 4 })}</small></h2><div class="cards">${s.boons
+    .map((b) => boonCard(b as BoonId, button('small use', old('drop'))))
     .join('')}<span class="card empty-card" aria-hidden="true"></span></div></section>
 <div class="dock">${button('primary main', t('dlg.close'), icon('close'))}</div>
 ${util}`;

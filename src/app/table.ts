@@ -66,7 +66,13 @@ import {
 import { tableGuide } from '../ui/table/words';
 import { KNIGHT_INTENTS, choiceOf, pieceOf, routesOn, stepsFor, type OpenIntent } from './choice';
 import { intentOf, stepKey, type IntentId, type Step } from './intent';
-import { loadTableLook, saveTableLook, saveTableSession } from './save';
+import {
+  loadTableLook,
+  loadTableNotes,
+  saveTableLook,
+  saveTableNotes,
+  saveTableSession,
+} from './save';
 import { cardStep, cardsOf, pickOf, type CardPlay } from './tableCards';
 import { fixSpots, fixTools, type FixState } from './tableFix';
 import {
@@ -203,6 +209,7 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
     win: () => askWin(),
     results: () => showResults(),
     told: () => void renderer.sendDiceHome(),
+    notes: { read: loadTableNotes, write: (text) => void saveTableNotes(text) },
     cards: () => cardsOf(table.state),
     play: (card, player) => {
       hud.closeCards();

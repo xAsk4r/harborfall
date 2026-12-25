@@ -4,6 +4,7 @@ import { drawing } from './svg';
 export const ICONS = {
   anchor:
     '<circle cx="12" cy="5" r="2.2"/><path d="M12 7.2V21M8 10.5h8M4 13.5c.4 4.4 4 7.5 8 7.5s7.6-3.1 8-7.5M4 13.5l-1.5 2M20 13.5l1.5 2"/>',
+  book: '<path d="M7 3.5h12.5v17H7a2.5 2.5 0 0 1-2.5-2.5V6A2.5 2.5 0 0 1 7 3.5zM8.5 3.5v17M12 8h4.5M12 11.5h4.5"/>',
   boon: '<path d="M7 4h11v13a3 3 0 0 0 3 3H9a3 3 0 0 1-3-3V6.5A2.5 2.5 0 0 0 3.5 4H7M9.5 8.5h5M9.5 12.5h5"/>',
   bridge:
     '<path d="M2.5 9h19M2.5 9v10M21.5 9v10M6 19v-3a6 6 0 0 1 12 0v3M8 9V5.5M16 9V5.5M12 9V5.5"/>',

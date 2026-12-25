@@ -15,7 +15,7 @@ export const facesOf = (id: TableCard) =>
     .sort((a, b) => FACES.indexOf(a) - FACES.indexOf(b));
 
 export const fan = (id: TableCard): HTMLElement =>
-  h('span', { cls: 'fan' }, ...facesOf(id).map((f) => tinted(linkOf(id).color, f)));
+  h('span', { cls: 'signs' }, ...facesOf(id).map((f) => tinted(linkOf(id).color, f)));
 
 /** Drawn cards that count for whoever holds them; a landmark is shown on one's own turn. */
 const DRAWN: readonly TableCard[] = ['great_codex', 'royal_charter'];

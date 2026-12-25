@@ -24,7 +24,7 @@ import {
   trackPic,
   type Icon,
 } from './parts';
-import { NEW_WORDS } from './words';
+import { NEW_WORDS, old } from './words';
 
 const q = new URLSearchParams(location.search);
 export const tableOpen = q.get('open') ?? '';
@@ -112,7 +112,7 @@ const player = (i: number): string => {
   return `<section class="drawer panel player-sheet">${seatHead(i, `<button type="button" class="btn icon-btn pen" aria-label="${NEW_WORDS.rename}" title="${NEW_WORDS.rename}">${icon('pen')}</button>`)}
 <p class="row"><b>${t('table.vp')}</b><b class="big-n">${s.vp}</b></p>
 ${TRACKS.map((k) => `<p class="row ${k}">${trackPic(k)}<b class="track-name">${trackName(k)}</b>${levels(s.levels[k], k)}</p>`).join('')}
-${button('small secret', t('table.open', { name: s.name }), icon('cards'))}</section>`;
+${button('small secret', old('open', { name: s.name }), icon('cards'))}</section>`;
 };
 
 const develop = (i: number): string => {
@@ -133,11 +133,11 @@ const costs = (): string => {
 ${row(t('hud.costsRoad'), BUILD_COSTS.road)}${row(t('hud.costsSettlement'), BUILD_COSTS.settlement)}${row(t('hud.costsCity'), BUILD_COSTS.city)}
 ${row(t('x.costKnight'), KNIGHT_COST)}${row(t('x.costActivate'), ACTIVATE_COST)}${row(t('x.costRampart'), RAMPART_COST)}</ul>
 <h2>${t('x.chart')}</h2><p class="rule">${NEW_WORDS.ladder}</p><ul class="trio">${TRACKS.map((k) => `<li class="${k}"><b class="track-name">${trackName(k)}</b>${goods(COM[k])}</li>`).join('')}</ul>
-<h2>${NEW_WORDS.events}</h2><p class="rule">${t('table.seven')}</p><p class="rule">${t('table.raid')}</p></section>`;
+<h2>${NEW_WORDS.events}</h2><p class="rule">${old('seven')}</p><p class="rule">${old('raid')}</p></section>`;
 };
 
 const reference = (deck: Track): string =>
-  `<section class="drawer panel deck"><header><h2>${t('table.boons')}</h2><nav class="segments">${TRACKS.map((k) => `<button type="button" class="segment ${k}${k === deck ? ' on' : ''}">${trackName(k)}</button>`).join('')}</nav>${shut}</header><ul class="ref">${BOONS.filter(
+  `<section class="drawer panel deck"><header><h2>${old('boons')}</h2><nav class="segments">${TRACKS.map((k) => `<button type="button" class="segment ${k}${k === deck ? ' on' : ''}">${trackName(k)}</button>`).join('')}</nav>${shut}</header><ul class="ref">${BOONS.filter(
     (b) => b.deck === deck,
   )
     .map(
@@ -162,7 +162,7 @@ const sheet = (): string =>
 const news =
   dice.event === 'sail'
     ? t('table.sail', { n: raiders, max: 7 })
-    : t('table.event', { track: trackName(dice.event) });
+    : old('event', { track: trackName(dice.event) });
 
 export const tabletopA = (): string => `
 <main class="board-box">${boardSvg({ ...fromTable(board), rolled: total }, { underline: true, label: t('table.board') })}</main>
@@ -174,7 +174,7 @@ ${sheet()}
   <div class="places">${seats.map(chip).join('')}</div>
   <button type="button" class="btn grow" aria-expanded="${tableOpen === 'develop'}">${icon('crown')}<span>${t('x.chartToggle')}</span></button>
   <div class="result"><b class="total ${same(total)}" aria-label="${t('table.rolled', { n: total })}">${total}</b><span class="dice">${die(dice.a, true)}${die(dice.b)}${eventDie(dice.event)}</span></div>
-  ${button('primary main', t('table.next'))}
+  ${button('primary main', old('next'))}
 </div>`;
 
 /** Behind the hand-over cover: secret cards only. Points and levels moved to the open sheets. */
@@ -183,9 +183,9 @@ export const personalA = (): string => {
   if (!s) return '';
   return `
 <section class="sheet secret-sheet" style="${vars(0)}">
-<header class="head">${seal(0)}<h1 class="${s.name.length > 8 ? 'long' : ''}">${s.name}</h1><p>${t('table.boons')} <small>${t('x.boonCount', { n: s.boons.length, max: 4 })}</small></p></header>
-<div class="cards">${s.boons.map((b) => boonCard(b as BoonId, button('small use', t('table.drop')))).join('')}<span class="card empty-card" aria-hidden="true"></span></div>
-<div class="draws">${TRACKS.map((k) => `<button type="button" class="btn small draw ${k}"><img src="${ART_IMAGES[`icon-${COM[k]}`]}" alt="" class="goods"><span>${t('table.draw', { track: trackName(k) })}</span></button>`).join('')}</div>
+<header class="head">${seal(0)}<h1 class="${s.name.length > 8 ? 'long' : ''}">${s.name}</h1><p>${old('boons')} <small>${t('x.boonCount', { n: s.boons.length, max: 4 })}</small></p></header>
+<div class="cards">${s.boons.map((b) => boonCard(b as BoonId, button('small use', old('drop')))).join('')}<span class="card empty-card" aria-hidden="true"></span></div>
+<div class="draws">${TRACKS.map((k) => `<button type="button" class="btn small draw ${k}"><img src="${ART_IMAGES[`icon-${COM[k]}`]}" alt="" class="goods"><span>${old('draw', { track: trackName(k) })}</span></button>`).join('')}</div>
 </section>
 <div class="dock">${button('primary main', t('dlg.close'), icon('close'))}</div>`;
 };

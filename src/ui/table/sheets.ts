@@ -1,13 +1,5 @@
 /** The sheets beside the map. Each is built once and then only changes its values. */
-import {
-  ACTIVATE_COST,
-  BUILD_COSTS,
-  KNIGHT_COST,
-  RAMPART_COST,
-  TRACKS,
-  type PlayerId,
-  type Track,
-} from '../../engine';
+import { TRACKS, type PlayerId, type Track } from '../../engine';
 import { h, keyed } from '../dom';
 import { cardName, comName, t, trackName } from '../i18n';
 import { icon, type IconId } from '../icons';
@@ -26,7 +18,6 @@ import {
   setLevels,
   stepper,
   trackPicture,
-  type Price,
 } from '../parts';
 import { setNumber } from './numbers';
 import type { SeatView, TableHandlers, TableModel } from './view';
@@ -76,52 +67,6 @@ export function raidSheet(close: () => void): Sheet {
       scale.style.setProperty('--part', `${all === 0 ? 50 : (raid.defense / all) * 100}%`);
       note.textContent = `${sailText(raid.step)}. ${t(raid.defense >= raid.strength ? 'x.safe' : 'x.danger')}`;
     },
-  };
-}
-
-// ---------- costs ----------
-export function costsSheet(kind: TableKind, close: () => void): Sheet {
-  const row = (label: string, need: Price) => h('li', {}, h('span', { text: label }), price(need));
-  return {
-    el: sheet(
-      'sheet-costs',
-      t('hud.costsTitle'),
-      panelHead(t('hud.costsTitle'), shut(close)),
-      h(
-        'ul',
-        { cls: 'cost-list', attrs: { role: 'list' } },
-        row(t('hud.costsRoad'), BUILD_COSTS.road),
-        kind.sea ? row(t('hud.costsShip'), BUILD_COSTS.ship) : null,
-        row(t('hud.costsSettlement'), BUILD_COSTS.settlement),
-        row(t('hud.costsCity'), BUILD_COSTS.city),
-        ...(kind.expansion
-          ? [
-              row(t('x.costKnight'), KNIGHT_COST),
-              row(t('x.costActivate'), ACTIVATE_COST),
-              row(t('x.costRampart'), RAMPART_COST),
-            ]
-          : [row(t('hud.costsDev'), BUILD_COSTS.dev)]),
-      ),
-      ...(kind.expansion
-        ? [
-            h('h3', { text: t('x.chart') }),
-            h('p', { cls: 'rule', text: t('table.ladder') }),
-            h(
-              'ul',
-              { cls: 'trio', attrs: { role: 'list' } },
-              ...TRACKS.map((k) =>
-                h(
-                  'li',
-                  { cls: k },
-                  h('b', { cls: 'track-name', text: trackName(k) }),
-                  goods(goodsOf(k)),
-                ),
-              ),
-            ),
-          ]
-        : []),
-    ),
-    update: () => undefined,
   };
 }
 
@@ -364,7 +309,13 @@ export function playerSheet(
           'li',
           { attrs: { 'data-score': p.key } },
           h('span', {
-            text: t(p.key === 'longest' && !kind.sea ? 'hud.longest' : `score.${p.key}`),
+            text: t(
+              p.key === 'cards'
+                ? 'table.medals'
+                : p.key === 'longest' && !kind.sea
+                  ? 'hud.longest'
+                  : `score.${p.key}`,
+            ),
           }),
           h('b', { text: String(p.points) }),
         ),

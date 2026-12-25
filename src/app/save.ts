@@ -24,6 +24,8 @@ const MENU_KEY = 'harborfall.menu.v1';
 const TABLE_KEY = 'harborfall.table.v1';
 const TABLE_LOOK_KEY = 'harborfall.table.view.v1';
 const TABLE_SESSION_KEY = 'harborfall.table.v2';
+/** The players' own rules: kept for every table, and never cleared with one. */
+const TABLE_NOTES_KEY = 'harborfall.table.notes.v1';
 const X_TUTORIAL_KEY = 'harborfall.tutorial.expansion.v1';
 const SEA_TUTORIAL_KEY = 'harborfall.tutorial.sea.v1';
 
@@ -133,6 +135,9 @@ export function loadTableSession(): {
 /** False when the device could not store it. */
 export const saveTableSession = (t: TableSession): boolean =>
   write(TABLE_SESSION_KEY, tableSessionToText(t));
+
+export const loadTableNotes = (): string => read(TABLE_NOTES_KEY) ?? '';
+export const saveTableNotes = (text: string): boolean => write(TABLE_NOTES_KEY, text);
 
 /** How this device shows a table; it stays for every table played on it. */
 export function loadTableLook(): TableLook {

@@ -26,7 +26,7 @@ export {
   type Topology,
 } from './topology';
 export { checkInvariants } from './invariants';
-export { longestRoadLength } from './awards';
+export { LARGEST_ARMY_MIN, LONGEST_ROAD_MIN, longestRoadLength } from './awards';
 export { nextInt } from './rng';
 export { COST as BUILD_COSTS, bankRatio } from './core';
 export { handTotal, emptyHand, PLAYER_COUNT, seatsOf } from './state';

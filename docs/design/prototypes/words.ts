@@ -84,3 +84,19 @@ export const LIVE = {
   onlyReview: 'للمراجعة فقط',
   copies: '×{n}',
 } as const;
+
+/** Words of the private screens and event texts the game no longer has; screens.ts and table.ts draw them. */
+const OLD = {
+  open: 'شاشة {name} الخاصة',
+  boons: 'البطاقات الخارقة',
+  drop: 'استخدمتها أو تخلصت منها',
+  draw: 'اسحب: {track}',
+  next: 'الدور التالي',
+  seven: 'سبعة: من معه أكثر من 7 بطاقات يرمي نصفها، ثم حرّكوا اللص',
+  raid: 'وصل الغزاة! قارنوا قوة الفرسان بعدد المدن',
+  event: 'حدث {track}: ومن استحق بطاقة خارقة أُضيفت إلى بطاقاته',
+} as const;
+export const old = (
+  key: keyof typeof OLD,
+  vars: Readonly<Record<string, string | number>> = {},
+): string => OLD[key].replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));

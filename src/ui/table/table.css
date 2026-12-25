@@ -766,11 +766,11 @@
   opacity: 0.5;
 }
 /* several signs for one card lie over each other, their numbers in sight */
-.fan {
+.signs {
   display: flex;
   direction: ltr;
 }
-.fan > * + * {
+.signs > * + * {
   margin-inline-start: calc(var(--card-w) * -0.36);
 }
 .card-read {
@@ -986,18 +986,11 @@
   color: var(--brass-ink);
   background: var(--brass);
 }
-.cost-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-block-size: 32px;
-  font-size: 14px;
-  border-block-start: 1px solid var(--paper-lo);
-}
 .cost-list .goods {
-  inline-size: 22px;
-  block-size: 22px;
+  inline-size: 24px;
+  block-size: 24px;
 }
+/* prices, and the levels of the three tracks */
 .trio {
   display: flex;
   justify-content: space-between;
@@ -1012,15 +1005,369 @@
   font-size: 13.5px;
   line-height: 1.5;
 }
-.all-levels {
-  display: inline-flex;
+.tally {
+  display: flex;
   flex-wrap: wrap;
-  gap: 2px var(--s12);
+  gap: 1px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tally li,
+.standings .tally li {
+  display: inline-flex;
+  gap: 5px;
+  align-items: baseline;
+  padding: 0;
+  font-size: 15px;
+  background: none;
+  border: 0;
+}
+.standings .tally b {
+  font: 400 19px/1.2 var(--display);
 }
 .switches {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0 14px;
+}
+
+/* ---------- the notebook: everything but the strip and the side buttons ---------- */
+.tb .sheet-book {
+  inset: 14px calc(var(--edge) + var(--col) + 10px) calc(var(--dock-b) + var(--dock-h) + 24px)
+    var(--edge);
+  z-index: 4;
+  grid-template: minmax(0, 1fr) / 158px minmax(0, 1fr);
+  gap: 0;
+  align-content: stretch;
+  inline-size: auto;
+  max-block-size: none;
+  padding: 0;
+  overflow: hidden;
+}
+.sheet-book > .shut {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 14px;
+}
+.sheet-book .pages {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 14px 10px;
+  overflow: auto;
+  background: var(--slot);
+  border-inline-end: 1px solid var(--paper-lo);
+}
+.page-tab {
+  min-block-size: 48px;
+  padding: 4px 13px;
+  font: 700 15.5px/1.3 var(--text);
+  color: var(--ink);
+  text-align: start;
+  background: none;
+  border: 0;
+  border-inline-start: 6px solid transparent;
+  border-radius: var(--r8);
+  cursor: pointer;
+}
+.page-tab:hover {
+  background-color: var(--veil);
+}
+.page-tab:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+.page-tab.of-green {
+  border-color: var(--academy);
+}
+.page-tab.of-blue {
+  border-color: var(--council);
+}
+.page-tab.of-yellow {
+  border-color: var(--commerce);
+}
+.page-tab.of-red {
+  border-color: var(--die-red);
+}
+.page-tab[aria-selected='true'] {
+  background: linear-gradient(174deg, var(--brass-hi), var(--brass));
+}
+.sheet-book .page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-inline-size: 0;
+  padding: 12px 22px 16px;
+  overflow: auto;
+}
+.page > * {
+  flex: none;
+}
+.page > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  min-block-size: 48px;
+  padding-inline-end: 48px;
+}
+.page > header h2 {
+  margin-inline-end: auto;
+  font: 400 32px/1.3 var(--display);
+}
+.page .choice-set {
+  display: flex;
+}
+.page .choices {
+  display: flex;
+  gap: 5px;
+}
+.page .choice-set .lbl {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.page .segment {
+  min-inline-size: 92px;
+  white-space: nowrap;
+}
+.page .hint {
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+.page .columns {
+  display: grid;
+  grid-template-columns: 1fr 1.18fr;
+  gap: 14px 34px;
+  align-items: start;
+}
+.page .columns.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.page :is(.columns > div, section) {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.page .columns > div {
+  gap: 16px;
+}
+.tb .page h3 {
+  font-size: 18px;
+}
+.page :is(.cost-list, .points-list) li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 32px;
+  font-size: 16px;
+  border-block-start: 1px solid var(--paper-lo);
+}
+.page .points-list b {
+  font: 400 24px/1 var(--display);
+}
+.page .ladder {
+  grid-template-columns: 34px 96px 1fr;
+  gap: 0 10px;
+  align-items: center;
+  padding-block: 5px;
+  border-block-start: 1px solid var(--paper-lo);
+}
+.ladder :is(svg, img) {
+  max-inline-size: 34px;
+}
+.ladder ol {
+  display: flex;
+  gap: 5px 16px;
+}
+.ladder li {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  font-size: 17px;
+}
+.ladder .goods {
+  inline-size: 22px;
+  block-size: 22px;
+}
+.ladder small {
+  grid-column: 2 / 4;
+  font-size: 14.5px;
+}
+/* sentences to read out: numbered when the order matters */
+.tb .page .steps-list {
+  display: grid;
+  gap: 9px;
+  padding-inline-start: 27px;
+  font-size: 17px;
+  line-height: 1.6;
+  list-style: disc;
+}
+.tb .page ol.steps-list {
+  gap: 13px;
+  max-inline-size: 860px;
+  font-size: 18.5px;
+  list-style: decimal;
+}
+.steps-list li::marker {
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+/* which playing card is worth what */
+.worth {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 34px;
+}
+.worth li {
+  display: grid;
+  grid-template-columns: 96px 40px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  min-block-size: 84px;
+  font-size: 19px;
+  border-block-end: 1px solid var(--paper-lo);
+}
+.worth .goods {
+  inline-size: 38px;
+  block-size: 38px;
+}
+.worth .rank {
+  min-inline-size: 42px;
+  block-size: 58px;
+  font-size: 24px;
+}
+.worth li > span:last-child {
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+
+/* one colour of cards */
+.entries {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.entry {
+  --card-w: 46px;
+  display: grid;
+  grid-template: auto 1fr auto / auto 1fr;
+  gap: 2px 12px;
+  padding: 10px 12px;
+  background: var(--veil);
+  border: 1px solid var(--paper-lo);
+  border-radius: var(--r8);
+}
+.entry .faces {
+  display: grid;
+  grid-row: 1 / 4;
+  gap: 5px;
+  justify-items: center;
+  align-content: start;
+}
+.entry .faces small,
+.out small {
+  font: 800 15px/1.2 var(--text);
+}
+/* many signs for one card take the whole line above its words */
+.entry:has(.tinted ~ .tinted ~ .tinted ~ .tinted) {
+  grid-column: span 2;
+}
+.entry p {
+  font-size: 15.5px;
+  line-height: 1.5;
+}
+.entry footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.entry .note {
+  grid-column: 1 / 3;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.touch,
+.review {
+  padding: 1px 9px;
+  font: 700 13px/1.5 var(--text);
+  background: var(--slot);
+  border: 1px solid var(--paper-lo);
+  border-radius: 10px;
+}
+.review {
+  color: var(--brass-ink);
+  background: var(--brass-hi);
+}
+
+/* counting out before the evening */
+.need-big {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  font: 800 20px/1 var(--text);
+}
+.need-big b {
+  font: 400 50px/1 var(--display);
+}
+.bank li {
+  display: grid;
+  grid-template-columns: 30px 74px 1fr 52px 52px;
+  align-items: center;
+  min-block-size: 42px;
+  font-size: 16px;
+  border-block-start: 1px solid var(--paper-lo);
+}
+.bank .head {
+  min-block-size: 24px;
+  border: 0;
+}
+.bank .head :first-child {
+  grid-column: 4;
+}
+.bank li > :nth-last-child(-n + 2) {
+  text-align: center;
+}
+.bank .n {
+  font: 400 24px/1 var(--display);
+}
+.page .aside li {
+  --card-w: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 11px;
+  align-items: center;
+  min-block-size: 72px;
+  padding-block: 5px;
+  border-block-start: 1px solid var(--paper-lo);
+}
+.aside .name {
+  inline-size: 54px;
+  font-size: 17px;
+}
+.out {
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+}
+.stand-in {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+}
+.page > .notes {
+  flex: 1;
+  min-block-size: 220px;
+  padding: 14px 18px;
+  font-size: 19px;
+  line-height: 1.8;
+  resize: none;
 }
 
 /* ---------- people on both sides of the table ---------- */
@@ -1042,6 +1389,9 @@
   inset-block-start: calc(var(--dock-h) + 34px);
 }
 /* the players across stay in sight beside an open sheet */
+.tb.around .sheet-book {
+  inset-block-start: calc(var(--dock-h) + 34px);
+}
 .around [data-slot='side-top'] {
   top: calc(var(--dock-h) + 34px);
   max-block-size: calc(100% - 2 * var(--dock-h) - var(--dock-b) - 60px);
@@ -1370,6 +1720,59 @@
     inline-size: auto;
     /* the buttons at the top stay free, so one sheet can follow another */
     max-block-size: calc(100% - var(--dock-b) - var(--dock-h) - 90px);
+  }
+  .tb .sheet-book,
+  .tb.around .sheet-book {
+    /* the button that opened it stays free at the top */
+    inset: 72px 10px calc(var(--dock-b) + var(--dock-h) + 16px);
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    max-block-size: none;
+  }
+  .sheet-book > .shut {
+    inset-block-start: 74px;
+  }
+  .sheet-book .pages {
+    display: flex;
+    padding: 9px;
+    border: 0;
+    scrollbar-width: none;
+  }
+  .page-tab {
+    flex: none;
+    white-space: nowrap;
+  }
+  .sheet-book .page {
+    padding: 8px 14px 14px;
+  }
+  .page > header h2 {
+    font-size: 27px;
+  }
+  .page > header {
+    padding-inline-end: 0;
+  }
+  .page > header h2 {
+    inline-size: calc(100% - 56px);
+  }
+  .page .ladder {
+    grid-template-columns: 34px 1fr;
+  }
+  .page .ladder :is(ol, small) {
+    grid-column: 1 / 3;
+  }
+  .page .columns,
+  .page .columns.three,
+  .worth,
+  .entries {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .entry:has(.tinted ~ .tinted ~ .tinted ~ .tinted) {
+    grid-column: auto;
+    grid-template: auto auto 1fr auto / 1fr;
+  }
+  .entry:has(.tinted ~ .tinted ~ .tinted ~ .tinted) .faces {
+    display: flex;
+    grid-row: auto;
+    align-items: center;
   }
   .tb .window,
   .tb .window.wide,

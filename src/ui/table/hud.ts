@@ -13,12 +13,12 @@ import { icon, type IconId } from '../icons';
 import { Moments } from '../moments';
 import { PanelSet, type PanelId } from '../panels';
 import { die, eventDie, explain, guarded, price, seal, seatVars, toaster, tools } from '../parts';
+import { bookSheet } from './book';
 import { cardWindow } from './cards';
 import { fixPanel } from './fix';
 import { setNumber } from './numbers';
 import { resultsWindow } from './results';
 import {
-  costsSheet,
   growthSheet,
   logSheet,
   playerSheet,
@@ -175,8 +175,8 @@ export class TableHud {
     this.side = {
       ...(kind.expansion ? { raid } : {}),
       log: sideButton('log', t('table.log'), 'tb-log'),
-      costs: sideButton('hammer', t('hud.costs'), 'tb-costs'),
       ...(kind.expansion ? { growth: sideButton('crown', t('table.growth'), 'tb-growth') } : {}),
+      book: sideButton('book', t('table.book'), 'tb-book'),
     };
     this.fold = sideButton('expand', t('table.hidePanel'), 'tb-panel');
     this.fold.addEventListener('click', () => {
@@ -192,10 +192,10 @@ export class TableHud {
     const sheets: readonly (readonly [PanelId, Sheet, HTMLButtonElement | undefined])[] = [
       ...(kind.expansion ? [['table-raid', raidSheet(close), this.side.raid] as const] : []),
       ['table-log', logSheet(close), this.side.log],
-      ['table-costs', costsSheet(kind, close), this.side.costs],
       ...(kind.expansion
         ? [['table-develop', growthSheet(on, close, say), this.side.growth] as const]
         : []),
+      ['table-book', bookSheet(kind, on.notes, close), this.side.book],
       ['table-player', this.player, undefined],
     ];
     this.sheets = sheets.map(([, s]) => s);

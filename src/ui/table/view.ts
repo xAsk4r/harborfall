@@ -4,7 +4,7 @@ import type { ChoiceModel } from '../expansion';
 import type { ScorePart } from '../model';
 
 /** The parts around the map that people may switch off, each on its own. */
-export const EXTRAS = ['raid', 'log', 'costs', 'growth', 'badges', 'status', 'results'] as const;
+export const EXTRAS = ['raid', 'log', 'growth', 'book', 'badges', 'status', 'results'] as const;
 export type Extra = (typeof EXTRAS)[number];
 
 /** How this device shows a table. */
@@ -196,6 +196,8 @@ export interface TableHandlers {
   improve(track: Track): void;
   choose(key: string): void;
   done(): void;
+  /** What the players wrote in the notebook. */
+  readonly notes: { read(): string; write(text: string): void };
   /** The cards of this game as they stand now, asked when the window about them opens. */
   cards(): readonly CardView[];
   /** Somebody laid this card on the table. */
