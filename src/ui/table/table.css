@@ -567,8 +567,8 @@
 @media (min-width: 1101px) {
   .big .place {
     --seal: 34px;
-    gap: 7px;
-    padding-inline: 9px;
+    gap: 6px;
+    padding-inline: 7px;
     font-size: 19px;
   }
   .big .place .score {

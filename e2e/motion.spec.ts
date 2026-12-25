@@ -1,7 +1,7 @@
 // Animations stay decoration: they obey every "less motion" switch, never take a click, and leave
 // nothing behind. Pictures of them mid-flight are written only when SHOTS names a folder.
 import { expect, test, type Page } from '@playwright/test';
-import { applyAction } from '../src/engine';
+import { applyAction, type GameState } from '../src/engine';
 import { clickSpot, idle, loadState, perform, startGame, type Act } from './helpers';
 import {
   afterSetup,
@@ -12,6 +12,7 @@ import {
   onePointFromWin,
   rollsSeven,
 } from './stage';
+import { raidReady, raidRoll, scan } from './xstage';
 
 const SEED = 7;
 const base = afterSetup(SEED);
@@ -226,6 +227,47 @@ test('the HUD keeps the roll secret until the dice land', async ({ page }) => {
   await expect(page.locator('.dice')).toHaveClass(/rolling/);
   await expect(page.locator('.dice')).not.toHaveClass(/rolling/);
   await expect(page.locator('.dice .die').first()).toBeVisible();
+});
+
+test('the panels tell a roll when the dice lie still, and a raid when it was played', async ({
+  page,
+}) => {
+  const ready = scan(
+    SEED,
+    (s) => s.phase === 'roll' && s.turnNumber >= 10 && raidReady(s),
+  ) as GameState;
+  await startGame(page, SEED, { mode: 'expansion', fast: false });
+  await idle(page);
+  await loadState(page, raidRoll(ready, true));
+  await settle(page);
+  await page.evaluate(() => {
+    (window.__hf as unknown as { renderer: { speed: number } }).renderer.speed = 0.4;
+  });
+  const told = () =>
+    page.evaluate(() => {
+      const text = (q: string) => [...document.querySelectorAll(q)].map((e) => e.textContent);
+      return {
+        points: text('.vp'),
+        panels: text('.player .stats'),
+        hand: text('.hud-hands'),
+        log: text('.log-list'),
+        ship: document.querySelector<HTMLElement>('.raid-track .course')?.style.translate,
+      };
+    });
+  const before = await told();
+  await page.locator('[data-act="roll"]').click();
+  await expect(page.locator('.dice')).toHaveClass(/rolling/);
+  expect(await told()).toEqual(before);
+  await expect(page.locator('.dice')).not.toHaveClass(/rolling/);
+  // down: the dice and the ship may be known, but not how the raid ends
+  const landed = await told();
+  expect(landed.ship).not.toBe(before.ship);
+  expect({ ...landed, ship: before.ship }).toEqual(before);
+  await page.locator('#raid').waitFor();
+  expect((await told()).points).toEqual(before.points);
+  await page.locator('[data-act="raid-skip"]').click();
+  await idle(page);
+  expect((await told()).points).not.toEqual(before.points);
 });
 
 test('pictures of every animation', async ({ page }) => {

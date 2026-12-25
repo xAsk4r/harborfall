@@ -322,8 +322,7 @@
     .fan .card {
       transition:
         scale var(--ms-answer) var(--ease-settle),
-        translate var(--ms-answer) var(--ease-settle),
-        filter var(--ms-answer) var(--ease-arrive);
+        translate var(--ms-answer) var(--ease-settle);
     }
     .btn:hover:not(:disabled, [aria-disabled='true']) {
       translate: 0 calc(-1 * var(--go-press));

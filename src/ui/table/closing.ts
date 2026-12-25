@@ -14,8 +14,10 @@ export function closingDialog(
 ): Modal {
   const winner = now.closing?.winner ?? null;
   const name = winner === null ? '' : (now.seats[winner]?.name ?? '');
+  // the winner reads it first, also from across the table
+  const far = now.around === true && winner !== null && winner % 2 === 1;
   const modal = new Modal(winner === null ? t('victory.other') : t('victory.title', { name }), {
-    cls: 'wide victory',
+    cls: `wide victory${far ? ' flip' : ''}`,
   });
   modal.body.append(
     h('p', { cls: 'hint', text: t('victory.turns', { n: now.turn }) }),

@@ -111,6 +111,23 @@ test('turns and rising points face the player across the table', async ({ page }
   await expect(banner).not.toHaveClass(/flip/);
 });
 
+for (const [who, winner, flipped] of [
+  ['someone across the table', 1, true],
+  ['someone on this side', 0, false],
+  ['nobody', null, false],
+] as const)
+  test(`the closing screen faces the winner: ${who}`, async ({ page }) => {
+    await open(page, {
+      ...expansion(),
+      around: true,
+      dice: { a: 2, b: 3, event: null },
+      closing: { winner },
+    });
+    const dialog = page.locator('.modal.victory');
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate((e) => e.classList.contains('flip'))).toBe(flipped);
+  });
+
 test('a private screen is covered before it goes, and tells the table nothing', async ({
   page,
 }) => {

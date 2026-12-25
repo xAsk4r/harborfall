@@ -185,7 +185,7 @@ export interface Motion {
   readonly fast: number;
 }
 
-export const MOTION: Motion = { ms: MS, ease: EASE, go: GO, rush: 4, fast: 0.5 };
+export const MOTION: Motion = { ms: MS, ease: EASE, go: GO, rush: 4, fast: 0.45 };
 
 /** Samples of a curve, close enough that no corner shows at 60 frames a second. */
 const SAMPLES = 24;
