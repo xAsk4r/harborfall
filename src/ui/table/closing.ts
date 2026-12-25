@@ -1,13 +1,24 @@
 /** The closing screen, from the points on the map and those the players added. */
-import { TRACKS } from '../../engine';
 import { DEFAULT_THEME } from '../../render/theme';
 import { confetti } from '../confetti';
 import { standings } from '../dialogs';
 import { button, h } from '../dom';
 import { t } from '../i18n';
 import { Modal } from '../modal';
-import { levels } from '../parts';
-import type { TableModel } from './view';
+import type { SeatView, TableModel } from './view';
+
+/** Where the points come from: what lies on the map, then the cards the player declared. */
+const tally = (s: SeatView): HTMLElement =>
+  h(
+    'ul',
+    { cls: 'tally' },
+    ...[
+      ...s.score.map(
+        (p) => [t(p.key === 'cards' ? 'table.medals' : `score.${p.key}`), p.points] as const,
+      ),
+      ...(s.added > 0 ? [[t('table.added'), s.added] as const] : []),
+    ].map(([label, n]) => h('li', {}, h('b', { text: String(n) }), h('small', { text: label }))),
+  );
 
 export function closingDialog(
   m: TableModel,
@@ -31,9 +42,7 @@ export function closingDialog(
         place: 1 + above(s).length,
         name: s.name,
         points: s.points,
-        extra: s.levels
-          ? h('span', { cls: 'all-levels' }, ...TRACKS.map((k) => levels(s.levels?.[k] ?? 0, k)))
-          : null,
+        extra: tally(s),
       })),
     ),
   );

@@ -93,25 +93,8 @@
     0 0 0 calc(4px * var(--k)) var(--brass),
     0 0 0 calc(6px * var(--k)) var(--ink);
 }
-.fan .slot,
-.card-grid {
+.fan .slot {
   perspective: 900px;
-}
-.modal-backdrop:has(.tb-cards) {
-  perspective: 1600px;
-}
-/* the back that closes over a private screen before it goes */
-.modal.secret::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  border-radius: inherit;
-  background:
-    url(../assets/art/ui-rose.webp) center / auto min(46%, 300px) no-repeat,
-    var(--timber) url(../assets/art/ui-planks.webp) center / 700px;
-  opacity: 0;
-  pointer-events: none;
 }
 .pulse {
   position: absolute;

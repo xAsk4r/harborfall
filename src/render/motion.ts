@@ -38,7 +38,7 @@ const MS = {
   /** The turn ring goes to the next place, the longship to its next step. */
   slide: 320,
   dialog: 340,
-  /** A card or a private screen turns over. */
+  /** A card turns over. */
   flip: 380,
   /** One screen to another. */
   screen: 400,
