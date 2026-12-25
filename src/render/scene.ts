@@ -223,6 +223,7 @@ export class BoardRenderer {
     app.canvas.setAttribute('role', 'application');
     if (opts.label) app.canvas.setAttribute('aria-label', opts.label);
     const theme = opts.theme ?? DEFAULT_THEME;
+    if (opts.round) app.ticker.maxFPS = 1000 / theme.motion.ms.frame;
     const tex = await buildTextures(app.renderer, theme, {
       expansion: state.exp !== undefined,
       sea: state.sea !== undefined,

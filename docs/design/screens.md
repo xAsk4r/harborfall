@@ -2,6 +2,8 @@
 
 Part 1 lists what the code can show today, with an ID for each. Part 2 compares the two modes, row by row, and says what each should have after the overhaul. Pictures are in `baseline/`.
 
+**Since Phase 3 of `TABLE-PLAN.md`** table mode draws the board and the pieces of the bot game. T1 to T16 and N1 to N10 describe the mode before that; what replaced them is under "Table mode today".
+
 ## Part 1: inventory
 
 ### App shell and menu (`src/app/main.ts`, `src/ui/menu.ts`)
@@ -89,7 +91,7 @@ All questions use the same panel with other words and options. Two are pictured:
 | D14 | Raid                                    | won, lost                                    | `expansion-06` |
 | D15 | Results                                 | I won, an opponent won                       | `results-01`   |
 
-### Table mode (`src/ui/table/screen.ts`)
+### Table mode before the real pieces moved to the device
 
 | ID  | Screen or state                                                                                        | Picture                |
 | --- | ------------------------------------------------------------------------------------------------------ | ---------------------- |
@@ -111,6 +113,24 @@ All questions use the same panel with other words and options. Two are pictured:
 | T16 | Six players with islands                                                                               | `table-11`             |
 
 Table mode has no settings, help, results or error state. A saved session that cannot be read is dropped without a word.
+
+### Table mode today (`src/app/table.ts`, `src/ui/table/`)
+
+Pictures of every row at the four sizes: `e2e/design.spec.ts` writes them to `docs/screenshots/design/`.
+
+| ID  | Screen or state                                                                  | Picture                         |
+| --- | -------------------------------------------------------------------------------- | ------------------------------- |
+| L1  | Setup: whose turn, what to place, lit spots                                      | `table-1-setup`                 |
+| L2  | Before the roll; the last roll is pale                                           | `table-sea-2-before-roll`       |
+| L3  | The window after a roll: takes, blocked, gold, hand limits, raid                 | `table-2-window`                |
+| L4  | Building: tiles, lit spots, what to pay, undo                                    | `table-3-early`, `table-4-late` |
+| L5  | Sheets: raiders, log, costs, development, a player with pieces, tracks and rates | `table-5-*`                     |
+| L6  | Folded                                                                           | `table-6-fold`                  |
+| L7  | Settings: arrangement, what to show, correction, end, new table                  | `table-7-settings`              |
+| L8  | Correction mode                                                                  | `table-8-fix`                   |
+| L9  | Around the table                                                                 | `table-9-around`                |
+| L10 | Questions on the map: raider or pirate, knight to give up, capital               | none                            |
+| L11 | Closing screen                                                                   | `table-end`                     |
 
 ### Planned for table mode (Phase 2)
 
@@ -198,28 +218,16 @@ Every row above has a working effect in both modes, or the reason why not. Detai
 | Results                       | Yes: salute, confetti, row by row             | Yes: confetti, row by row, turned to the winner            | No salute on the board: there are no pieces on it             |
 | Debug strip                   | No                                            | No                                                         | Developers only                                               |
 
-### Not in table mode, because the pieces are physical
+### Not in table mode, because the cards are real
 
-| Element or moment            | Screens                | Bot mode                      | Table mode                                                                                                  | Reason if it does not apply                              |
-| ---------------------------- | ---------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Building and placing         | G1, G5, G7, H8         | Yes                           | No                                                                                                          | Players place real pieces                                |
-| Build costs                  | H9                     | Yes, inside each build button | Now: no. Next: **a sheet with the costs** and the reminders for 7 and the raid (N2)                         | Reference only. Players pay with real cards              |
-| Roads and ships              | G7, C5, C7             | Yes                           | No                                                                                                          | Real pieces                                              |
-| Knights and ramparts         | C1, C2                 | Yes                           | No                                                                                                          | Real pieces                                              |
-| Robber and pirate travel     | G7, C6, D3             | Yes                           | No. Now: the robber is drawn on the desert, also after it moved. Next: no robber on the board               | Players move the real robber                             |
-| Resource and commodity cards | H5, H6, D1, D2, D4, D5 | Yes                           | No                                                                                                          | Real cards. A 7 shows a reminder (T5)                    |
-| Bank                         | H2, C4, D6             | Yes                           | No                                                                                                          | Real cards                                               |
-| Trading                      | G8, D6, D7, D8, D9     | Yes                           | No                                                                                                          | Players talk                                             |
-| City improvements            | H13, C3                | Paid with commodities         | Now: levels on the private screen (T14). Next: **open to everyone** (N4), changed in the develop sheet (N5) | Players pay with real cards and set the level themselves |
-| Required answers             | C9                     | Yes                           | No                                                                                                          | Players settle them at the table                         |
+| Element or moment                | Screens               | Reason                                                         |
+| -------------------------------- | --------------------- | -------------------------------------------------------------- |
+| Hands, bank, trading, discarding | H2, H5, H6, C4, D1–D9 | Players hold and trade real cards. The device names the amount |
+| Drawing and playing cards        | H5, H6, C8            | The decks are real. «لعبت بطاقة» on the map comes in Phase 4   |
 
 ### Facts the device never shows in table mode
 
-- Who won a raid, how strong the knights are, or which city falls.
-- What resource cards anyone holds.
-- Where the robber stands after it has moved.
-- The unplayed development cards of a player in the base game, outside the cover. The landmark among them is a secret point; the others are hidden with it, so nobody can guess it.
-- Points that nobody entered. The strip shows only what players enter.
-- That someone has won, unless the players say so.
+- What anyone holds. It names prices, takes and limits, and never checks them.
+- Which card someone drew. Points of cards are added by hand in the sheet of a player.
 
-Points, city levels and special cards are open to everyone from Phase 2 on (owner, 2026-12-25).
+Everything on the map is open to everyone: points, levels, knights, pieces left and exchange rates.

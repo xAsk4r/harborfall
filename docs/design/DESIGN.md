@@ -83,7 +83,7 @@ Six identities, the same in both modes. Each has a colour, a cloth pattern and a
 
 In table mode a player's place is filled with the seat colour. Text on it needs a darker cloth: `--seat-n-f` for the fill and `--seat-n-on` for the text. Contrast is 6.1 blue, 7.8 yellow, 5.1 green, 5.9 red, 7.1 violet, 12.5 ivory.
 
-Seats 1 to 4 keep the values of `src/render/theme.ts`. Seats 5 and 6 exist in table mode only.
+Seats 1 to 4 keep the values of `src/render/theme.ts`. Seats 5 and 6 exist in table mode only; `scripts/art/build.mjs` recolours their pieces from the painted ones.
 
 ## 4. Type
 
@@ -94,19 +94,18 @@ Seats 1 to 4 keep the values of `src/render/theme.ts`. Seats 5 and 6 exist in ta
 
 Rakkas is under the SIL Open Font License and is hosted with the game: Arabic and Latin files, with the licence beside them. Letter joining was checked in the screenshots. The kasra of «أنهِ الدور» was checked at 120 px: it is drawn in the right place, but as a thin stroke that is hard to see at button size. The word reads correctly without it. Text that needs its vowel marks is set in Tajawal, like «ابنِ وتاجر واستوطن الجزيرة».
 
-| Step    | Face and size            | Line height | Use                                                                                   |
-| ------- | ------------------------ | ----------- | ------------------------------------------------------------------------------------- |
-| Total   | Rakkas 58 (folded 44)    | 1           | Sum of the dice in table mode                                                         |
-| Title   | Rakkas 60 (phone 40)     | 1.2         | Game title. Live text; see the steps below                                            |
-| Score   | Rakkas 38 to 42          | 1           | Victory points                                                                        |
-| Primary | Rakkas 31                | 1.15        | Primary button                                                                        |
-| Name    | Tajawal 800, 24 to 44    | 1.3         | Player name on the private screen. A long name takes two smaller lines (24, phone 16) |
-| Heading | Tajawal 800, 18          | 1.4         | Panel and dialog titles                                                               |
-| Strong  | Tajawal 700, 16          | 1.4         | Status line, button text, names in panels                                             |
-| Body    | Tajawal 500, 15          | 1.55        | Explanations, card text                                                               |
-| Small   | Tajawal 500 or 700, 13.5 | 1.45        | Counts and labels. 12 is the smallest size anywhere outside the board                 |
+| Step    | Face and size            | Line height | Use                                                                   |
+| ------- | ------------------------ | ----------- | --------------------------------------------------------------------- |
+| Total   | Rakkas 58 (folded 44)    | 1           | Sum of the dice in table mode                                         |
+| Title   | Rakkas 60 (phone 40)     | 1.2         | Game title. Live text; see the steps below                            |
+| Score   | Rakkas 38 to 42          | 1           | Victory points                                                        |
+| Primary | Rakkas 31                | 1.15        | Primary button                                                        |
+| Heading | Tajawal 800, 18          | 1.4         | Panel and dialog titles                                               |
+| Strong  | Tajawal 700, 16          | 1.4         | Status line, button text, names in panels                             |
+| Body    | Tajawal 500, 15          | 1.55        | Explanations, card text                                               |
+| Small   | Tajawal 500 or 700, 13.5 | 1.45        | Counts and labels. 12 is the smallest size anywhere outside the board |
 
-A long title steps down instead of pushing the page: 60 px up to 28 characters, 42 px up to 60, 30 px beyond that (phone 40, 27, 22). The prototypes were tested with a title of twice the present length and with names of 16 characters, the longest that setup accepts: add `&stress=1` to an address. On the private screen a long name takes two lines. In the player strip it ends in "…", while the turn tag and the profile sheet show it whole.
+A long title steps down instead of pushing the page: 60 px up to 28 characters, 42 px up to 60, 30 px beyond that (phone 40, 27, 22). The prototypes were tested with a title of twice the present length and with names of 16 characters, the longest that setup accepts: add `&stress=1` to an address. In the player strip a long name ends in "…", while the turn tag and the profile sheet show it whole.
 
 Harbor ratios are part of the board and shrink with it. On a phone the signs are drawn 28 % larger, so the ratio stays at about 12 px.
 
@@ -135,11 +134,11 @@ Rules: no letter-spacing in Arabic. No Rakkas below 24 px, except the count badg
 
 ## 7. Board
 
-- Island with harbors: at least 65 % of the window height on a desktop. The bot game reaches 74 %, table mode 85 % with four players and 82 % with six.
+- Island with harbors: at least 65 % of the window height on a desktop. The bot game reaches 74 %, table mode 82 % with six.
 - Layers from below: sea, pale shallow water, foam line, beach, painted hexes, harbors, tokens, roads, pieces.
-- Token: cream disc, Rakkas numeral, dots below. 6 and 8 are red. In table mode 6 and 9 are underlined, on the tokens, in the large total and in the points of each place.
+- Token: cream disc, Rakkas numeral, dots below. 6 and 8 are red. In table mode 6 and 9 are underlined, on the tokens and in the total.
 - Rolled hex: a yellow rim with an ink edge and a soft glow. The painting stays untouched. Other hexes are darkened by 34 % from the roll until "next turn", so everyone around the table sees at a glance which land pays. Before the roll the whole map is bright. The owner saw this and kept it (2026-12-25).
-- In table mode the board shows no robber. The device knows where it starts, on the desert, but not where the players move it.
+- Both modes draw the same board with the same pieces (`BoardRenderer`).
 - The board is never mirrored, and panels never resize it. A panel may cover sea, but not a hex or a harbor. Exceptions: the card reference, and any sheet that a player opens on a tablet or phone. They close again with one press.
 
 ## 8. Components and states
@@ -156,29 +155,29 @@ Every pressable thing has these states:
 | Disabled       | Grey timber, no shadow. It stays focusable and says why: missing goods are hollow with a red number |
 | Waiting        | The label stays, and a small rope ring turns at its side                                            |
 
-| Component                | Contents and special states                                                                                                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Primary button           | Brass, at most one on a screen. Roll before the dice, then end turn, in the same place. On the menu, a saved game makes "continue" the brass button and "new game" becomes timber              |
-| Build tile               | Piece, name, cost on a parchment strip. Normal, missing goods, selected, no pieces left («نفدت القطع», proposed)                                                                               |
-| Player panel             | Seal, name, points, cards, progress cards, knights, levels. Waiting, current turn (brass ring), thinking, award holder (ribbon at the seal)                                                    |
-| Player place, table mode | Seat colour, seal, name, points in a badge. Current (raised, brass ring), sheet open (light ring), received a card (scroll mark). Pressing it opens the profile                                |
-| Side button, table mode  | Icon over a short word; the raider button also carries the count. Open: brass. On a phone the word is only read aloud                                                                          |
-| Sheet, table mode        | One at a time: raiders, costs, card reference, profile, develop. Beside the side buttons; from the bottom on a phone. Closes with its button, by pressing the same side button, or with Escape |
-| Card reference           | A tab for each track; card name, count, text.                                                                                                                                                  |
-| Goods card               | Painted window, icon, count, name. Normal, raised, selected, just arrived                                                                                                                      |
-| Progress card            | Track colour, picture, name; full text when open. Playable, not now, over the limit (red edge)                                                                                                 |
-| Dialog                   | Parchment, heading, close button, buttons at the bottom. Opens from the thing that caused it. Escape closes it when closing is allowed                                                         |
-| Choice strip             | A parchment strip above the bottom row: the question, options, back, cancel. The board keeps its size and stays in use                                                                         |
-| Stepper                  | Minus, number, plus, each at least 44 px. Ends disabled                                                                                                                                        |
-| Switch and segments      | Sun-bleached track, ink knob; the selected segment is brass                                                                                                                                    |
-| Text field               | Light parchment, ink edge, seal of the seat beside it, aligned to the right. Error: red edge and a sentence below                                                                              |
-| Raider track             | Painted scene, seven steps with the ship, attack against defence (bot mode only). Safe, in danger (red step pulses once), arrived                                                              |
-| Dice                     | Ivory and red dice, an event die with the ship or a gate. Table mode: always in the bottom left corner beside the total. Hidden, landed, faded after the turn                                  |
-| Status line              | One parchment tag above the primary button                                                                                                                                                     |
-| Toast                    | Parchment tag at the top centre for 3.5 s. Information in ink, error with a red edge and icon                                                                                                  |
-| Notice                   | A line at the top of a sheet for failed loading or a damaged save, with the action that solves it                                                                                              |
-| Empty                    | A dashed card outline, and a sentence if nothing else is there                                                                                                                                 |
-| Loading                  | Sea and title at once; a small ship crosses the shallow water below                                                                                                                            |
+| Component                | Contents and special states                                                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Primary button           | Brass, at most one on a screen. Roll before the dice, then end turn, in the same place. On the menu, a saved game makes "continue" the brass button and "new game" becomes timber    |
+| Build tile               | Piece, name, cost on a parchment strip. Normal, missing goods, selected, no pieces left («نفدت القطع», proposed)                                                                     |
+| Player panel             | Seal, name, points, cards, progress cards, knights, levels. Waiting, current turn (brass ring), thinking, award holder (ribbon at the seal)                                          |
+| Player place, table mode | Seat colour, seal, name, points in a badge. Current (raised, brass ring), sheet open (light ring), received a card (scroll mark). Pressing it opens the profile                      |
+| Side button, table mode  | Icon over a short word; the raider button also carries the count. Open: brass. On a phone the word is only read aloud                                                                |
+| Sheet, table mode        | One at a time: raiders, log, costs, develop, a player. Beside the side buttons; from the bottom on a phone. Closes with its button, by pressing the same side button, or with Escape |
+| Card reference           | A tab for each track; card name, count, text.                                                                                                                                        |
+| Goods card               | Painted window, icon, count, name. Normal, raised, selected, just arrived                                                                                                            |
+| Progress card            | Track colour, picture, name; full text when open. Playable, not now, over the limit (red edge)                                                                                       |
+| Dialog                   | Parchment, heading, close button, buttons at the bottom. Opens from the thing that caused it. Escape closes it when closing is allowed                                               |
+| Choice strip             | A parchment strip above the bottom row: the question, options, back, cancel. The board keeps its size and stays in use                                                               |
+| Stepper                  | Minus, number, plus, each at least 44 px. Ends disabled                                                                                                                              |
+| Switch and segments      | Sun-bleached track, ink knob; the selected segment is brass                                                                                                                          |
+| Text field               | Light parchment, ink edge, seal of the seat beside it, aligned to the right. Error: red edge and a sentence below                                                                    |
+| Raider track             | Painted scene, seven steps with the ship, attack against defence (bot mode only). Safe, in danger (red step pulses once), arrived                                                    |
+| Dice                     | Ivory and red dice, an event die with the ship or a gate. Table mode: always in the bottom left corner beside the total. Hidden, landed, faded after the turn                        |
+| Status line              | One parchment tag above the primary button                                                                                                                                           |
+| Toast                    | Parchment tag at the top centre for 3.5 s. Information in ink, error with a red edge and icon                                                                                        |
+| Notice                   | A line at the top of a sheet for failed loading or a damaged save, with the action that solves it                                                                                    |
+| Empty                    | A dashed card outline, and a sentence if nothing else is there                                                                                                                       |
+| Loading                  | Sea and title at once; a small ship crosses the shallow water below                                                                                                                  |
 
 ## 9. Actions in the bot game
 
@@ -196,24 +195,23 @@ Road and ship stay two buttons, so the pressed button already says which one is 
 
 Only the sizes marked * are drawn as prototypes. The other rules are proposals to test in Phase 2.
 
-| Screen                               | Desktop, 1366x768 *                                                                                                                                                                                           | Tablet, 1024x768                                                | Phone, 390x844 *                                                                                                                                          |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Menu                                 | Whole island left, harbor signs included. Title and options right, 500 px. Buttons below                                                                                                                      | Same, options 420 px, island cropped by the left edge           | Title, island, options, two rows of buttons                                                                                                               |
-| Bot game                             | Opponents and log right, 238 px. Raid and tracks left, 250 px. Hand, build tiles, dice and end turn in the bottom row                                                                                         | Side columns 200 px, raid shown as steps, tracks as three discs | Opponent chips, raid and track discs, island, status, hand, build tiles, last row                                                                         |
-| Table                                | Bottom row from the right: players, develop, total, dice, next turn. Side buttons at the right edge, settings, help and menu at the top left, turn tag above the button. Sheets 268 px, card reference 530 px | * Same, smaller places. Six players: seal above name            | Side buttons, develop and settings in one row at the top; turn tag, dice and next turn, then the players at the bottom. Help and menu are inside settings |
-| Cards of a player (`screen=private`) | Up to four cards side by side, draw buttons below, then close                                                                                                                                                 | Same                                                            | Cards in a 2 by 2 grid, draw buttons, close                                                                                                               |
+| Screen   | Desktop, 1366x768 *                                                                                                                                                                | Tablet, 1024x768                                                | Phone, 390x844 *                                                                                                                          |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Menu     | Whole island left, harbor signs included. Title and options right, 500 px. Buttons below                                                                                           | Same, options 420 px, island cropped by the left edge           | Title, island, options, two rows of buttons                                                                                               |
+| Bot game | Opponents and log right, 238 px. Raid and tracks left, 250 px. Hand, build tiles, dice and end turn in the bottom row                                                              | Side columns 200 px, raid shown as steps, tracks as three discs | Opponent chips, raid and track discs, island, status, hand, build tiles, last row                                                         |
+| Table    | Players in the bottom row, action tiles above them, last roll and brass button at the left. Side buttons at the right edge, settings, help and menu at the top left. Sheets 268 px | Same, smaller places. Six players: seal above name              | Side buttons and settings in one row at the top; turn tag, tiles, dice and next turn, then the players. Help and menu are inside settings |
 
 More rules:
 
 - Nothing important depends on scrolling. The primary button is visible at every size.
 - A tablet on a table: names at least 19 px (14 with six players), total 58 px, targets at least 44 px, no information that needs a pointer to rest on it.
-- Cities and knights: the special cards of a player open directly from the profile, without a "hand the device to" cover. Everyone may see them. They keep their own sheet, apart from points and levels.
-- Base game: the landmark («المَعلَم», a hidden victory point) stays secret, as the rules say. The profile shows only how many unplayed development cards a player holds. Their names stay behind the cover, all of them: if only the landmark were hidden, everyone would know what the hidden card is.
-- Closing screen of table mode (not drawn): places by the points players entered, equal points share a place, city levels beside them. It has the look of the results of the bot game, and opens only from «أنهوا اللعبة».
-- Table mode has a setting with two arrangements. **One side** is the default: all places in the bottom row. **Around the table**: every second place sits at the top edge, upside down, for people who sit opposite.
+- No card of a table is on the screen (since Phase 3 of `TABLE-PLAN.md`): players hold real ones, so there is no private screen and no cover.
+- Closing screen of table mode: places by the points on the map, equal points share a place, city levels beside them. It has the look of the results of the bot game, and opens when the player on turn declares the win or from «أنهوا اللعبة».
+- Bottom row of a table from the right: the action tiles over the players, then the last roll and the brass button. Settings, help and menu at the top left with undo beside the tiles; side buttons at the right edge. What to pay stands above the tiles.
+- Table mode has a setting with two arrangements. **One side** is the default: all places in the bottom row. **Around the table**: every second place sits at the top edge, upside down, for people who sit opposite, and windows, messages and questions turn to the player they are for.
 - Folded table mode keeps the players' points, the current player, the dice and the next step. The side buttons shrink to one that brings everything back. The island grows on a desktop and a tablet; on a phone its width is the limit, so only the tools go away.
 - Between 701 and 1100 px the tablet rules apply; at 700 px and below, the phone rules.
-- In portrait on a tablet, use the phone order with desktop sizes. Table mode: develop, total, dice and next turn in one row, the players in a wide row below it.
+- In portrait on a tablet, use the phone order with desktop sizes. Table mode: tiles, then the dice and the next turn, then the players in a wide row.
 - Table mode is played most, on a laptop or a big screen (the owner, 2026-12-25). It is checked at 1366x650, 1536x730, 1920x950, 2560x1300, 1024x700, 820x1180 and 844x390 as well: a window with a browser bar is lower than the screen. No ordinary name may be cut off.
 - A big screen is looked at from further away. `--k` in `parts.css` grows with the window (1, 1.15, 1.3, 1.75, 2.4), and `zoom: var(--k)` applies it to table mode's controls, all dialogs, notices and the menu. The panels of the bot game do not use it yet.
 - A phone on its side: the seal stands above the name, as with six players on a tablet.
@@ -227,14 +225,14 @@ More rules:
 2. Answers to a press take 100 to 150 ms, panels and dialogs 240 to 340 ms, a change of screen 400 ms. Every time, curve and distance has a name in `src/render/motion.ts`. The dice, the raid, the opening of a game and the win are the only longer moments, and a tap hurries or ends each.
 3. Things are heavy: they arrive quickly and settle with one small bounce. Parchment unrolls, timber drops, cards slide.
 4. The sea never stops between screens. The menu island sails into the position of the game board while panels arrive from their own edges. This replaces the hard cut.
-5. Table mode updates its elements instead of rebuilding the page, so the ship, the ring and the total can move. Its dice are thrown in the middle as in the bot game and settle in their corner.
+5. Table mode updates its elements instead of rebuilding the page, so the ship, the ring and the total can move. Its board is the bot game's, dice included.
 6. Table mode gets the sea of the bot game with the same timing (`src/render/ambient.ts`): drifting water, a glint every 0.3 to 0.7 s, two or three gulls every 24 to 44 s. The raider ship moves only after a roll.
 7. Only `transform` and `opacity` are animated. The frame budget of the baseline remains the limit.
 8. With reduced motion, or "skip animations", every change is immediate and nothing is lost.
 
 ## 12. Words
 
-Existing strings stay. The owner approved these new ones on 2026-12-25. «أخفِ أغراضي» was turned down, because a player's things may be seen by everyone: the button stays «إغلاق». The cover and «اعرض أغراضي» stay only for the development cards of the base game, where the landmark is secret.
+Existing strings stay. The owner approved these new ones on 2026-12-25. «أخفِ أغراضي» was turned down, because a player's things may be seen by everyone: the button stays «إغلاق». Since Phase 3 of the table plan no card is on the screen, so the cover, «اعرض أغراضي» and the rows below about a player's cards are gone.
 
 The special cards are called **«البطاقات الخارقة»** everywhere, in both modes (one card: «بطاقة خارقة»). Phase 2 replaces every «بطاقات التقدّم» and «بطاقة تقدّم» in `src/ui/i18n/ar.ts`. Development cards keep their name. The drawings still show the old name.
 

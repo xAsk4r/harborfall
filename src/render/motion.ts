@@ -114,6 +114,11 @@ const MS = {
   drift: 213_000,
   /** A layer as large as the screen moves this often: every frame of it repaints everything. */
   driftStep: 33,
+  /**
+   * The board of a table is drawn at most this often: every frame at 60 or 75 Hz, every second one at
+   * 144 Hz. A small graphics chip redraws a big screen no faster, and gets hot trying.
+   */
+  frame: 13,
   glint: 1100,
   /** Between glints: at least, and at most this much more. */
   glintWait: 260,

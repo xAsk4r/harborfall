@@ -69,6 +69,6 @@ Prompts, each after the shared style text:
 
 ## Not requested
 
-- Pieces for the violet and ivory seats: table mode uses real pieces, so a drawn seal is enough.
+- Pieces for the violet and ivory seats: `scripts/art/build.mjs` recolours the painted ones, which is enough.
 - A title picture: the title stays live text.
 - Resource and commodity icons: the existing SVG set is good enough at every size.

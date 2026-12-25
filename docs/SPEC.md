@@ -686,7 +686,7 @@ The look is described in `docs/design/DESIGN.md`. What the screens do:
 - **Shared parts**: both modes use the same buttons, dialogs, dice, seals and card faces
   (`parts.ts`, `modal.ts`, `cards.ts`), and the same theme. `theme.ts` is the only home of colours;
   `tests/ui/colours.test.ts` keeps it so.
-- **Panels** (`panels.ts`): raiders, city tracks, log and costs, and the sheets of table mode. The
+- **Panels** (`panels.ts`): raiders, city tracks, log and costs, and the sheets of a table. The
   list says where each one stands on a desktop, a tablet and a phone and whether it starts open,
   compact or closed. The costs start closed and the log compact; what the player folds is remembered.
 - **Actions** (`actions.ts`): every tile shows a picture, a word and its price. A tile that cannot be
@@ -701,7 +701,7 @@ The look is described in `docs/design/DESIGN.md`. What the screens do:
 
 ## 19. Table rules (engine): real cards, pieces on the device
 
-Friends around one screen. The device holds the map, every piece and the dice; the cards are real. The rules live in the engine (`src/engine/table`), the decisions and their reasons in `docs/design/TABLE-PLAN.md` section 11. **The screen described below under "tabletop mode" still runs on its own older model** (`src/ui/table`); the next phase moves it onto these rules.
+Friends around one screen. The device holds the map, every piece and the dice; the cards are real. The rules live in the engine (`src/engine/table`), the decisions and their reasons in `docs/design/TABLE-PLAN.md` section 11. The screen is described in 19.6.
 
 ### 19.1 Seats, boards, state
 
@@ -748,16 +748,21 @@ So a table never enters the phases `discard`, `steal` and `gold`, and `exp_choic
 
 On top of the others: no card in any hand or deck, no trade, none of the card phases above, added points whole and not negative. `npm run sim:table -- --games 500` plays random tables of all 20 kinds with corrections and undos mixed in, and checks invariants and undo at every step; `tests/engine/table/payout.test.ts` compares the payout with the bot game on 200 positions.
 
-## Trade manners and tabletop mode
+### 19.6 On screen
+
+`src/app/table.ts` runs the session and draws the map with the bot game's `BoardRenderer`; it is loaded after the menu. `src/app/tableModel.ts` turns a session into what the page shows (`src/ui/table/view.ts`), and `src/ui/table/` draws it. The screen asks `getLegalActions` and never decides what is legal.
+
+- **Setup** names the player, says what to place and lights the legal spots. Small spots ask for a confirming tap on a touch screen, as in the bot game.
+- **Action tiles** carry the piece, its name and its price. A tile that cannot be used says why. After a placement one line names the player and the real cards to pay; undoing the placement removes it.
+- **The window after a roll** lists what each player takes, what the robber blocked, gold and academy choices, the hand limits after a 7, and the raid. When nobody gets anything, a short message replaces it. The last roll stays visible, pale once the turn has passed, and opens the window again.
+- **The strip** shows points counted from the map and badges for the longest road, the largest army and defender points. A press on a player shows pieces left, tracks and exchange rates.
+- **Undo** has its own tile. **Correction mode** is in the settings: a player, a tool, then a spot or a number. Both are written in the log.
+- **Settings** show or hide each side element on its own (raiders, log, costs, development, the players' badges, the turn tag, the window after a roll) and choose the arrangement: one side, or around the table, where every second place, and whatever is said to it, turns by 180 degrees. Both are remembered on the device (`harborfall.table.view.v1`).
+- **The end**: the screen says when the seat on turn has enough points; that player declares the win, or the table ends the game from the settings. The closing screen can be taken back.
+- The device does not deal or keep any card. Development and special cards come from the real decks. «لعبت بطاقة» (`guideCard`) and the notebook that says which real card is which are Phase 4.
+
+## Trade manners
 
 - A bot proposes at most one player trade per turn and always honours an acceptance of its own terms. Bots counter only the human's offers. The human may write any counter offer.
 - A knight blocks its corner for bot planning, as it does for building.
-- Tabletop mode (`src/ui/table`) is still separate from the engine (its rules are ready in section 19): pieces and resource cards are physical. It shows a random 19-hex board (30 for 5-6 players), rolls the dice (event die and raider track in the expansion), and keeps each player's points, track levels and cards. Points and levels are entered by hand and lie open to everyone, like the special cards of cities and knights. Development cards of the base game are secret: everyone sees how many are unplayed, and their names stay behind a hand-over screen. It cannot see the pieces, so building is not checked and it never finds a winner by itself: the player on turn declares the win, or the table ends the game from the settings, and the closing screen ranks the entered points (a declared winner comes first, equal points share a place). Both can be taken back. The online mode is not built.
-- Its dice are thrown over the map. The total, the lit land and the raider count are told when they lie still or are home; until then the next step is blocked, and a tap hurries them. Announcements turn to the player on turn. The private screen turns over like a card and is covered again before it closes.
-- What tabletop mode does block:
-  - A second roll in the same turn.
-  - Buying a development card outside your own turn after the roll. With 5-6 players there is also the special building phase: from the second turn on, between "next turn" and the roll, everyone except the player who just finished may buy, including the player about to roll. (This is the 5th-edition rule; newer editions replace it with paired players, which is not used.)
-  - Playing a development card outside your turn, a second one in the same turn, or one bought during this turn. A card bought between turns counts as bought before the turn. A play can be taken back until the turn passes.
-  - Progress cards: drawing by hand past 4, and using or dropping one off your turn unless you hold more than 4.
 - A bot proposes a player trade only when it is exactly one card short of what it is saving for.
-- The tabletop board can add two rings of sea with four small islands (gold included). One button folds the tools away so the board can grow. Players sit on one side of the device, or every second one across the table, whose place, total and cards are then turned by 180 degrees.
