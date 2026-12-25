@@ -91,13 +91,13 @@ Methods: **cut** = white removed from the outer edge plus enclosed gaps; **land*
 | dock.yellow           | 532, 508, 186, 140 | cut    | spare          |               |
 | dock.green            | 758, 509, 185, 139 | cut    | spare          |               |
 | barge                 | 550, 721, 190, 116 | cut    | spare          |               |
-| icon.anchor           | 113, 881, 62, 76   | cut    | use            | UI decoration |
+| icon.anchor           | 113, 881, 62, 76   | cut    | spare          | UI decoration |
 | icon.anchor-dup       | 534, 881, 62, 76   | cut    | unused         | duplicate     |
-| icon.compass-rose     | 201, 875, 85, 86   | cut    | use            | UI decoration |
+| icon.compass-rose     | 201, 875, 85, 86   | cut    | spare          | UI decoration |
 | icon.compass-rose-dup | 622, 875, 85, 86   | cut    | unused         | duplicate     |
-| icon.compass          | 310, 893, 72, 54   | cut    | use            | UI decoration |
+| icon.compass          | 310, 893, 72, 54   | cut    | spare          | UI decoration |
 | icon.compass-dup      | 730, 892, 73, 56   | cut    | unused         | duplicate     |
-| icon.crates           | 409, 879, 82, 76   | cut    | use            | UI decoration |
+| icon.crates           | 409, 879, 82, 76   | cut    | spare          | UI decoration |
 | icon.crates-dup       | 831, 879, 81, 76   | cut    | unused         | duplicate     |
 
 ### ref-sea-map
@@ -111,8 +111,8 @@ Methods: **cut** = white removed from the outer edge plus enclosed gaps; **land*
 | ID                 | Box                | Method | Decision | Note                         |
 | ------------------ | ------------------ | ------ | -------- | ---------------------------- |
 | panel.frame        | 0, 0, 864, 1152    | rect   | use      | sliced into a scalable frame |
-| panel.card-explore | 120, 460, 291, 401 | rect   | use      |                              |
-| panel.card-trade   | 455, 460, 291, 401 | rect   | use      |                              |
+| panel.card-explore | 120, 460, 291, 401 | rect   | spare    |                              |
+| panel.card-trade   | 455, 460, 291, 401 | rect   | spare    |                              |
 | panel.ship-row     | 50, 120, 764, 255  | rect   | unused   | per the brief                |
 | panel.node-track   | 60, 925, 744, 180  | rect   | unused   | per the brief                |
 
@@ -120,21 +120,21 @@ Methods: **cut** = white removed from the outer edge plus enclosed gaps; **land*
 
 | ID                 | Box                | Method | Decision | Note                                 |
 | ------------------ | ------------------ | ------ | -------- | ------------------------------------ |
-| improve.commerce.5 | 125, 58, 227, 131  | rect   | use      | level 5; painted side icons left out |
-| improve.commerce.4 | 116, 196, 243, 121 | rect   | use      | level 4; painted side icons left out |
-| improve.commerce.3 | 112, 324, 252, 122 | rect   | use      | level 3; painted side icons left out |
-| improve.commerce.2 | 112, 452, 252, 122 | rect   | use      | level 2; painted side icons left out |
-| improve.commerce.1 | 112, 582, 252, 122 | rect   | use      | level 1; painted side icons left out |
-| improve.council.5  | 556, 57, 231, 132  | rect   | use      | level 5; painted side icons left out |
-| improve.council.4  | 550, 195, 245, 122 | rect   | use      | level 4; painted side icons left out |
-| improve.council.3  | 547, 323, 250, 123 | rect   | use      | level 3; painted side icons left out |
-| improve.council.2  | 547, 451, 250, 123 | rect   | use      | level 2; painted side icons left out |
-| improve.council.1  | 546, 580, 252, 123 | rect   | use      | level 1; painted side icons left out |
-| improve.academy.5  | 992, 58, 226, 131  | rect   | use      | level 5; painted side icons left out |
-| improve.academy.4  | 986, 196, 242, 121 | rect   | use      | level 4; painted side icons left out |
-| improve.academy.3  | 982, 324, 249, 122 | rect   | use      | level 3; painted side icons left out |
-| improve.academy.2  | 980, 452, 251, 122 | rect   | use      | level 2; painted side icons left out |
-| improve.academy.1  | 979, 582, 252, 122 | rect   | use      | level 1; painted side icons left out |
+| improve.commerce.5 | 125, 58, 227, 131  | rect   | spare    | level 5; painted side icons left out |
+| improve.commerce.4 | 116, 196, 243, 121 | rect   | spare    | level 4; painted side icons left out |
+| improve.commerce.3 | 112, 324, 252, 122 | rect   | spare    | level 3; painted side icons left out |
+| improve.commerce.2 | 112, 452, 252, 122 | rect   | spare    | level 2; painted side icons left out |
+| improve.commerce.1 | 112, 582, 252, 122 | rect   | spare    | level 1; painted side icons left out |
+| improve.council.5  | 556, 57, 231, 132  | rect   | spare    | level 5; painted side icons left out |
+| improve.council.4  | 550, 195, 245, 122 | rect   | spare    | level 4; painted side icons left out |
+| improve.council.3  | 547, 323, 250, 123 | rect   | spare    | level 3; painted side icons left out |
+| improve.council.2  | 547, 451, 250, 123 | rect   | spare    | level 2; painted side icons left out |
+| improve.council.1  | 546, 580, 252, 123 | rect   | spare    | level 1; painted side icons left out |
+| improve.academy.5  | 992, 58, 226, 131  | rect   | spare    | level 5; painted side icons left out |
+| improve.academy.4  | 986, 196, 242, 121 | rect   | spare    | level 4; painted side icons left out |
+| improve.academy.3  | 982, 324, 249, 122 | rect   | spare    | level 3; painted side icons left out |
+| improve.academy.2  | 980, 452, 251, 122 | rect   | spare    | level 2; painted side icons left out |
+| improve.academy.1  | 979, 582, 252, 122 | rect   | spare    | level 1; painted side icons left out |
 
 ### ui-barbarian-track
 

@@ -28,6 +28,12 @@ The team is still discussing the interface, so each kind of change has one home:
 | Places and sizes of panels       | `src/ui/hud.css`, `src/ui/table/table.css`     | `a/layout.css`   |
 | Faces of cards                   | `src/ui/cards.ts`, `src/ui/cards.css`          | `a/cards.css`    |
 | What a shared component contains | `src/ui/parts.ts`, `src/ui/parts.css`          | `parts.ts`       |
+| Which real card means which card | `src/ui/table/links.ts`                        |                  |
+| Sounds                           | `src/render/sounds.ts`                         |                  |
+| Times and curves of motion       | `src/render/motion.ts`                         |                  |
+| Size of all on large screens     | `--k` in `src/ui/parts.css`                    |                  |
+
+`docs/EXTENDING.md` is the same list in Arabic with examples. `tests/ui/one-place.test.ts` proves it for a seat colour, a card face, a card link, a sound and a panel's place.
 
 `theme.ts` is the only file with colour values, apart from the three files that paint pictures in code when an image is missing (`textures.ts`, `expansionArt.ts`, `seaArt.ts`). Vite writes its values into the page as CSS variables before the first paint, and both board renderers read the same object, so a seat is defined once. `tests/ui/colours.test.ts` fails when another file has a colour or uses a variable that nobody defines.
 

@@ -4,13 +4,13 @@ Goal: a painted board game on open sea, with ink outlines and watercolour textur
 
 ## 0. Image art and code art (Phase 10)
 
-- **Image files** come from the owner's designs in `art/source/` (see `ART-INVENTORY.md`). `node scripts/art/build.mjs` cuts them into WebP atlases and HUD images in `src/assets/art/` and writes the typed manifest `src/render/artManifest.ts` (element id, file, anchor, scale, fallback). Never edit the outputs by hand. No external image URLs, no web fonts.
-- **Atlases:** `core` (land tiles, settlements, cities, robber) loads with the board; `expansion` (knights, merchant) only in expansion games; `sea` (ships, pirate, shipwreck, serpent, lighthouse, fog) only in seafaring games. No 2x files: the sources do not have the pixels.
+- **Image files** come from the owner's designs in `art/source/` (see `ART-INVENTORY.md`). `node scripts/art/build.mjs` cuts them into WebP atlases and HUD images in `src/assets/art/` and writes the typed manifest `src/render/artManifest.ts` (element id, file, anchor, scale, fallback). Never edit the outputs by hand. No external image URLs; the two fonts are bundled.
+- **Atlases:** `core` (land tiles, settlements, cities, robber) loads with the board; `expansion` (knights, merchant) only in expansion games; `sea` (ships, pirate, shipwreck, serpent, lighthouse, fog) only in seafaring games; `guests` (pieces of seats five and six) only at tables of more than four. No 2x files: the sources do not have the pixels.
 - **Code art:** tokens, roads, harbor signs, dice, city wall, metropolis towers, open sea, and the SVG icons in `src/assets/art/svg/` (resources, commodities, gold hex, plain sea hex, island marker).
 - **Fallback:** everything loaded from a file also has a code-drawn version (Sections 4, 7, 8), baked only when its file fails to load. The HUD keeps the dot track and coloured level cells under its images.
 - **Board:** flat-top hexes. The engine lattice stays pointy-top; `render/layout.ts` turns it 90°. The wooden table and hex frame of Sections 2 and 3 are replaced by open water with faint hex cells.
-- **Seats:** blue ●, yellow ▲, green ■, red ◆. Each seat also keeps a road pattern. Pieces have a light rim and contact shadow; inactive knights are greyed and carry a crescent.
-- **Raider sea:** a HUD panel with 7 stone discs; spot 0 is where the longship waits, spots 1-7 are the discs (positions in `ui/expansion.ts`).
+- **Seats:** blue ●, yellow ▲, green ■, red ◆, violet ★, ivory chevrons. Colours come from `players` in `render/theme.ts`; the build paints the badges on the pieces with them. Each seat also keeps a road pattern. Pieces have a light rim and contact shadow; inactive knights are greyed and carry a crescent.
+- **Raider sea:** a HUD panel with 7 stone discs; spot 0 is where the longship waits, spots 1-7 are the discs (positions in `SEA_SPOTS`, `ui/parts.ts`).
 
 ## 1. Light and depth
 
@@ -50,13 +50,15 @@ Goal: a painted board game on open sea, with ink outlines and watercolour textur
 - **City**: a tall tower joined to a house, same shading rules.
 - **Road**: a wooden stick in the player color with a darker underside strip, rounded ends.
 - All pieces cast a shadow down-right.
-- Colorblind-safe palette (Okabe–Ito) **plus a pattern** on every piece face, so colors never carry meaning alone:
-  | Seat | Color                    | Pattern          |
-  | ---- | ------------------------ | ---------------- |
-  | 0    | blue `#0072b2`           | plain            |
-  | 1    | orange `#e69f00`         | diagonal stripes |
-  | 2    | bluish green `#009e73`   | dots             |
-  | 3    | reddish purple `#cc79a7` | cross-hatch      |
+- Every seat has a color, **a pattern and an emblem**, so colors never carry meaning alone (`players` in `render/theme.ts`):
+  | Seat | Color            | Pattern | Emblem   |
+  | ---- | ---------------- | ------- | -------- |
+  | 0    | blue `#d99f22`   | plain   | circle   |
+  | 1    | yellow `#e0a82e` | stripes | triangle |
+  | 2    | green `#4c8c3b`  | dots    | square   |
+  | 3    | red `#c4453b`    | hatch   | diamond  |
+  | 4    | violet `#7a4fa3` | waves   | star     |
+  | 5    | ivory `#e9dfc8`  | bands   | chevrons |
 
 ## 8. Robber
 
@@ -81,8 +83,8 @@ Everything that moves, with its rules and sources, is listed in `docs/ANIMATIONS
 
 ## 11. Typography and HUD
 
-- System serif stack with **lining figures** (`'Palatino Linotype', 'Book Antiqua', Palatino, serif`) for numerals and titles; system sans for HUD text. (Georgia was rejected: its old-style figures make token numbers bob.)
-- HUD panels look like parchment cards with the player's color and pattern swatch.
+- Rakkas for titles, large numbers and tokens; Tajawal for everything else. Sizes and rules are in `docs/design/DESIGN.md`, values in `src/render/theme.ts`.
+- The look of panels, cards and buttons is described in `docs/design/DESIGN.md`.
 
 ## 12. Expansion pieces (Phase 9)
 

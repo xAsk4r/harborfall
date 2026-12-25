@@ -2,6 +2,11 @@
 
 Original hex-island trade/build/settle game. Arabic-first (RTL), TypeScript, Vite, PixiJS, no UI framework.
 
+- **Table mode** (the main one): 2-6 people around one device. Every card is real, every piece is on the screen.
+- **Bot game**: one player against bots. The base game, cities and knights, islands and ships.
+
+To change something, start with [docs/EXTENDING.md](docs/EXTENDING.md) (Arabic). Rules and architecture: [docs/SPEC.md](docs/SPEC.md).
+
 ## Run, build, deploy
 
 ```
@@ -11,7 +16,7 @@ npm run build        # type-check + production bundle in dist/
 npm run preview      # serve dist/ locally
 ```
 
-`dist/` is plain static files (relative asset paths): upload it to any static host (GitHub Pages, Netlify, S3, nginx). No server is needed.
+A push to `main` publishes the site by itself. `dist/` is plain static files (relative asset paths): upload it to any static host (GitHub Pages, Netlify, S3, nginx). No server is needed.
 
 ## Checks
 
@@ -20,6 +25,8 @@ npm run lint         # eslint + hard-coded string check
 npm run typecheck
 npm test             # engine/bot/render unit tests
 npm run coverage
+npm run sim:table -- --games 500 --seed 1   # random tables with undo and corrections
+npm run bench -- --games 500 --seed 1       # strength of the bots
 npm run e2e          # Playwright; needs Google Chrome installed; builds and serves dist/ itself (E2E_PORT moves it)
 ```
 
