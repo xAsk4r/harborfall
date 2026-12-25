@@ -174,7 +174,7 @@ function hero(): HTMLElement {
   return h(
     'div',
     { cls: 'hero', attrs: { 'aria-hidden': 'true' } },
-    island(MENU_ISLAND, { pieces: MENU_PIECES }).svg,
+    island(MENU_ISLAND, { pieces: MENU_PIECES }),
     ship('ui-ship-red'),
     ship('ui-ship-blue'),
     ship('ui-ship-yellow'),

@@ -62,9 +62,6 @@ const MS = {
   dice: 1000,
   land: 160,
   read: 430,
-  /** The throw of table mode, and the way of the dice to their corner. */
-  toss: 600,
-  home: 300,
 
   // ---- the board ----
   card: 650,

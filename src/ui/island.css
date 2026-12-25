@@ -1,4 +1,4 @@
-/* The drawn island of table mode and of the menu. */
+/* The drawn island of the menu. */
 .island {
   display: block;
   overflow: visible;
@@ -35,34 +35,6 @@
 .hex-edge {
   stroke: var(--hex-edge);
 }
-.dim {
-  fill: var(--dim);
-}
-.dim:not(.on),
-.glow:not(.on) {
-  display: none;
-}
-.dims:not(.on),
-.glows:not(.on) {
-  opacity: 0;
-}
-.glow path {
-  fill: none;
-  stroke-linejoin: round;
-}
-.glow .lit-halo {
-  fill: var(--lit-fill);
-  stroke: var(--lit-glow);
-  stroke-width: 26;
-}
-.glow .lit-ink {
-  stroke: var(--ink);
-  stroke-width: 17;
-}
-.glow .lit {
-  stroke: var(--lit);
-  stroke-width: 11;
-}
 .island .cast {
   fill: var(--cast-piece);
 }
@@ -76,7 +48,7 @@
   stop-color: var(--disc-lo);
 }
 .token {
-  transform: scale(var(--token-size, 1));
+  transform: scale(1);
   transform-box: fill-box;
   transform-origin: center;
 }

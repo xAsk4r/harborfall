@@ -3,8 +3,7 @@ import { h } from './dom';
 import { GO, curve, motionMs } from './motion';
 
 /** The back of a card, the same in every deck: it only says that there is a card. */
-export const cardBack = (): HTMLElement =>
-  h('i', { cls: 'card-back', attrs: { 'aria-hidden': 'true' } });
+const cardBack = (): HTMLElement => h('i', { cls: 'card-back', attrs: { 'aria-hidden': 'true' } });
 
 /** `el` lies face down and turns over. Its face is covered from the first frame on. */
 export function turnOver(el: HTMLElement): void {

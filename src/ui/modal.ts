@@ -16,8 +16,7 @@ let ghost: HTMLElement | null = null;
  */
 function fadeOut(el: HTMLElement): void {
   ghost?.remove();
-  // what is for one pair of eyes is covered again before it goes (`.secret` in motion.css)
-  const ms = motionMs(el.querySelector('.modal.secret') ? 'flip' : 'leave');
+  const ms = motionMs('leave');
   if (ms === 0) return;
   const g = picture(el);
   g.scrollTop = el.scrollTop;

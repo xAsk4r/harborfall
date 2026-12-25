@@ -5,7 +5,7 @@ import { card } from './cards';
 import { h } from './dom';
 import { icon, type IconId } from './icons';
 import { GO, MS, curve, motionMs, type Ms } from './motion';
-import { cardBack, turnOver } from './paper';
+import { turnOver } from './paper';
 import { seatVars } from './parts';
 
 type Who = PlayerId | 'bank';
@@ -143,33 +143,6 @@ export class Moments {
     );
   }
 
-  /** A card goes face down from one spot to another; `there` hears when it has come. */
-  deal(from: Point, to: Point, nth: number, there: () => void): void {
-    const ms = motionMs('card');
-    if (ms === 0) return there();
-    const el = stand(h('div', { cls: 'dealt' }, cardBack()), to);
-    this.root.append(el);
-    const [dx, dy] = [from.x - to.x, from.y - to.y];
-    const steps = 12;
-    this.run(
-      el,
-      Array.from({ length: steps + 1 }, (_, i) => {
-        const k = i / steps;
-        const arc = 4 * k * (1 - k);
-        return {
-          opacity: k === 0 ? 0 : k === 1 ? 0.4 : 1,
-          translate: `${dx * (1 - k)}px ${dy * (1 - k) - arc * GO.arc}px`,
-          scale: String(0.5 + 0.75 * arc),
-          rotate: `${(1 - k) * 34}deg`,
-        };
-      }),
-      ms,
-      nth * motionMs('step'),
-      'glide',
-      there,
-    );
-  }
-
   /** A ring spreads from someone's cards or panel. */
   pulse(who: Who): void {
     const ms = motionMs('pulse');
@@ -230,19 +203,6 @@ export class Moments {
       duration: ms,
       easing: curve('arrive'),
     });
-  }
-
-  /** Something that was not there a moment ago lands in its place. */
-  appear(el: HTMLElement): void {
-    const ms = motionMs('pop');
-    if (ms === 0) return;
-    el.animate(
-      [
-        { opacity: 0, scale: '0.4' },
-        { opacity: 1, scale: '1' },
-      ],
-      { duration: ms, easing: curve('settle') },
-    );
   }
 
   /** A line of text that says something new slips into its place. */
