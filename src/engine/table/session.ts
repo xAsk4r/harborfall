@@ -2,6 +2,7 @@
  * A table around one device: names, the game, undo back to the last roll, and the log. The log
  * lives here and not in GameState, so undo restores the very same state.
  */
+import { parseAction } from '../actions';
 import { hashState } from '../hash';
 import { checkInvariants } from '../invariants';
 import { applyAction } from '../reducer';
@@ -49,7 +50,11 @@ export function startTable(
   return { v: 2, names: [...names], state, from: state, steps: [], log: [] };
 }
 
-export function stepTable(t: TableSession, action: Action): TableStep {
+export function stepTable(t: TableSession, given: Action): TableStep {
+  // the parsed action is kept: whatever else the object carried would not survive saving
+  const parsed = parseAction(given, topologyFor(t.state.board), t.state.players.length);
+  if (!parsed.ok) return parsed;
+  const { action } = parsed;
   const r = applyAction(t.state, action);
   if (!r.ok) return r;
   const entry = { kind: 'action' as const, turn: t.state.turnNumber, action, events: r.events };

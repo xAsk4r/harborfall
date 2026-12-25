@@ -72,7 +72,8 @@ export function updateLargestArmy(
   const holder = state.awards.largestArmy;
   const mine = player(state, actor).knightsPlayed;
   if (holder === actor || mine < LARGEST_ARMY_MIN) return state;
-  if (holder !== null && mine <= player(state, holder).knightsPlayed) return state;
+  // nobody holding it means nobody has three, except at a table after a correction
+  if (state.players.some((p, i) => i !== actor && p.knightsPlayed >= mine)) return state;
   events.push({ type: 'largest_army_changed', holder: actor });
   return { ...state, awards: { ...state.awards, largestArmy: actor } };
 }

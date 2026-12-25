@@ -62,8 +62,10 @@ export function pillageCity(
     players,
     exp: { ...x, ramparts: x.ramparts.filter((v) => v !== vertex) },
   };
-  // a removed building may have joined a road to a ship
-  return next.sea === undefined ? next : updateLongestRoad(next, events);
+  // a removed building may have joined a road to a ship, or cut a road in two
+  return next.sea === undefined && next.table === undefined
+    ? next
+    : updateLongestRoad(next, events);
 }
 
 /**

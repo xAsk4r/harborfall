@@ -531,6 +531,15 @@ export type GameEvent =
       readonly players?: readonly PlayerId[];
     }
   | { readonly type: 'corrected'; readonly player: PlayerId; readonly fix: Fix }
+  /**
+   * A capital nobody was given: the device cannot tell which city, or which of `players` was first.
+   * A `capital` correction settles it.
+   */
+  | {
+      readonly type: 'capital_due';
+      readonly track: Track;
+      readonly players: readonly PlayerId[];
+    }
   | { readonly type: 'points_added'; readonly player: PlayerId; readonly amount: number }
   /** The seat on turn has reached the target: the table is asked, nothing ends. */
   | { readonly type: 'win_ready'; readonly player: PlayerId };

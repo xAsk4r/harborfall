@@ -13,6 +13,7 @@ import { changePhase, fail, turnPhase, vertexFreeForSettlement, type StepResult 
 import { choiceActor } from '../expansion/choices';
 import { continueAfterChoice } from '../expansion/dice';
 import { freeCities } from '../expansion/improvements';
+import { relocationOptions } from '../expansion/knights';
 import { pillageable } from '../expansion/raiders';
 import {
   CAPITAL_LEVEL,
@@ -23,12 +24,12 @@ import {
   type KnightLevel,
   type Track,
 } from '../expansion/types';
-import { knightAt, knightsOf, vertexEmpty, withExp } from '../expansion/util';
+import { X, knightAt, knightSpots, knightsOf, withExp } from '../expansion/util';
 import { checkInvariants } from '../invariants';
 import { getLegalActions } from '../legal';
 import { islandBonus } from '../sea/hooks';
-import { islandOf, shipsLeft, touchesRoute, withSea } from '../sea/rules';
-import { seatsOf, setAt } from '../state';
+import { islandOf, shipsLeft, withSea } from '../sea/rules';
+import { TERRAIN_RESOURCE, seatsOf, setAt } from '../state';
 import type { Action, ErrorCode, GameEvent, GameState, PlayerId } from '../types';
 import { MAX_COUNT, type Fix } from './types';
 
@@ -76,7 +77,7 @@ export function parseFix(
     case 'caravan':
       return isHex || hex === null ? { what: 'caravan', hex } : 'hex out of range';
     case 'capital':
-      return isTrack(track) && (isVertex || vertex === null)
+      return isTrack(track) && isVertex
         ? { what: 'capital', track, vertex }
         : 'a track and a vertex expected';
     case 'token':
@@ -143,6 +144,8 @@ function fixBuilding(s: GameState, p: PlayerId, f: Of<'building'>, events: GameE
 
 function fixKnight(s: GameState, p: PlayerId, f: Of<'knight'>): Changed {
   if (s.exp === undefined) return notHere();
+  // a setup building may stand anywhere, and does not look for knights
+  if (s.phase.startsWith('setup')) return no('no knights during setup');
   const k = knightAt(s, f.vertex);
   if (k !== null && k.owner !== p) return no('another player stands there', 'OCCUPIED');
   if (k === null && s.vertices[f.vertex] !== null) return no('a building stands there', 'OCCUPIED');
@@ -165,16 +168,18 @@ function fixKnight(s: GameState, p: PlayerId, f: Of<'knight'>): Changed {
 
 function fixAward(s: GameState, p: PlayerId, f: Of<'award'>): Changed {
   if (f.award === 'largestArmy' && s.exp !== undefined) return notHere();
-  if (!f.on)
-    return s.awards[f.award] === p
-      ? { ...s, awards: { ...s.awards, [f.award]: null } }
-      : no('that player does not hold it');
   const n = seatsOf(s).map((q) =>
     f.award === 'longestRoad' ? longestRoadLength(s, q) : (s.players[q]?.knightsPlayed ?? 0),
   );
   const min = f.award === 'longestRoad' ? LONGEST_ROAD_MIN : LARGEST_ARMY_MIN;
   if ((n[p] as number) < min || n[p] !== Math.max(...n))
     return no('that player does not have the most');
+  if (!f.on) {
+    if (s.awards[f.award] !== p) return no('that player does not hold it');
+    return n.filter((x) => x === n[p]).length > 1
+      ? { ...s, awards: { ...s.awards, [f.award]: null } }
+      : no('that player alone has the most');
+  }
   return { ...s, awards: { ...s.awards, [f.award]: p } };
 }
 
@@ -207,12 +212,13 @@ function change(s: GameState, p: PlayerId, f: Fix, events: GameEvent[]): Changed
         return x.caravan?.owner === p
           ? withExp(s, { caravan: null })
           : no('that player does not hold it');
+      if (TERRAIN_RESOURCE[s.board.hexes[f.hex]?.terrain ?? 'desert'] === null)
+        return no('that land makes no card');
       return withExp(s, { caravan: { owner: p, hex: f.hex } });
     case 'capital': {
       if (x === undefined) return notHere();
-      if (f.vertex === null)
-        return withExp(s, { metropolis: { ...x.metropolis, [f.track]: null } });
       if ((x.improvements[p]?.[f.track] ?? 0) < CAPITAL_LEVEL) return no('a capital needs level 4');
+      if (!leadersOf(s, f.track).includes(p)) return no('another player is at level 5');
       if (!freeCities(s, p).includes(f.vertex)) return no('no city of that player is free there');
       return withExp(s, { metropolis: { ...x.metropolis, [f.track]: f.vertex } });
     }
@@ -224,17 +230,9 @@ function change(s: GameState, p: PlayerId, f: Fix, events: GameEvent[]): Changed
     }
     case 'level': {
       if (x === undefined) return notHere();
-      const before = x.improvements[p]?.[f.track] ?? 0;
-      const next = withExp(s, {
+      return withExp(s, {
         improvements: x.improvements.map((r, i) => (i === p ? { ...r, [f.track]: f.level } : r)),
       });
-      // the capital comes with the level when there is nothing to choose
-      const [city, ...more] = freeCities(next, p);
-      const asked = x.choice?.kind === 'capital' && x.choice.track === f.track;
-      if (before >= CAPITAL_LEVEL || f.level < CAPITAL_LEVEL || asked) return next;
-      if (x.metropolis[f.track] !== null || city === undefined || more.length > 0) return next;
-      events.push({ type: 'capital_claimed', player: p, track: f.track, vertex: city });
-      return withExp(next, { metropolis: { ...x.metropolis, [f.track]: city } });
     }
     case 'medals':
       return x === undefined ? notHere() : withExp(s, { medals: setAt(x.medals, p, f.count) });
@@ -280,25 +278,69 @@ function repairArmy(s: GameState, events: GameEvent[]): GameState {
   return { ...s, awards: { ...s.awards, largestArmy: next } };
 }
 
-/** Ramparts and capitals need their city, and a capital its level. */
-function repairCities(s: GameState): GameState {
-  if (s.exp === undefined) return s;
-  const { ramparts, metropolis, improvements } = s.exp;
-  const city = (v: number) => s.vertices[v]?.kind === 'city';
-  const kept = TRACKS.map((t) => {
-    const v = metropolis[t];
-    const owner = v === null ? undefined : s.vertices[v]?.owner;
-    const stands =
-      v !== null &&
-      owner !== undefined &&
-      city(v) &&
-      (improvements[owner]?.[t] ?? 0) >= CAPITAL_LEVEL;
-    return [t, stands ? v : null] as const;
+/** The seats that could hold a track's capital: the highest level, from 4 up. */
+function leadersOf(s: GameState, track: Track): PlayerId[] {
+  const levels = X(s).improvements.map((r) => r[track]);
+  const top = Math.max(...levels);
+  return top < CAPITAL_LEVEL ? [] : seatsOf(s).filter((p) => levels[p] === top);
+}
+
+/** Capitals that nobody holds and nobody is being asked about, with who may hold them. */
+export function capitalsDue(s: GameState): { track: Track; players: PlayerId[] }[] {
+  if (s.exp === undefined) return [];
+  const { metropolis, choice } = s.exp;
+  return TRACKS.flatMap((track) => {
+    const players = leadersOf(s, track);
+    const asked = choice?.kind === 'capital' && choice.track === track;
+    return metropolis[track] === null && !asked && players.length > 0 ? [{ track, players }] : [];
   });
-  return withExp(s, {
-    ramparts: ramparts.filter(city),
-    metropolis: { ...metropolis, ...Object.fromEntries(kept) },
-  });
+}
+
+/**
+ * Ramparts need their city. A capital needs a city whose owner is at the highest level: it moves
+ * when that leaves one seat with one city for it. Otherwise the table is asked.
+ */
+function repairCities(
+  before: GameState,
+  s: GameState,
+  a: Extract<Action, { type: 'correct' }>,
+  events: GameEvent[],
+): GameState {
+  const city = (v: number | null) => v !== null && s.vertices[v]?.kind === 'city';
+  let next = withExp(s, { ramparts: X(s).ramparts.filter(city) });
+  for (const track of TRACKS) {
+    const at = X(next).metropolis[track];
+    const holder = at !== null && city(at) ? (s.vertices[at]?.owner ?? null) : null;
+    const leaders = leadersOf(next, track);
+    // level 5 taken back to 4: it may have taken the capital from another seat at 4
+    const lowered =
+      a.fix.what === 'level' &&
+      a.fix.track === track &&
+      a.fix.level === CAPITAL_LEVEL &&
+      X(before).improvements[a.player]?.[track] === MAX_IMPROVEMENT;
+    if (holder !== null && leaders.includes(holder)) {
+      if (lowered && holder === a.player && leaders.length > 1)
+        events.push({ type: 'capital_due', track, players: leaders });
+      continue;
+    }
+    next = withExp(next, { metropolis: { ...X(next).metropolis, [track]: null } });
+    const c = X(next).choice;
+    const asked = c?.kind === 'capital' && c.track === track ? c : null;
+    // a question at level 5 means someone else held it until then
+    const others = leaders.filter((p) => p !== a.player);
+    const heirs = asked?.owner === a.player && lowered && others.length > 0 ? others : leaders;
+    if (asked !== null && heirs.includes(asked.owner)) continue;
+    const heir = heirs.length === 1 ? (heirs[0] as PlayerId) : null;
+    if (heir === null) continue;
+    const [vertex, ...more] = freeCities(next, heir);
+    if (vertex !== undefined && more.length === 0) {
+      next = withExp(next, { metropolis: { ...X(next).metropolis, [track]: vertex } });
+      events.push({ type: 'capital_claimed', player: heir, track, vertex });
+    } else if (asked !== null && vertex !== undefined) {
+      next = withExp(next, { choice: { ...asked, owner: heir, options: [vertex, ...more] } });
+    }
+  }
+  return next;
 }
 
 /** The pending question on the corrected map; null when there is nothing left to ask. */
@@ -309,7 +351,9 @@ function refresh(s: GameState, c: Choice, events: GameEvent[]): Choice | null {
       return queue.length > 0 ? { ...c, queue } : null;
     }
     case 'relocate': {
-      const options = c.options.filter((v) => vertexEmpty(s, v) && touchesRoute(s, c.owner, v));
+      const options = c.surrendered
+        ? knightSpots(s, c.owner)
+        : relocationOptions(s, c.owner, c.from);
       if (options.length > 0) return { ...c, options };
       events.push({ type: 'knight_relocated', player: c.owner, from: c.from, to: null });
       return null;
@@ -318,9 +362,7 @@ function refresh(s: GameState, c: Choice, events: GameEvent[]): Choice | null {
       return knightsOf(s, c.owner).length > 0 ? c : null;
     case 'capital': {
       const options = freeCities(s, c.owner);
-      const due =
-        s.exp?.metropolis[c.track] === null &&
-        (s.exp.improvements[c.owner]?.[c.track] ?? 0) >= CAPITAL_LEVEL;
+      const due = X(s).metropolis[c.track] === null && leadersOf(s, c.track).includes(c.owner);
       return due && options.length > 0 ? { ...c, options } : null;
     }
     default:
@@ -346,7 +388,8 @@ export function correct(s: GameState, a: Extract<Action, { type: 'correct' }>): 
   const events: GameEvent[] = [{ type: 'corrected', player: a.player, fix: a.fix }];
   const changed = change(s, a.player, a.fix, events);
   if ('refuse' in changed) return fail(changed.refuse, changed.why);
-  let next = repairCities(recount(changed));
+  let next = recount(changed);
+  if (next.exp !== undefined) next = repairCities(s, next, a, events);
   if (next.players.some((p) => Object.values(p.piecesLeft).some((n) => n < 0)))
     return fail('NO_PIECES', 'no such piece left');
   if (a.fix.what !== 'award') {
@@ -354,6 +397,7 @@ export function correct(s: GameState, a: Extract<Action, { type: 'correct' }>): 
     if (next.exp === undefined) next = repairArmy(next, events);
   }
   next = repairWaiting(next, events);
+  for (const due of capitalsDue(next)) events.push({ type: 'capital_due', ...due });
   if (JSON.stringify(next) === JSON.stringify(s)) return fail('BAD_CHOICE', 'nothing to correct');
   const [problem] = checkInvariants(next);
   if (problem !== undefined) return fail('BAD_CHOICE', problem);

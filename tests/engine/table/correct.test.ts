@@ -192,7 +192,7 @@ describe('correcting cities and knights', () => {
     let s = level(base(), 0, 'council', 4);
     const city = own(s, 0, 'city');
     s = fix(s, 0, { what: 'rampart', vertex: city, on: true }).state;
-    s = fix(s, 0, { what: 'capital', track: 'council', vertex: city }).state;
+    expect(X(s).metropolis.council).toBe(city); // level 4 and one city: the capital is there
     expect(victoryPoints(s, 0)).toBe(5);
     const r = fix(s, 0, { what: 'building', vertex: city, kind: 'settlement' }).state;
     expect([X(r).ramparts, X(r).metropolis.council]).toEqual([[], null]);

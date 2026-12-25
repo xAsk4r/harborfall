@@ -38,13 +38,13 @@ export type Fix =
     }
   | { readonly what: 'robber' | 'pirate'; readonly hex: number }
   | { readonly what: 'caravan'; readonly hex: number | null }
-  | { readonly what: 'capital'; readonly track: Track; readonly vertex: number | null }
+  | { readonly what: 'capital'; readonly track: Track; readonly vertex: number }
   | { readonly what: 'token'; readonly hex: number; readonly token: number }
   | { readonly what: 'level'; readonly track: Track; readonly level: number }
   /** `army` counts the knight cards played. */
   | { readonly what: 'medals' | 'army'; readonly count: number }
   | { readonly what: 'raiders'; readonly step: number }
-  /** For a tie the map alone cannot settle. */
+  /** For a tie the map alone cannot settle: gives it, or takes it from one of the tied. */
   | {
       readonly what: 'award';
       readonly award: 'longestRoad' | 'largestArmy';

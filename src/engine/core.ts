@@ -96,9 +96,13 @@ export const specialBuilder = (s: GameState, p: PlayerId): boolean =>
   p !== (s.current + s.players.length - 1) % s.players.length;
 
 /** Why `p` may not buy anything now, or null when they may. */
-export function buyBlock(s: GameState, p: PlayerId): StepResult | null {
+export function buyBlock(
+  s: GameState,
+  p: PlayerId,
+  message = 'cannot build now',
+): StepResult | null {
   if (specialBuilder(s, p)) return null;
-  if (s.phase !== 'main') return fail('WRONG_PHASE', 'cannot build now');
+  if (s.phase !== 'main') return fail('WRONG_PHASE', message);
   if (p !== s.current) return fail('NOT_YOUR_TURN', 'not your turn');
   return null;
 }

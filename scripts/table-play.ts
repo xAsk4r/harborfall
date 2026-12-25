@@ -84,7 +84,7 @@ export function playTable(setup: TableSetup, seed: number, cap: number): TableRe
       { what: 'knight', vertex, level: pick([0, 1, 2, 3] as const), active: on },
       { what: on ? 'robber' : 'pirate', hex },
       { what: 'caravan', hex: on ? hex : null },
-      { what: 'capital', track: pick(TRACKS), vertex: on ? home : null },
+      { what: 'capital', track: pick(TRACKS), vertex: home },
       { what: 'token', hex, token: pick([2, 3, 4, 5, 6, 8, 9, 10, 11, 12]) },
       { what: 'level', track: pick(TRACKS), level: upTo(6) },
       { what: on ? 'medals' : 'army', count: upTo(5) },

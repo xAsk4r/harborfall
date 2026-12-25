@@ -94,7 +94,7 @@ export function placeCapital(s: GameState, a: Of<'place_capital'>): StepResult {
 }
 
 export function improve(s: GameState, a: Of<'improve'>): StepResult {
-  const bad = buyBlock(s, a.player) ?? improveBlock(s, a.player, a.track);
+  const bad = buyBlock(s, a.player, 'cannot do that now') ?? improveBlock(s, a.player, a.track);
   if (bad) return bad;
   const level = (X(s).improvements[a.player]?.[a.track] ?? 0) + 1;
   let next = moveCard(s, a.player, TRACK_COMMODITY[a.track], -improveCost(s, a.player, a.track));
@@ -118,7 +118,7 @@ export function improve(s: GameState, a: Of<'improve'>): StepResult {
 }
 
 export function buildRampart(s: GameState, a: Of<'build_rampart'>): StepResult {
-  const bad = buyBlock(s, a.player);
+  const bad = buyBlock(s, a.player, 'cannot do that now');
   if (bad) return bad;
   const b = s.vertices[a.vertex];
   if (b === null || b === undefined || b.owner !== a.player || b.kind !== 'city')

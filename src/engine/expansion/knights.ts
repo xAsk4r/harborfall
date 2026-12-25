@@ -37,7 +37,7 @@ const replace = (s: GameState, vertex: number, k: Knight | null): GameState =>
   });
 
 export function buildKnight(s: GameState, a: Of<'build_knight'>): StepResult {
-  const bad = buyBlock(s, a.player);
+  const bad = buyBlock(s, a.player, 'cannot do that now');
   if (bad) return bad;
   if (!vertexEmpty(s, a.vertex)) return fail('OCCUPIED', 'that intersection is taken');
   if (!knightSpot(s, a.player, a.vertex))
@@ -60,7 +60,7 @@ export function buildKnight(s: GameState, a: Of<'build_knight'>): StepResult {
 }
 
 export function activateKnight(s: GameState, a: Of<'activate_knight'>): StepResult {
-  const bad = buyBlock(s, a.player);
+  const bad = buyBlock(s, a.player, 'cannot do that now');
   if (bad) return bad;
   const k = knightAt(s, a.vertex);
   if (k === null || k.owner !== a.player) return fail('EXPANSION_RULE', 'no knight of yours there');
@@ -78,7 +78,7 @@ export function activateKnight(s: GameState, a: Of<'activate_knight'>): StepResu
 }
 
 export function promoteKnight(s: GameState, a: Of<'promote_knight'>): StepResult {
-  const bad = buyBlock(s, a.player);
+  const bad = buyBlock(s, a.player, 'cannot do that now');
   if (bad) return bad;
   const k = knightAt(s, a.vertex);
   if (k === null || k.owner !== a.player) return fail('EXPANSION_RULE', 'no knight of yours there');

@@ -108,6 +108,10 @@ export const knightSpot = (s: GameState, p: PlayerId, v: number): boolean =>
       (h) => s.board.hexes[h]?.terrain !== 'sea',
     ));
 
+/** Every empty intersection where a new knight of the player may stand. */
+export const knightSpots = (s: GameState, p: PlayerId): number[] =>
+  s.vertices.flatMap((_, v) => (vertexEmpty(s, v) && knightSpot(s, p, v) ? [v] : []));
+
 export const handOf = (s: GameState, p: PlayerId): Hand =>
   (s.players[p] as GameState['players'][number]).hand;
 export const countCard = (s: GameState, p: PlayerId, c: Card): number =>
