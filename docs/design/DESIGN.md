@@ -253,7 +253,7 @@ The special cards are called **«البطاقات الخارقة»** everywhere,
 | Table, costs sheet            | «كل مستوى يكلّف سلعًا بقدر رقمه»                     | Says the improvement costs in one line                        |
 | Table, settings               | «ترتيب اللاعبين»: «في جهة واحدة» or «حول الطاولة»  | The two arrangements                                          |
 
-Phase 2 needed a few more. The owner has not seen these yet; each is one line in `src/ui/i18n/ar.ts`:
+Phase 2 needed a few more. The owner approved these on 2026-12-25 too; each is one line in `src/ui/i18n/ar.ts`:
 
 | Place                             | Text                                                                                                        |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -266,7 +266,7 @@ Phase 2 needed a few more. The owner has not seen these yet; each is one line in
 | Setup of a table                  | The introduction lost its second sentence, because the things of a player no longer lie on a private screen |
 | Guide to table mode               | Four steps, `guide.table.*`                                                                                 |
 
-Phase 3 added two, not seen by the owner either:
+Phase 3 added two, approved by the owner on the same day:
 
 | Place                           | Text                            |
 | ------------------------------- | ------------------------------- |
