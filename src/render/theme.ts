@@ -49,6 +49,10 @@ export interface Theme {
     readonly water: number;
     readonly grid: number;
     readonly surf: number;
+    /** Dark line under a ship's lane. */
+    readonly lane: number;
+    /** From the middle of the window to its corners. */
+    readonly vignette: readonly [string, string];
   };
   readonly terrain: Readonly<
     Record<
@@ -71,6 +75,7 @@ export interface Theme {
   readonly resource: Readonly<Record<Resource, { readonly color: number }>>;
   readonly harbor: {
     readonly badge: number;
+    readonly rim: number;
     readonly ink: number;
     readonly pier: number;
     readonly colors: Readonly<Record<HarborType, number>>;
@@ -87,7 +92,30 @@ export interface Theme {
   >;
   readonly commodity: Readonly<Record<'fabric' | 'ingot' | 'scroll', number>>;
   readonly highlight: { readonly color: number; readonly hover: number };
-  readonly dice: { readonly face: number; readonly pip: number; readonly edge: number };
+  /** After a roll: the land that paid keeps a rim, and the rest of the island steps back. */
+  readonly rolled: {
+    readonly rim: number;
+    readonly halo: string;
+    readonly fill: string;
+    readonly dim: string;
+  };
+  readonly dice: {
+    readonly face: number;
+    readonly pip: number;
+    readonly edge: number;
+    /** Tint of the painted die that opens the city gates. */
+    readonly red: number;
+  };
+  /** Short-lived lights and marks over the pictures. */
+  readonly fx: {
+    readonly white: number;
+    /** A glint on the water. */
+    readonly glint: number;
+    /** Tint of a drawn knight that sleeps. */
+    readonly asleep: number;
+    /** Winner's paper rain, beside the seat's own colours. */
+    readonly paper: readonly number[];
+  };
   /** Base durations in ms (scaled to ~0 when reduced motion is on). */
   readonly motion: {
     readonly dice: number;
@@ -104,6 +132,16 @@ export interface Theme {
 
 /** Seats in a game against computer players; the painted pieces exist in these colours only. */
 export const GAME_SEATS = 4;
+
+/** The emblems as paths inside a 40-unit square. */
+export const EMBLEMS: Readonly<Record<Seat['emblem'], string>> = {
+  circle: 'M12 20a8 8 0 1 0 16 0a8 8 0 1 0-16 0z',
+  triangle: 'M20 11 29.5 27.5h-19z',
+  square: 'M12.5 12.5h15v15h-15z',
+  diamond: 'M20 9.5 30.5 20 20 30.5 9.5 20z',
+  star: 'm20 9 3.2 7.3 7.9.8-5.9 5.3 1.7 7.8-6.9-4-6.9 4 1.7-7.8-5.9-5.3 7.9-.8z',
+  chevrons: 'M9.5 17.5 20 10.5l10.5 7v5L20 15.5l-10.5 7zM9.5 26 20 19l10.5 7v4.5L20 24l-10.5 6.5z',
+};
 
 /** CSS hex string for a theme color. */
 export const css = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
@@ -122,6 +160,10 @@ const DISC_RING = 0xc0a673;
 const PIER = 0xa06c42;
 const LIT = 0xffd766;
 const BEACH = 0xecd6a0;
+const SIGN_RIM = 0x5b3a1e;
+const DIM = 'rgba(20, 44, 58, 0.34)';
+const LIT_FILL = 'rgba(255, 226, 130, 0.06)';
+const LIT_GLOW = 'rgba(255, 222, 120, 0.6)';
 const DIE_FACE = 0xfbf3df;
 const DIE_EDGE = 0xb99f72;
 const SEA = 0x2f7092;
@@ -166,7 +208,7 @@ export const DEFAULT_THEME: Theme = {
     'brass-ink': '#2b1703',
     'brass-lit': '#fff3c4',
     // meanings
-    good: '#2f7d46',
+    good: '#28703d',
     bad: css(BAD),
     'bad-soft': 'rgba(179, 38, 30, 0.14)',
     focus: '#0b57d0',
@@ -193,17 +235,17 @@ export const DEFAULT_THEME: Theme = {
     shore: '#74532f',
     beach: css(BEACH),
     'hex-edge': '#6e5230',
-    dim: 'rgba(20, 44, 58, 0.34)',
+    dim: DIM,
     lit: css(LIT),
-    'lit-fill': 'rgba(255, 226, 130, 0.06)',
-    'lit-glow': 'rgba(255, 222, 120, 0.6)',
+    'lit-fill': LIT_FILL,
+    'lit-glow': LIT_GLOW,
     disc: css(DISC),
     'disc-hi': css(DISC_HI),
     'disc-lo': css(DISC_LO),
     'disc-ring': css(DISC_RING),
     pier: css(PIER),
     sign: css(DISC),
-    'sign-rim': '#5b3a1e',
+    'sign-rim': css(SIGN_RIM),
   },
   type: {
     display: "Rakkas, Tajawal, 'Segoe UI', serif",
@@ -242,6 +284,8 @@ export const DEFAULT_THEME: Theme = {
     water: 0x4787a6,
     grid: 0x17384f,
     surf: 0x8fc9cc,
+    lane: 0x1a2c38,
+    vignette: ['rgba(5, 20, 35, 0)', 'rgba(5, 20, 35, 0.4)'],
   },
   terrain: {
     forest: { base: 0x3f7a3a, light: 0x5f9a4c, dark: 0x2a5427, accent: 0x6b4a2a },
@@ -265,6 +309,7 @@ export const DEFAULT_THEME: Theme = {
   },
   harbor: {
     badge: DISC,
+    rim: SIGN_RIM,
     ink: INK,
     pier: PIER,
     colors: {
@@ -344,7 +389,9 @@ export const DEFAULT_THEME: Theme = {
   tracks: TRACKS,
   commodity: { fabric: 0xb98fd0, ingot: 0x9aa3ad, scroll: 0xe9dcb4 },
   highlight: { color: 0xffd34d, hover: 0xfff3b0 },
-  dice: { face: DIE_FACE, pip: INK, edge: DIE_EDGE },
+  dice: { face: DIE_FACE, pip: INK, edge: DIE_EDGE, red: 0xff9c8c },
+  rolled: { rim: LIT, halo: LIT_GLOW, fill: LIT_FILL, dim: DIM },
+  fx: { white: 0xffffff, glint: 0xfff6dd, asleep: 0xc4c4c4, paper: [LIT, CREAM, 0x2f7a8a] },
   motion: { dice: 1000, card: 650, cardStagger: 90, drop: 480, robber: 820, glow: 1100, win: 1150 },
 };
 

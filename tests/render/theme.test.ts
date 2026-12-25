@@ -33,7 +33,7 @@ describe('theme', () => {
       '--brass-hi': '#ffe39a',
       '--brass': '#e3ab3d',
       '--brass-d': '#8a5a14',
-      '--good': '#2f7d46',
+      '--good': '#28703d',
       '--bad': '#b3261e',
       '--focus': '#0b57d0',
       '--commerce': '#d99f22',

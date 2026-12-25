@@ -2,6 +2,7 @@ import { Container, Sprite, type Application, type TilingSprite } from 'pixi.js'
 import type { Juice } from './juice';
 import { artRng } from './layout';
 import type { FxTextures } from './textures';
+import { DEFAULT_THEME } from './theme';
 
 /** Life around the island when nobody moves: drifting water, sun glints and a few passing gulls. */
 export class Ambient {
@@ -37,7 +38,15 @@ export class Ambient {
       this.juice.burst(
         this.below,
         { x: this.rnd() * width, y: this.rnd() * height },
-        { shape: 'spark', n: 1, colors: [0xfff6dd], speed: 0, size: 9, life: 1100, alpha: 0.75 },
+        {
+          shape: 'spark',
+          n: 1,
+          colors: [DEFAULT_THEME.fx.glint],
+          speed: 0,
+          size: 9,
+          life: 1100,
+          alpha: 0.75,
+        },
       );
     }
     this.gullWait -= dt;

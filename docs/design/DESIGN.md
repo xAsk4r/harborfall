@@ -45,7 +45,7 @@ The team is still discussing the interface, so each kind of change has one home:
 | Timber, outline                      | `--timber-d`                         | `#3a210f`                       |
 | Text on timber and sea               | `--cream`                            | `#fff2d2`                       |
 | Brass, light, base, dark             | `--brass-hi`, `--brass`, `--brass-d` | `#ffe39a`, `#e3ab3d`, `#8a5a14` |
-| Good                                 | `--good`                             | `#2f7d46`                       |
+| Good                                 | `--good`                             | `#28703d`                       |
 | Bad, and the numbers 6 and 8         | `--bad`                              | `#b3261e`                       |
 | Focus ring                           | `--focus`                            | `#0b57d0`                       |
 | Commerce, and its text               | `--commerce`, `--commerce-d`         | `#d99f22`, `#7d5507`            |

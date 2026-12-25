@@ -12,7 +12,7 @@ import {
   type Track,
 } from '../engine';
 import { ART_IMAGES } from '../render/artManifest';
-import { DEFAULT_THEME } from '../render/theme';
+import { DEFAULT_THEME, EMBLEMS } from '../render/theme';
 import { h } from './dom';
 import { cardName, t } from './i18n';
 import { icon, type IconId } from './icons';
@@ -75,15 +75,6 @@ export const guarded =
 
 // ---------- players ----------
 /** Drawn inside a 40-unit disc: emblem and cloth say the seat without its colour. */
-const EMBLEMS = {
-  circle: '<circle cx="20" cy="20" r="8"/>',
-  triangle: '<path d="M20 11 29.5 27.5h-19z"/>',
-  square: '<path d="M12.5 12.5h15v15h-15z"/>',
-  diamond: '<path d="M20 9.5 30.5 20 20 30.5 9.5 20z"/>',
-  star: '<path d="m20 9 3.2 7.3 7.9.8-5.9 5.3 1.7 7.8-6.9-4-6.9 4 1.7-7.8-5.9-5.3 7.9-.8z"/>',
-  chevrons:
-    '<path d="M9.5 17.5 20 10.5l10.5 7v5L20 15.5l-10.5 7zM9.5 26 20 19l10.5 7v4.5L20 24l-10.5 6.5z"/>',
-} as const;
 const CLOTH = {
   plain: '',
   stripes: '<path d="M-6 26 26-6M2 34 34 2M10 42 42 10M18 50 50 18"/>',
@@ -101,7 +92,7 @@ export function seal(seat: number): SVGElement {
   const el = drawing(
     'seal',
     '0 0 40 40',
-    `<clipPath id="${clip}"><circle cx="20" cy="20" r="17"/></clipPath><circle class="seal-disc" cx="20" cy="20" r="17"/><g class="seal-cloth" clip-path="url(#${clip})">${CLOTH[look?.pattern ?? 'plain']}</g><circle class="seal-rim" cx="20" cy="20" r="17.5"/><g class="seal-mark">${EMBLEMS[look?.emblem ?? 'circle']}</g>`,
+    `<clipPath id="${clip}"><circle cx="20" cy="20" r="17"/></clipPath><circle class="seal-disc" cx="20" cy="20" r="17"/><g class="seal-cloth" clip-path="url(#${clip})">${CLOTH[look?.pattern ?? 'plain']}</g><circle class="seal-rim" cx="20" cy="20" r="17.5"/><g class="seal-mark"><path d="${EMBLEMS[look?.emblem ?? 'circle']}"/></g>`,
   );
   el.dataset['seat'] = String(seat);
   return el;

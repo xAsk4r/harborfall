@@ -3,6 +3,9 @@ import { Sprite, type Ticker } from 'pixi.js';
 import { easeOutCubic, linear, type Tweener } from './fx';
 import { artRng } from './layout';
 import type { Baked, FxTextures } from './textures';
+import { DEFAULT_THEME } from './theme';
+
+const WHITE = DEFAULT_THEME.fx.white;
 
 export interface Point {
   readonly x: number;
@@ -79,7 +82,7 @@ export class Juice {
       const s = this.free.pop() ?? new Sprite();
       s.texture = b.texture;
       s.anchor.set(b.anchor.x, b.anchor.y);
-      s.tint = o.colors[i % o.colors.length] ?? 0xffffff;
+      s.tint = o.colors[i % o.colors.length] ?? WHITE;
       // evenly spread directions with some jitter look fuller than pure chance
       const dir = ((i + this.rnd()) / o.n) * Math.PI * 2;
       const v = o.speed * zoom * (0.45 + 0.55 * this.rnd());
@@ -194,7 +197,7 @@ export class Juice {
     return layer.parent === this.world ? Math.min(2.4, Math.max(1, 0.8 / this.world.scale.x)) : 1;
   }
 
-  private own(layer: Container, b: Baked, at: Point, tint = 0xffffff): Sprite {
+  private own(layer: Container, b: Baked, at: Point, tint = WHITE): Sprite {
     const s = new Sprite(b.texture);
     s.anchor.set(b.anchor.x, b.anchor.y);
     s.scale.set(b.scale);

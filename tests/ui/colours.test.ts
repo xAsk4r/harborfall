@@ -28,13 +28,8 @@ const EXCEPTIONS: Readonly<Record<string, number>> = {};
 /** Not rebuilt yet: the count may only go down. Empty when Phase 2 ends. */
 const PENDING: Readonly<Record<string, number>> = {
   'src/ui/hud.css': 85,
-  'src/render/scene.ts': 26,
   'src/ui/motion.css': 8,
-  'src/render/seaLayer.ts': 8,
-  'src/ui/confetti.ts': 3,
   'src/ui/moments.ts': 2,
-  'src/render/juice.ts': 2,
-  'src/render/ambient.ts': 1,
 };
 
 describe('one source of style', () => {
@@ -54,7 +49,8 @@ describe('one source of style', () => {
     const known = new Set(Object.keys(themeVars(DEFAULT_THEME)));
     // set in a rule, or by the code as a style property
     for (const [, s] of all)
-      for (const m of s.matchAll(/(--[a-z0-9-]+)['"`]?\s*:/gi)) known.add(m[1] as string);
+      for (const m of s.matchAll(/(--[a-z0-9-]+)(?:['"`]?\s*:|['"`]\s*,)/gi))
+        known.add(m[1] as string);
     const missing = all.flatMap(([f, s]) =>
       [...s.matchAll(/var\((--[a-z0-9-]+)\s*([,)])/gi)].flatMap((m) =>
         known.has(m[1] as string) || m[2] === ',' ? [] : [`${f} ${m[1]}`],

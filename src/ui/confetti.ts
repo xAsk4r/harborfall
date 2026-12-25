@@ -1,4 +1,4 @@
-import { css } from '../render/theme';
+import { DEFAULT_THEME, css } from '../render/theme';
 import { h } from './dom';
 import { motionMs } from './motion';
 
@@ -14,7 +14,6 @@ interface Piece {
   readonly color: string;
 }
 
-const PAPER = [0xffd34d, 0xf4ead2, 0x2f7a8a];
 const LIFE = 5200;
 
 /**
@@ -33,7 +32,7 @@ export function confetti(host: HTMLElement, colors: readonly number[], count: nu
   // looks only: chance here never touches the game's seeded randomness
   const rnd = Math.random;
   const power = Math.sqrt(ht) * 0.052;
-  const inks = [...colors, ...colors, ...PAPER].map(css);
+  const inks = [...colors, ...colors, ...DEFAULT_THEME.fx.paper].map(css);
   const pieces: Piece[] = Array.from({ length: count }, (_, i) => {
     const left = i % 2 === 0;
     return {
