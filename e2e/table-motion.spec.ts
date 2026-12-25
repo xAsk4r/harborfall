@@ -28,19 +28,26 @@ test('a throw tells nothing until the dice lie still', async ({ page }) => {
   await expect(page.locator('.result.old, .result.rolling')).toHaveCount(0);
 });
 
-test('the dice go from the middle of the map to their place', async ({ page }) => {
-  await resume(page, played({ seats: 4, mode: 'expansion' }, 5, 'roll'));
+test('the dice lie on the map until the window closes, then go to their place', async ({
+  page,
+}) => {
+  // a throw that pays somebody: with nothing to tell no window opens
+  await resume(page, played({ seats: 4, mode: 'expansion', seed: 1 }, 9, 'roll'));
+  await act(page, 'tb-roll').click();
+  await expect(act(page, 'tb-shared')).toBeVisible();
+  await ready(page);
+  await expect(page.locator('.result .dice.rolling')).toHaveCount(1);
   const way = await page.evaluate(
     () =>
-      new Promise<{ x: number; y: number; w: number }[]>((done) => {
-        const seen: { x: number; y: number; w: number }[] = [];
-        document.querySelector<HTMLElement>('[data-act="tb-roll"]')?.click();
-        const end = performance.now() + 2500;
+      new Promise<{ x: number; y: number }[]>((done) => {
+        const seen: { x: number; y: number }[] = [];
+        document.querySelector<HTMLElement>('[data-act="tb-shared"]')?.click();
+        const end = performance.now() + 900;
         const look = () => {
           const die = document.querySelector('.dock .dice:not(.rolling) > .die');
           if (die) {
             const r = die.getBoundingClientRect();
-            seen.push({ x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width });
+            seen.push({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
           }
           if (performance.now() < end) requestAnimationFrame(look);
           else done(seen);
@@ -50,10 +57,12 @@ test('the dice go from the middle of the map to their place', async ({ page }) =
   );
   const view = page.viewportSize() ?? { width: 0, height: 0 };
   const [first] = way;
-  const last = way.at(-1);
-  expect(Math.abs((first?.x ?? 0) - view.width / 2)).toBeLessThan(150);
-  expect(Math.abs((first?.y ?? 0) - view.height / 2)).toBeLessThan(80);
-  expect(last?.y).toBeGreaterThan(view.height * 0.85);
+  // above the window, over the free sea
+  const room = await page.locator('.hud-room').boundingBox();
+  const middle = (room?.x ?? 0) + (room?.width ?? 0) / 2;
+  expect(Math.abs((first?.x ?? 0) - middle)).toBeLessThan(150);
+  expect(first?.y).toBeLessThan(view.height / 2);
+  expect(way.at(-1)?.y).toBeGreaterThan(view.height * 0.85);
   expect(new Set(way.map((p) => Math.round(p.y))).size).toBeGreaterThan(5);
 });
 

@@ -106,10 +106,20 @@ for (const size of SIZES) {
       await seat(page, late);
       await share(page);
       await look(page, shot('table-4-late'), TABLE);
-      for (const id of ['raid', 'log', 'costs', 'growth', 'seat-1']) {
+      for (const id of ['raid', 'log', 'growth', 'seat-1']) {
         await act(page, `tb-${id}`).click();
         await look(page, shot(`table-5-${id}`), { main: TABLE.main });
       }
+      await act(page, 'tb-book').click();
+      for (const id of ['prep', 'blue', 'costs', 'seven', 'notes']) {
+        await act(page, `page-${id}`).click();
+        await look(page, shot(`table-book-${id}`), { main: '.sheet-book > .shut' });
+      }
+      await page.keyboard.press('Escape');
+      await act(page, 'tb-card').click();
+      await look(page, shot('table-card-1'), { main: '[data-act="tb-card-window"] .shut' });
+      await act(page, 'card-star_chart').click();
+      await look(page, shot('table-card-2'), { main: '[data-act="card-play"]' });
       await page.keyboard.press('Escape');
       await act(page, 'tb-panel').click();
       await look(page, shot('table-6-fold'), TABLE);

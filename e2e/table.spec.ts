@@ -107,7 +107,7 @@ test('a win is asked, declared, and taken back; parts of the screen can be hidde
   await settle(page, false);
   await act(page, 'tb-win').click();
   await act(page, 'tb-win-yes').click();
-  await expect(page.locator('.victory .standings li')).toHaveCount(3);
+  await expect(page.locator('.victory .standings > li')).toHaveCount(3);
   await act(page, 'tb-resume').click();
   await ready(page);
   await expect(page.locator('.victory')).toHaveCount(0);
