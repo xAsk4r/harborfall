@@ -2,7 +2,8 @@
 // docs/screenshots/design and the checks of looks.ts.
 import { expect, type Page } from '@playwright/test';
 import { SIZES, look, test } from './looks';
-import { arrange, endTable, newTable, nextTurn, setSeat, type Table } from '../src/ui/table/model';
+import { tableSessionToText, type TableSession } from '../src/engine';
+import { TABLE_KEY, played, ready } from './tablestage';
 
 const problems = (page: Page): string[] => {
   const list: string[] = [];
@@ -12,53 +13,31 @@ const problems = (page: Page): string[] => {
 const MENU = { apart: '.brand h1, .sheet, .util .btn, .actions:not([hidden]) .btn' };
 
 // ---------- table mode ----------
-const NAMES = ['سارة', 'فهد', 'نورة', 'خالد', 'ليان', 'ناصر'];
-const seeded = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-/** A session in the middle: points, levels and cards entered, the raiders on their way. */
-function session(players: number, mode: Table['mode'], islands: boolean, change: object): Table {
-  let t = newTable(NAMES.slice(0, players), mode, seeded(11), islands);
-  const vps = [6, 4, 9, 5, 7, 3];
-  const levels = [
-    [3, 1, 2],
-    [1, 0, 2],
-    [2, 4, 1],
-    [0, 2, 2],
-    [2, 2, 0],
-    [1, 1, 0],
-  ];
-  for (let i = 0; i < players; i++) {
-    const [commerce = 0, council = 0, academy = 0] = levels[i] ?? [];
-    t = setSeat(t, i, { vp: vps[i] ?? 0 });
-    if (mode === 'expansion')
-      t = setSeat(t, i, {
-        levels: { commerce, council, academy },
-        boons: ['canal_works', 'envoy', 'trade_winds'],
-      });
-    else
-      t = setSeat(t, i, {
-        dev: [
-          { card: 'knight', bought: 1, used: true, played: 2 },
-          { card: 'victory_point', bought: 2, used: false },
-          { card: 'monopoly', bought: 3, used: false },
-        ],
-      });
-  }
-  return { ...t, turn: 13, raiders: mode === 'expansion' ? 5 : 0, ...change };
-}
-const rolled = (a: number, b: number, event: 'sail' | 'council' | null) => ({
-  dice: { a, b, event },
-});
-async function seat(page: Page, t: Table): Promise<void> {
+/** Opens a table in the middle of a game, and closes the window about the last throw. */
+async function seat(page: Page, t: TableSession, look?: object): Promise<void> {
   await page.goto('/');
-  await page.evaluate((v) => localStorage.setItem('harborfall.table.v1', v), JSON.stringify(t));
-  await page.reload();
+  await page.evaluate(
+    ([k, v, l]) => {
+      localStorage.setItem(k as string, v as string);
+      localStorage.setItem('harborfall.table.view.v1', l as string);
+    },
+    [TABLE_KEY, tableSessionToText(t), JSON.stringify(look ?? {})],
+  );
+  await page.goto('/?dev=1');
   await page.locator('#btn-continue-table').click();
+  await ready(page);
 }
+const share = async (page: Page) => {
+  const ok = act(page, 'tb-shared');
+  if (await ok.isVisible()) await ok.click();
+};
 const act = (page: Page, name: string) => page.locator(`[data-act="${name}"]`);
 const TABLE = {
   main: '.tb .main',
   apart:
-    '.place, .side-btn, .util .btn, .status, .tb .main, .tb .total, .tb .far, .tb .die, .tb .whole',
+    '.place, .side-btn, .util .btn, .status, .build-tile, .fix-panel, .tb .hud-choice, .tb .main, .tb .result, .tb .whole',
+  // a long name ends in dots beside its seal, and the badge of the raiders stands over its corner
+  mayCut: '.side-btn, .log-list',
 };
 
 for (const size of SIZES) {
@@ -71,6 +50,8 @@ for (const size of SIZES) {
     test('menu', async ({ page }) => {
       const errors = problems(page);
       await page.goto('/');
+      await look(page, shot('menu-4-table'), { ...MENU, main: '[data-act="tb-start"]' });
+      await page.locator('#play-bots').check();
       await look(page, shot('menu-1-bots'), { ...MENU, main: '#btn-new' });
       await page.locator('#mode-expansion').check();
       await page.locator('#sea').check();
@@ -80,7 +61,7 @@ for (const size of SIZES) {
       await look(page, shot('menu-3-options'), { ...MENU, main: '#btn-new' });
       await page.locator('#play-table').check();
       await page.locator('#tb-count-6').check();
-      await look(page, shot('menu-4-table'), { ...MENU, main: '[data-act="tb-start"]' });
+      await look(page, shot('menu-4-table-six'), { ...MENU, main: '[data-act="tb-start"]' });
       await page.locator('[data-act="settings"]').click();
       await look(page, shot('menu-5-settings'), { main: '.modal-x' });
       await page.keyboard.press('Escape');
@@ -96,6 +77,7 @@ for (const size of SIZES) {
       });
       await page.route(/\/assets\/game-/, (r) => r.abort());
       await page.goto('/');
+      await page.locator('#play-bots').check();
       await page.locator('#tut').uncheck();
       await page.locator('#btn-new').click();
       await page.locator('[data-act="reload"]').waitFor();
@@ -105,69 +87,52 @@ for (const size of SIZES) {
     test('loading', async ({ page }) => {
       await page.route(/\/assets\/game-/, () => undefined);
       await page.goto('/');
+      await page.locator('#play-bots').check();
       await page.locator('#btn-new').click();
       await page.locator('.loading').waitFor();
       await look(page, shot('loading'));
     });
 
-    test('table', async ({ page }) => {
+    test('table, six players', async ({ page }) => {
       const errors = problems(page);
-      const four = session(4, 'expansion', false, rolled(2, 6, 'sail'));
-      await seat(page, four);
-      await look(page, shot('table-1'), TABLE);
-      for (const id of ['raid', 'costs', 'reference', 'develop']) {
+      const six = { seats: 6, mode: 'expansion' } as const;
+      await seat(page, played(six, 0));
+      await look(page, shot('table-1-setup'), { apart: TABLE.apart });
+      await seat(page, played(six, 8));
+      await look(page, shot('table-2-window'), { main: '[data-act="tb-shared"]' });
+      await share(page);
+      await look(page, shot('table-3-early'), TABLE);
+      const late = played(six, 50);
+      await seat(page, late);
+      await share(page);
+      await look(page, shot('table-4-late'), TABLE);
+      for (const id of ['raid', 'log', 'costs', 'growth', 'seat-1']) {
         await act(page, `tb-${id}`).click();
-        await look(page, shot(`table-2-${id}`), { main: TABLE.main });
+        await look(page, shot(`table-5-${id}`), { main: TABLE.main });
       }
       await page.keyboard.press('Escape');
-      await act(page, 'tb-seat-2').click();
-      await look(page, shot('table-3-player'), { main: TABLE.main });
-      await act(page, 'tb-cards').click();
-      await look(page, shot('table-4-cards'), { main: '[data-act="tb-close"]' });
-      await act(page, 'tb-close').click();
       await act(page, 'tb-panel').click();
-      await look(page, shot('table-5-fold'), TABLE);
+      await look(page, shot('table-6-fold'), TABLE);
       await act(page, 'tb-panel').click();
       await act(page, 'settings').click();
-      await look(page, shot('table-6-settings'), { main: '[data-act="tb-end"]' });
-      await page.keyboard.press('Escape');
-      await seat(page, nextTurn(four));
-      await look(page, shot('table-7-before-roll'), TABLE);
-      await seat(page, { ...four, raiders: 7 });
-      await look(page, shot('table-8-raid'), TABLE);
-      await seat(page, endTable(four, 2));
-      await look(page, shot('table-9-end'), { main: '[data-act="tb-again"]' });
+      await look(page, shot('table-7-settings'), { main: '[data-act="tb-fix"]' });
+      await act(page, 'tb-fix').click();
+      await look(page, shot('table-8-fix'), { apart: TABLE.apart });
+      await seat(page, late, { around: true });
+      await share(page);
+      await look(page, shot('table-9-around'), TABLE);
       if (errors.length > 0) throw new Error(errors.join('\n'));
     });
 
-    test('table, base game', async ({ page }) => {
-      await seat(page, session(3, 'base', false, rolled(3, 4, null)));
-      await look(page, shot('table-base-1-seven'), TABLE);
-      await act(page, 'tb-costs').click();
-      await look(page, shot('table-base-2-costs'), { main: TABLE.main });
-      await act(page, 'tb-seat-1').click();
-      await look(page, shot('table-base-3-player'), { main: TABLE.main });
-      await act(page, 'tb-cards').click();
-      await look(page, shot('table-base-4-cover'), { main: '[data-act="tb-reveal"]' });
-      await act(page, 'tb-reveal').click();
-      await look(page, shot('table-base-5-cards'), { main: '[data-act="tb-close"]' });
-    });
-
-    test('table, six players', async ({ page }) => {
-      const six = session(6, 'expansion', false, { ...rolled(3, 6, 'council'), got: [2, 3] });
-      await seat(page, six);
-      await look(page, shot('table-six-1'), TABLE);
-      await act(page, 'tb-panel').click();
-      await look(page, shot('table-six-2-fold'), TABLE);
-      await seat(page, arrange(six, true));
-      await look(page, shot('table-six-3-around'), TABLE);
-      await act(page, 'tb-seat-1').click();
-      await look(page, shot('table-six-4-turned'), { main: TABLE.main });
-      await seat(page, nextTurn(session(6, 'expansion', true, rolled(3, 6, 'council'))));
-      await look(page, shot('table-six-5-islands'), TABLE);
-      const long = { ...six, seats: six.seats.map((s) => ({ ...s, name: 'القبطان عبدالملك' })) };
-      await seat(page, long);
-      await look(page, shot('table-six-6-names'), TABLE);
+    test('table, islands and the end', async ({ page }) => {
+      await seat(page, played({ seats: 6, mode: 'expansion', islands: true }, 30));
+      await share(page);
+      await look(page, shot('table-sea-1'), TABLE);
+      await seat(page, played({ seats: 4, islands: true }, 24, 'roll'));
+      await look(page, shot('table-sea-2-before-roll'), TABLE);
+      await act(page, 'settings').click();
+      await act(page, 'tb-end').click();
+      await look(page, shot('table-end'), { main: '[data-act="tb-again"]' });
     });
   });
 }
@@ -204,35 +169,24 @@ test('the island of the menu starts below the title', async ({ page }) => {
 });
 
 // table mode is played on laptops with a browser bar, big screens and tablets held either way
-for (const [width, height, share] of [
-  [1366, 650, 0.09],
-  [1536, 730, 0.09],
-  [1920, 950, 0.08],
-  [2560, 1300, 0.08],
-  [1024, 700, 0.08],
-  [820, 1180, 0.1],
-  [844, 390, 0.1],
+for (const [width, height, share65] of [
+  [1366, 650, true],
+  [1366, 768, true],
+  [1920, 950, true],
+  [2560, 1300, true],
+  [1024, 700, false],
+  [820, 1180, false],
+  [844, 390, false],
 ] as const)
   test(`the table at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    const cut = () =>
-      page
-        .locator('.place .who')
-        .evaluateAll((all) =>
-          all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent),
-        );
-    const four = session(4, 'expansion', false, rolled(2, 6, 'sail'));
-    await seat(page, four);
+    await seat(page, played({ seats: 6, mode: 'expansion' }, 30));
+    await share(page);
     await look(page, `table-${width}x${height}-1`, TABLE);
-    expect(await cut(), 'names cut off').toEqual([]);
-    const dock = await page.locator('.tb .dock').boundingBox();
-    expect(dock?.height, 'controls grow with the screen').toBeGreaterThanOrEqual(height * share);
-    await seat(
-      page,
-      setSeat(session(6, 'expansion', true, rolled(3, 6, 'council')), 3, { name: 'عبدالله' }),
-    );
-    await look(page, `table-${width}x${height}-2-six`, TABLE);
-    expect(await cut(), 'names of six players cut off').toEqual([]);
-    await act(page, 'tb-panel').click();
-    await look(page, `table-${width}x${height}-3-six-folded`, TABLE);
+    // the free sea is as high as the map may be; on a laptop the height is what limits it
+    const room = await page.locator('.hud-room').boundingBox();
+    if (share65) expect(room?.height).toBeGreaterThanOrEqual(height * 0.65);
+    await seat(page, played({ seats: 6, mode: 'expansion', islands: true }, 30));
+    await share(page);
+    await look(page, `table-${width}x${height}-2-islands`, TABLE);
   });

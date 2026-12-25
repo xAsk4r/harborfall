@@ -86,6 +86,7 @@ test('?still turns the page still from the menu on', async ({ page }) => {
   await page.locator('.menu').waitFor();
   expect(await running(page)).toEqual(NONE);
   // and in the game, whatever the saved settings say
+  await page.check('#play-bots');
   await page.uncheck('#tut');
   await page.click('#btn-new');
   await page.waitForFunction(() => Boolean(window.__hf));
@@ -100,7 +101,6 @@ test('?still turns the page still from the menu on', async ({ page }) => {
 
 /** Waits for a new table, which is laid first unless nothing may move. */
 const openTable = async (page: Page) => {
-  await page.check('#play-table');
   await page.check('#mode-expansion');
   await page.locator('[data-act="tb-start"]').click();
   await page.locator('.tb').waitFor();
@@ -125,22 +125,11 @@ for (const [name, prepare] of Object.entries({
     // nothing waits: the interface stands in the same moment
     expect(await page.evaluate(() => document.querySelectorAll('.opening, .bare').length)).toBe(0);
     expect(await running(page)).toEqual(NONE);
-    for (let i = 0; i < 4; i++) {
-      await act('tb-roll').click();
-      expect(await act('tb-next').getAttribute('aria-disabled')).toBeNull();
-      await expect(page.locator('.total')).toBeVisible();
-      expect(await running(page)).toEqual(NONE);
-      await act('tb-next').click();
+    for (const id of ['tb-raid', 'tb-seat-0', 'tb-growth', 'settings']) {
+      await act(id).click();
       expect(await running(page)).toEqual(NONE);
     }
-    await act('tb-raid').click();
-    expect(await running(page)).toEqual(NONE);
-    await act('tb-seat-0').click();
-    await act('tb-cards').click();
-    await act('tb-draw-council').click();
-    expect(await running(page)).toEqual(NONE);
-    await act('tb-close').click();
-    expect(await running(page)).toEqual(NONE);
+    await page.keyboard.press('Escape');
     await act('home').click();
     await page.locator('.menu').waitFor();
     expect(await running(page)).toEqual(NONE);
@@ -154,7 +143,6 @@ test('one tap ends the opening of a table and of a computer game', async ({ page
   await page.mouse.click(683, 330);
   await expect(page.locator('.opening')).toHaveCount(0);
   await expect(page.locator('.dock')).toBeVisible();
-  expect(await page.evaluate(() => document.querySelector('.tb')?.className)).toBe('tb');
   await page.locator('[data-act="home"]').click();
   await page.check('#play-bots');
   await page.uncheck('#tut');

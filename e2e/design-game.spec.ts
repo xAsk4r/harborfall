@@ -314,6 +314,7 @@ for (const size of SIZES) {
             localStorage.removeItem(k);
       });
       await page.reload();
+      await page.locator('#play-bots').check();
       await page.locator('#mode-expansion').check();
       await page.locator('#tut').check();
       await page.locator('#btn-new').click();

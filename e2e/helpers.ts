@@ -56,6 +56,7 @@ export async function startGame(page: Page, seed: number, o: StartOptions = {}):
   const settings = o.fast === false ? JSON.stringify({ speed: 'normal', skip: false }) : FAST;
   await page.addInitScript((s) => localStorage.setItem('harborfall.settings.v1', s), settings);
   await page.goto('/?dev=1');
+  await page.check('#play-bots');
   // the seed and the level of each opponent are advanced options
   await page.locator('details.bots > summary').click();
   await page.fill('#seed', String(seed));

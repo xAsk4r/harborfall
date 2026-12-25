@@ -35,6 +35,7 @@ const act = (page: Page, name: string) => page.locator(`[data-act="${name}"]`);
 
 test('menu: mode and per-seat difficulty are remembered', async ({ page }) => {
   await page.goto('/');
+  await page.check('#play-bots');
   await page.check('#mode-expansion');
   await page.locator('details.bots > summary').click();
   await page.check('#lvl1-hard');

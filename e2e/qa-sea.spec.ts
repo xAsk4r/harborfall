@@ -98,6 +98,7 @@ const played = (page: Page) => page.evaluate(() => window.__hf.actions());
 
 test('menu: the module switch, the map cards and what they remember', async ({ page }) => {
   await page.goto('/');
+  await page.check('#play-bots');
   await expect(page.locator('#maps')).toBeHidden();
   await page.check('#sea');
   await page.check('#map-fog_reach');
@@ -312,6 +313,7 @@ test('ships, fog, pirate and island bonus are animated, and still when motion is
 
 test('the guide has a seafaring section', async ({ page }) => {
   await page.goto('/');
+  await page.check('#play-bots');
   await page.check('#sea');
   await page.check('#tut');
   await page.click('#btn-new');
