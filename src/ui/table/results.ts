@@ -151,7 +151,7 @@ export interface ResultsWindow {
 
 export function resultsWindow(name: Name, done: () => void): ResultsWindow {
   const el = h('section', {
-    cls: 'window panel solid',
+    cls: 'window results panel solid',
     attrs: { role: 'dialog', 'data-act': 'tb-window' },
   });
   el.hidden = true;

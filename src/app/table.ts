@@ -801,6 +801,8 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
         if (mode && mode !== 'route') return t('status.place', { what: t(`hud.${mode}`) });
         return handsLeft(lived(table.log).at(-1)?.events ?? [], name) ?? t('table.main');
       }
+      case 'game_over':
+        return t('status.won', { name: name(s.winner ?? s.current) });
       default:
         return t('status.choice');
     }

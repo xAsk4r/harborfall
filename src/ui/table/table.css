@@ -1338,7 +1338,7 @@
   font: 400 24px/1 var(--display);
 }
 .page .aside li {
-  --card-w: 32px;
+  --card-w: 33px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px 11px;
@@ -1519,6 +1519,15 @@
   .tb .build-tile .label {
     margin-block: auto;
     font-size: 13px;
+  }
+  /* ten tiles: three rows of them leave the corner buttons free */
+  .tb.x.at-sea .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .tb.x.at-sea .build-tile .label {
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: normal;
   }
   .tb .status {
     padding-block: 4px;
