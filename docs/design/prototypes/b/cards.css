@@ -3,7 +3,7 @@
   background: var(--paper-hi);
   border: 1.5px solid var(--ink);
   border-radius: 3px;
-  box-shadow: 2px 3px 0 rgba(42, 24, 8, 0.3);
+  box-shadow: 2px 3px 0 var(--cast);
 }
 .b .goods-card {
   width: 58px;
@@ -32,19 +32,19 @@
   line-height: 1.2;
 }
 .b .wood {
-  --c: #2f5f38;
+  --c: var(--wood);
 }
 .b .brick {
-  --c: #a5502f;
+  --c: var(--brick);
 }
 .b .wool {
-  --c: #7fae4b;
+  --c: var(--wool);
 }
 .b .grain {
-  --c: #d9a93a;
+  --c: var(--grain);
 }
 .b .ore {
-  --c: #6b7078;
+  --c: var(--ore);
 }
 .b .fabric {
   --c: var(--commerce);

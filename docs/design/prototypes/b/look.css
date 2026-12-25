@@ -1,6 +1,23 @@
 /* Direction B, "map table": colours, type and materials. Change the look here only. */
 :root {
   --ink: #2a2118;
+  --ink-soft: #5a4a33;
+  --leather: #6b2430;
+  --gutter: rgba(42, 24, 8, 0.55);
+  --cast: rgba(30, 14, 4, 0.38);
+  --step: transparent;
+  --wood: #2f5f38;
+  --brick: #a5502f;
+  --wool: #7fae4b;
+  --grain: #d9a93a;
+  --ore: #6b7078;
+  --mark: #fff8e6;
+  --die-face: #fbf3df;
+  --die-edge: #b99f72;
+  --die-red: #c4453b;
+  --die-red-edge: #7c2117;
+  --stone: #cdbb98;
+  --cast-piece: rgba(25, 14, 6, 0.42);
   --paper: #efe3c8;
   --paper-hi: #fbf5e6;
   --paper-lo: #cdb88b;
@@ -129,7 +146,7 @@ body.b {
   border: 1.5px solid var(--ink);
   border-radius: 3px 10px 10px 3px;
   box-shadow:
-    inset 11px 0 0 #6b2430,
+    inset 11px 0 0 var(--leather),
     inset 13px 0 0 var(--ink),
     inset 26px 0 20px -14px rgba(42, 24, 8, 0.45),
     5px 8px 0 rgba(30, 14, 4, 0.4);
@@ -191,9 +208,6 @@ body.b {
 }
 .b .brand h1 {
   color: var(--ink);
-}
-.b .steps {
-  --step: transparent;
 }
 
 /* the ledger page: the same sheet as the chart, a shade lighter so ink reads first */

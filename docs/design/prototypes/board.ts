@@ -88,7 +88,7 @@ function harbor(h: BoardData['harbors'][number]): string {
   const sign = any
     ? `<text class="ratio big" x="${p.x}" y="${p.y + 10}">${t('table.ratio3')}</text>`
     : `<image href="${ART_IMAGES[`icon-${h.type}` as 'icon-wood']}" x="${p.x - 19}" y="${p.y - 34}" width="38" height="38"/><text class="ratio" x="${p.x}" y="${p.y + 27}">${t('table.ratio2')}</text>`;
-  return `<g class="harbor">${pier}<circle class="cast" cx="${p.x + 4}" cy="${p.y + 6}" r="39"/><circle class="sign" cx="${p.x}" cy="${p.y}" r="39"/>${sign}</g>`;
+  return `<g class="harbor">${pier}<g class="plate" style="transform-origin:${p.x}px ${p.y}px"><circle class="cast" cx="${p.x + 4}" cy="${p.y + 6}" r="39"/><circle class="sign" cx="${p.x}" cy="${p.y}" r="39"/>${sign}</g></g>`;
 }
 
 const RING = { commerce: 'coins', council: 'shield', academy: 'gear' } as const;
@@ -199,7 +199,6 @@ export function fromTable(b: {
   }));
   return {
     hexes,
-    robber: hexes.find((h) => h.terrain === 'desert'),
     harbors: b.harbors.map((p) => {
       const c = at(p);
       const a = (p.side * Math.PI) / 3;

@@ -152,7 +152,7 @@ img {
   stroke-width: 2.4;
 }
 .seal-mark {
-  fill: #fff8e6;
+  fill: var(--mark);
   stroke: var(--ink);
   stroke-width: 1.7;
   stroke-linejoin: round;
@@ -178,9 +178,6 @@ img {
 .need {
   display: inline-flex;
   align-items: center;
-}
-.need b {
-  font-size: 0.92em;
 }
 .lack .goods {
   opacity: 0.42;
@@ -243,12 +240,12 @@ img {
   flex: none;
 }
 .die-side {
-  fill: #b99f72;
+  fill: var(--die-edge);
   stroke: var(--ink);
   stroke-width: 2.6;
 }
 .die-top {
-  fill: #fbf3df;
+  fill: var(--die-face);
   stroke: var(--ink);
   stroke-width: 2.6;
 }
@@ -256,13 +253,13 @@ img {
   fill: var(--ink);
 }
 .red .die-side {
-  fill: #7c2117;
+  fill: var(--die-red-edge);
 }
 .red .die-top {
-  fill: #c4453b;
+  fill: var(--die-red);
 }
 .red .die-pip {
-  fill: #fff3dc;
+  fill: var(--mark);
 }
 .die.event svg {
   width: 100%;
@@ -303,7 +300,7 @@ img {
   border-radius: 50%;
   border: 1.8px solid var(--ink);
   position: relative;
-  background: var(--step, #efe0bb);
+  background: var(--step);
 }
 .steps i:last-child {
   border-color: var(--bad);
@@ -431,7 +428,7 @@ legend {
 }
 .token .cast,
 .harbor .cast {
-  fill: rgba(25, 14, 6, 0.32);
+  fill: var(--cast-piece);
 }
 .token .disc {
   fill: url(#disc);
@@ -492,7 +489,7 @@ legend {
   stroke-linecap: butt;
 }
 .road-cast {
-  stroke: rgba(25, 14, 6, 0.35);
+  stroke: var(--cast-piece);
   stroke-width: 20;
 }
 .road-ink {
@@ -509,7 +506,7 @@ legend {
   stroke-width: 4;
 }
 .capital {
-  fill: #f4ead2;
+  fill: var(--disc);
   stroke: var(--ink);
   stroke-width: 3;
 }
@@ -530,4 +527,34 @@ legend {
 .status,
 .turn {
   white-space: nowrap;
+}
+
+/* 6 and 9 trade places when read from the other side; the line says which way is down */
+.same {
+  text-decoration: underline;
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.12em;
+}
+.place {
+  min-width: 0;
+}
+.place .who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* a long name takes two lines instead of being cut */
+.head h1.long {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* the board shrinks on a phone; harbor signs shrink less, so their ratio stays readable */
+@media (max-width: 700px) {
+  .plate {
+    transform: scale(1.28);
+  }
 }

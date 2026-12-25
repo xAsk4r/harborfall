@@ -25,7 +25,20 @@ import {
   trackRow,
 } from './parts';
 
-const { game, table } = fixture;
+const { game } = fixture;
+/** ?stress=1: the longest names and a long title, to see that nothing breaks. */
+const stress = new URLSearchParams(location.search).has('stress');
+const table = stress
+  ? {
+      ...fixture.table,
+      dice: { a: 2, b: 4, event: 'sail' },
+      seats: fixture.table.seats.map((s) => ({ ...s, name: 'القبطان عبدالملك', last: 6 })),
+    }
+  : fixture.table;
+const title = stress ? `${GAME_TITLE} ${GAME_TITLE}` : GAME_TITLE;
+/** Three title sizes by length, so a title of any length keeps its place. */
+const titleStep = title.length <= 28 ? 't1' : title.length <= 60 ? 't2' : 't3';
+const same = (n: number): string => (n === 6 || n === 9 ? 'same' : '');
 const TRACKS: readonly Track[] = ['commerce', 'council', 'academy'];
 const gameBoard: BoardData = game as BoardData;
 const seat = (i: number) => playerName(i as 0);
@@ -38,7 +51,7 @@ const segment = (name: string, on: boolean, title: string): string =>
   `<label class="segment${on ? ' on' : ''}"><input type="radio" name="${name}" ${on ? 'checked' : ''}><span>${title}</span></label>`;
 
 export const menu = (): string => `
-<header class="brand"><h1>${GAME_TITLE}</h1><p>${t('app.tagline')}</p></header>
+<header class="brand"><h1 class="${titleStep}">${title}</h1><p>${t('app.tagline')}</p></header>
 <div class="hero" aria-hidden="true">${boardSvg(gameBoard, { label: '' })}
   <img class="sail s0" src="${art('cut-ship-red')}" alt=""><img class="sail s1" src="${art('cut-ship-blue')}" alt=""><img class="sail s2" src="${art('cut-ship-yellow')}" alt=""><img class="rose" src="${art('cut-rose')}" alt=""></div>
 <form class="options sheet">
@@ -90,7 +103,7 @@ export const tabletop = (): string => {
   const tab = (i: number) => {
     const s = table.seats[i];
     if (!s) return '';
-    return `<button type="button" class="place${table.current === i ? ' current' : ''}" style="--c:var(--seat-${i});--d:var(--seat-${i}-d)" aria-label="${t('table.open', { name: s.name })}">${seal(i)}<b class="who">${s.name}</b><span class="last${table.current === i ? '' : ' old'}">${s.last}</span></button>`;
+    return `<button type="button" class="place${table.current === i ? ' current' : ''}" style="--c:var(--seat-${i});--d:var(--seat-${i}-d)" aria-label="${t('table.open', { name: s.name })}">${seal(i)}<b class="who">${s.name}</b><span class="last ${table.current === i ? '' : 'old'}"><b class="${same(s.last)}">${s.last}</b></span></button>`;
   };
   return `
 <main class="board-box">${boardSvg({ ...fromTable(table.board), rolled: total }, { underline: true, label: t('table.board') })}</main>
@@ -101,7 +114,7 @@ ${util}
 <div class="dock">
   <p class="turn"><b>${t('table.turn', { name: table.seats[table.current]?.name ?? '' })}</b></p>
   <div class="dice">${die(table.dice.a, true)}${die(table.dice.b)}${eventDie()}</div>
-  <div class="total" role="status" aria-label="${t('table.rolled', { n: total })}"><b>${total}</b><b class="across" aria-hidden="true">${total}</b></div>
+  <div class="total" role="status" aria-label="${t('table.rolled', { n: total })}"><b class="${same(total)}">${total}</b><b class="across ${same(total)}" aria-hidden="true">${total}</b></div>
   ${button('primary main', t('table.next'))}
   ${button('second small', t('table.newGame'))}
   <button type="button" class="btn icon-btn zoom" aria-label="${t('table.hidePanel')}">${icon('expand')}</button>
@@ -116,7 +129,7 @@ export const personal = (): string => {
   const s = table.seats[0];
   if (!s) return '';
   return `
-<header class="head" style="--c:var(--seat-0);--d:var(--seat-0-d)">${seal(0)}<h1>${s.name}</h1></header>
+<header class="head" style="--c:var(--seat-0);--d:var(--seat-0-d)">${seal(0)}<h1 class="${s.name.length > 8 ? 'long' : ''}">${s.name}</h1></header>
 <div class="points"><b>${t('table.vp')}</b>${stepper(t('table.vp'), s.vp, 30)}</div>
 <section class="growth"><h2>${t('x.chart')}</h2>${TRACKS.map((k) => {
     const n = s.levels[k];

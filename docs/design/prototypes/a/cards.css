@@ -6,7 +6,7 @@
   background: var(--paper-hi);
   border: 2px solid var(--ink);
   border-radius: 8px;
-  box-shadow: 2px 3px 0 rgba(12, 20, 26, 0.35);
+  box-shadow: 2px 3px 0 var(--cast);
   overflow: hidden;
 }
 .a .card .face {
@@ -32,8 +32,8 @@
 .a .goods-card .goods {
   width: 38px;
   height: 38px;
-  filter: drop-shadow(0 0 1px #fff8e6) drop-shadow(0 0 1px #fff8e6)
-    drop-shadow(1px 2px 0 rgba(20, 10, 0, 0.5));
+  filter: drop-shadow(0 0 1px var(--paper-hi)) drop-shadow(0 0 1px var(--paper-hi))
+    drop-shadow(1px 2px 0 var(--cast-piece));
 }
 .a .wood .face {
   background-position: -28px -22px;
@@ -51,13 +51,13 @@
   background-position: -150px -128px;
 }
 .a .fabric .face {
-  background: radial-gradient(circle at 35% 25%, #f0c55b, var(--commerce));
+  background: radial-gradient(circle at 35% 25%, var(--commerce-l), var(--commerce));
 }
 .a .ingot .face {
-  background: radial-gradient(circle at 35% 25%, #6c9bd6, var(--council));
+  background: radial-gradient(circle at 35% 25%, var(--council-l), var(--council));
 }
 .a .scroll .face {
-  background: radial-gradient(circle at 35% 25%, #63b17d, var(--academy));
+  background: radial-gradient(circle at 35% 25%, var(--academy-l), var(--academy));
 }
 .a .goods-card .name {
   font-size: 13px;
@@ -99,9 +99,9 @@
 }
 .a .hand .boon-card .name {
   font:
-    700 11.5px/1.15 Tajawal,
+    700 12px/1.1 Tajawal,
     sans-serif;
-  color: #fff8e6;
+  color: var(--paper-hi);
   padding: 4px 2px 0;
 }
 .a .hand .boon-card .text {
@@ -126,7 +126,7 @@
   content: '';
   position: absolute;
   inset: 5px;
-  border: 1.5px solid rgba(255, 240, 205, 0.7);
+  border: 1.5px solid var(--card-rim);
   border-radius: 4px;
 }
 .a .cards .name {
@@ -146,8 +146,8 @@
   font-size: 13.5px;
 }
 .a .empty-card {
-  background: rgba(120, 88, 40, 0.08);
-  border: 2px dashed #a98d5b;
+  background: var(--slot);
+  border: 2px dashed var(--paper-line);
   box-shadow: none;
 }
 
