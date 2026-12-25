@@ -37,6 +37,8 @@ import { buildTextures, patternRect, type Baked, type TextureSet } from './textu
 import { DEFAULT_THEME, GAME_SEATS, type Theme } from './theme';
 
 const WHITE = DEFAULT_THEME.fx.white;
+/** An island of more hexes than this belongs to a table of five or six. */
+const LARGE = 24;
 /** Radius of a harbor's sign. */
 const SIGN = 39;
 
@@ -593,11 +595,18 @@ export class BoardRenderer {
     if (zoom === this.labelZoom) return;
     this.labelZoom = zoom;
     if (!this.sea) {
-      // the island on a phone: only its signs are too small, and they are part of a cached picture
-      const grown = this.app.screen.width <= 700 ? 1.28 : 1;
+      // the island on a phone: only its signs are too small, and they are part of a cached picture.
+      // The large island of a big table is drawn smaller still, numbers and all
+      const phone = this.app.screen.width <= 700;
+      const large = phone && this.topo.hexes.length > LARGE;
+      const grown = large ? 1.35 : phone ? 1.28 : 1;
       if (this.signs[0]?.root.scale.x === grown) return;
       for (const { root } of this.signs) root.scale.set(grown);
       this.harborLayer.updateCacheTexture();
+      if (this.topo.hexes.length <= LARGE) return;
+      for (const s of this.tokensLayer.children)
+        s.scale.set((large ? 1.2 : 1) * (this.tex.token[6] as Baked).scale);
+      this.tokensLayer.updateCacheTexture();
       return;
     }
     const k = Math.min(1.5, Math.max(1, 0.5 / zoom));

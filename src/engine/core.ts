@@ -95,6 +95,10 @@ export const specialBuilder = (s: GameState, p: PlayerId): boolean =>
   s.turnNumber > 1 &&
   p !== (s.current + s.players.length - 1) % s.players.length;
 
+/** The seats that may build between two turns, in seat order; none at any other time. */
+export const specialBuildSeats = (s: GameState): PlayerId[] =>
+  s.players.map((_, i) => i as PlayerId).filter((p) => specialBuilder(s, p));
+
 /** Why `p` may not buy anything now, or null when they may. */
 export function buyBlock(
   s: GameState,

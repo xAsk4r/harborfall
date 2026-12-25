@@ -1,4 +1,5 @@
-/** The closing screen: only what players entered, because the device never saw the pieces. */
+/** The closing screen, from the points on the map and those the players added. */
+import { TRACKS } from '../../engine';
 import { DEFAULT_THEME } from '../../render/theme';
 import { confetti } from '../confetti';
 import { standings } from '../dialogs';
@@ -6,35 +7,34 @@ import { button, h } from '../dom';
 import { t } from '../i18n';
 import { Modal } from '../modal';
 import { levels } from '../parts';
-import { TRACKS, standings as places, type Table } from './model';
+import type { TableModel } from './view';
 
 export function closingDialog(
-  now: Table,
+  m: TableModel,
+  winner: number | null,
+  far: boolean,
   on: { back(): void; fresh(): void; menu(): void },
 ): Modal {
-  const winner = now.closing?.winner ?? null;
-  const name = winner === null ? '' : (now.seats[winner]?.name ?? '');
-  // the winner reads it first, also from across the table
-  const far = now.around === true && winner !== null && winner % 2 === 1;
+  const name = winner === null ? '' : (m.seats[winner]?.name ?? '');
   const modal = new Modal(winner === null ? t('victory.other') : t('victory.title', { name }), {
     cls: `wide victory${far ? ' flip' : ''}`,
   });
+  const above = (s: (typeof m.seats)[number]) =>
+    m.seats.filter(
+      (o) => o.id !== s.id && (o.id === winner || (s.id !== winner && o.points > s.points)),
+    );
   modal.body.append(
-    h('p', { cls: 'hint', text: t('victory.turns', { n: now.turn }) }),
+    h('p', { cls: 'hint', text: t('victory.turns', { n: m.turn }) }),
     standings(
-      places(now).map(({ seat, place }) => {
-        const s = now.seats[seat];
-        return {
-          seat,
-          place,
-          name: s?.name ?? '',
-          points: s?.vp ?? 0,
-          extra:
-            now.mode === 'expansion' && s
-              ? h('span', { cls: 'all-levels' }, ...TRACKS.map((k) => levels(s.levels[k], k)))
-              : null,
-        };
-      }),
+      m.seats.map((s) => ({
+        seat: s.id,
+        place: 1 + above(s).length,
+        name: s.name,
+        points: s.points,
+        extra: s.levels
+          ? h('span', { cls: 'all-levels' }, ...TRACKS.map((k) => levels(s.levels?.[k] ?? 0, k)))
+          : null,
+      })),
     ),
   );
   const seat = winner === null ? undefined : DEFAULT_THEME.players[winner];

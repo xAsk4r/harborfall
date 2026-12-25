@@ -1,61 +1,52 @@
 /*
- * Where the pieces of table mode stand. Colours and materials are in parts.css. The map fills the
- * window; `--top` and `--low` are what the controls take from it at the edges. On a big screen all
- * controls grow by `--k` (parts.css), so people around the table can read them.
+ * Where the parts around a table's map stand. Colours and materials are in parts.css. The map is the
+ * canvas behind all of it; `.hud-room` marks the sea left for it, so whatever changes the size of a
+ * part here changes the room too. On a big screen every part grows by `--k` (parts.css), so people
+ * around the table can read it.
  */
 .tb {
-  --edge: 18px;
-  --col: 78px;
-  --dock-h: 60px;
+  --edge: 16px;
+  --col: 84px;
+  --tile-w: 78px;
+  --tile-h: 86px;
+  --work: calc(3 * var(--tile-w) + 16px);
+  --dock-h: 64px;
   --dock-b: 14px;
-  --top: 14px;
-  --low: calc(var(--dock-b) + var(--dock-h) + 16px);
-  position: relative;
-  block-size: 100dvh;
-  overflow: hidden;
-}
-
-.tb :is(.util, .side, .dock, .status, .far, .whole, [data-slot]) {
-  zoom: var(--k);
-}
-
-/* the map */
-.tb-board {
-  /* room for the controls, at the size they have on this screen */
-  --t: calc(var(--top) * var(--k));
-  --l: calc(var(--low) * var(--k));
-  --e: calc(var(--edge) * var(--k));
-  --tools: calc(60px * var(--k));
+  /* from each edge of the window to the map */
+  /* a piece on the top corner stands above it */
+  --top: 24px;
+  --low: calc(var(--dock-b) + var(--dock-h) + 24px);
+  --before: calc(var(--edge) + var(--work) + 10px);
+  --after: calc(var(--edge) + var(--col) + 10px);
   position: absolute;
   inset: 0;
-  touch-action: none;
+  overflow: hidden;
+  pointer-events: none;
 }
-.tb-board.zoomed {
-  cursor: grab;
+.tb.no-side {
+  --col: 48px;
 }
-.tb-board .island {
+.tb :is(.util, .side, .dock, .work, .opposite, .whole, .window, [data-slot]) {
+  zoom: var(--k);
+}
+.tb :is(.btn, .panel, .place, .result, .builder, [data-slot]) {
+  pointer-events: auto;
+}
+.tb .hud-room {
   position: absolute;
-  inset: var(--t) calc(var(--e) + var(--tools)) var(--l) var(--e);
-  inline-size: calc(100% - 2 * var(--e) - var(--tools));
-  block-size: calc(100% - var(--t) - var(--l));
-  /* zooming scales about the middle of the frame, not of the drawing */
-  transform-origin: calc(50% + var(--tools) / 2) calc(50% + (var(--l) - var(--t)) / 2);
+  inset: calc(var(--top) * var(--k)) calc(var(--after) * var(--k)) calc(var(--low) * var(--k))
+    calc(var(--before) * var(--k));
 }
-/* a map of many hexes is drawn small, so its numbers and signs take more of it */
-.tb .island.many {
-  --token-size: 1.2;
-  --sign-size: 1.35;
+.tb :where(ul, ol, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.tb .whole {
-  position: absolute;
-  inset-block-start: 14px;
-  inset-inline: 0;
-  z-index: 1;
-  inline-size: fit-content;
-  margin-inline: auto;
+.tb [hidden] {
+  display: none;
 }
 
-/* the edges */
+/* ---------- the edges ---------- */
 .tb .util {
   position: absolute;
   left: var(--edge);
@@ -66,7 +57,7 @@
   right: var(--edge);
   top: 14px;
   display: grid;
-  gap: 10px;
+  gap: 9px;
   inline-size: var(--col);
 }
 .side-btn {
@@ -97,39 +88,243 @@
   color: var(--mark);
   background: var(--bad);
 }
+.no-side .side-btn {
+  min-block-size: 48px;
+  padding: 0;
+}
+.no-side .side-btn > span {
+  display: none;
+}
+.tb .whole {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline: 0;
+  inline-size: fit-content;
+  margin-inline: auto;
+}
 
-/* the strip of players, the dice and the next step */
+/* ---------- the column of the player on turn ---------- */
+.tb .work {
+  position: absolute;
+  left: var(--edge);
+  bottom: calc(var(--dock-b) + var(--dock-h) + 20px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  inline-size: var(--work);
+}
+.tb .status {
+  display: grid;
+  padding: 8px 13px;
+  font-size: 15px;
+  line-height: 1.45;
+  border-inline-start: 9px solid var(--c);
+}
+.tb .status .whose {
+  font-size: 19px;
+}
+.status .turn-of {
+  --seal: 26px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.tb .status small {
+  font-size: var(--fs-small);
+}
+.tb .pay {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  align-items: center;
+  margin-block-start: 5px;
+  padding-block-start: 5px;
+  border-block-start: 1.5px solid var(--paper-lo);
+}
+.tb .pay .goods {
+  inline-size: 24px;
+  block-size: 24px;
+}
+.builders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block-start: 5px;
+}
+.builders small {
+  flex: 1 0 100%;
+}
+.builder {
+  --seal: 34px;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  background: none;
+  border: 2px solid transparent;
+  border-radius: var(--r12);
+  cursor: pointer;
+}
+.builder[aria-pressed='true'] {
+  background: var(--brass);
+  border-color: var(--ink);
+}
+.tb .win-btn {
+  margin-block-start: 7px;
+}
+.tb .tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.tb .build-tile {
+  inline-size: auto;
+  min-inline-size: 0;
+}
+.tb .build-tile .label {
+  margin-block: 0;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.tb .build-tile .price {
+  gap: 0;
+}
+.tb .build-tile .goods {
+  inline-size: 14px;
+  block-size: 14px;
+}
+/* a tile without a price: a larger picture, and the word below it */
+.tb .build-tile.free {
+  justify-content: center;
+  gap: 6px;
+}
+/* the longest name of all, and no price: two lines */
+.tb .build-tile[data-act='tb-moveShip'] {
+  justify-content: center;
+}
+.tb .build-tile[data-act='tb-moveShip'] .label {
+  white-space: normal;
+}
+/* alone in its row during the setup: a plain button */
+.tb .tiles[data-n='1'] {
+  grid-template-columns: 1fr;
+}
+.tb .tiles[data-n='1'] .build-tile {
+  flex-direction: row;
+  min-block-size: 48px;
+}
+.tb .hud-choice {
+  flex-direction: column;
+  align-items: stretch;
+  max-inline-size: none;
+  min-block-size: 0;
+  padding: 10px 12px 12px;
+}
+.tb .hud-choice :is(.ask, .opts, .foot) {
+  flex: none;
+  min-inline-size: 0;
+  max-inline-size: none;
+}
+.tb .hud-choice .opts > * {
+  flex: 1 1 auto;
+}
+.tb .hud-choice .foot {
+  margin: 0;
+}
+.tb .hud-choice .foot .btn {
+  flex: 1;
+}
+
+/* correction mode */
+.tb .fix-panel {
+  display: grid;
+  gap: 8px;
+  padding: 11px 12px 12px;
+}
+.fix-panel[hidden] {
+  display: none;
+}
+.fix-panel .hint {
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+.fix-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.fix-tools .btn {
+  flex: 1 0 auto;
+  padding-inline: 8px;
+  font-size: 14px;
+}
+.fix-more {
+  display: grid;
+  gap: 6px;
+}
+.fix-more .choices {
+  grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
+  gap: 5px;
+}
+.fix-more .segment {
+  padding-inline: 2px;
+}
+.fix-more:empty {
+  display: none;
+}
+.fix-panel .foot {
+  display: flex;
+  gap: 6px;
+}
+.fix-panel .foot .btn {
+  flex: 1;
+  min-block-size: 46px;
+  padding-inline: 8px;
+}
+.fix-panel .foot .primary {
+  font-size: 21px;
+}
+
+/* ---------- the strip of players, the dice and the next step ---------- */
 .tb .dock {
   position: absolute;
   inset-inline: var(--edge);
   bottom: var(--dock-b);
   display: flex;
   align-items: stretch;
-  gap: var(--s12);
+  gap: 12px;
   block-size: var(--dock-h);
 }
 .places {
   display: flex;
   flex: 1;
-  gap: var(--s12);
+  gap: 9px;
   min-inline-size: 0;
 }
 .place {
-  --seal: 38px;
+  --seal: 32px;
   position: relative;
-  display: flex;
-  flex: 0 1 172px;
+  display: grid;
+  flex: 1 1 0;
+  grid-template: 1fr auto / auto 1fr;
+  gap: 0 7px;
   align-items: center;
-  gap: 9px;
   min-inline-size: 44px;
-  padding: 4px 11px;
-  font: 700 20px/1.4 var(--text);
+  max-inline-size: 240px;
+  padding: 5px 9px 4px;
+  font: 700 17px/1.3 var(--text);
+  text-align: start;
   color: var(--on);
   background: var(--fill);
   border: 2px solid var(--ink);
   border-radius: var(--r12);
   box-shadow: var(--depth-2);
   cursor: pointer;
+}
+.place .seal,
+.place.plain .who {
+  grid-row: 1 / 3;
 }
 .place .who {
   min-inline-size: 0;
@@ -139,35 +334,37 @@
 }
 .place .score {
   position: absolute;
-  top: -18px;
+  top: -17px;
   left: 8px;
   display: grid;
   place-items: center;
-  min-inline-size: 42px;
-  block-size: 38px;
+  min-inline-size: 38px;
+  block-size: 34px;
   padding: 1px 8px 0;
-  font: 400 28px/1 var(--display);
+  font: 400 25px/1 var(--display);
   color: var(--ink);
   background: var(--paper-hi);
   border: 2px solid var(--ink);
-  border-radius: 19px;
+  border-radius: 17px;
 }
-.place .got {
-  position: absolute;
-  top: -14px;
-  right: 9px;
-  display: grid;
-  place-items: center;
-  inline-size: 27px;
-  block-size: 27px;
-  font-size: 14px;
-  color: var(--brass-ink);
-  background: var(--brass);
-  border: 2px solid var(--ink);
-  border-radius: 50%;
-}
-.place .got[hidden] {
+.place.plain .badges {
   display: none;
+}
+.badges {
+  display: flex;
+  gap: 7px;
+  min-inline-size: 0;
+}
+.badge-s {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.badge-s .ico {
+  inline-size: 18px;
+  block-size: 18px;
 }
 /* the ring of the player on turn; between two turns it travels (`.ring`, motion.css) */
 .place::before {
@@ -188,36 +385,35 @@
   box-shadow: var(--depth-3);
   translate: 0 calc(-1 * var(--go-lift));
 }
+/* towards the map, as on the near side */
 .place.picked {
   box-shadow:
     0 0 0 3px var(--cream),
     0 0 0 6px var(--focus);
 }
-.place:focus-visible {
+:is(.place, .result, .builder):focus-visible {
   outline: 3px solid transparent;
   box-shadow:
     0 0 0 3px var(--cream),
     0 0 0 6px var(--focus);
 }
-.tb .grow {
-  flex: none;
-  inline-size: var(--col);
-  min-block-size: 0;
-}
 .tb .result {
+  position: relative;
   display: flex;
   flex: none;
+  gap: 9px;
   align-items: center;
-  gap: var(--s12);
+  min-inline-size: 44px;
+  padding: 0;
+  font: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--r12);
+  cursor: pointer;
 }
-/* its room stays, so nothing beside it jumps when a turn ends */
-.tb .result.out {
-  visibility: hidden;
-}
-.tb .total,
-.tb .far {
-  min-inline-size: 48px;
-  font: 400 58px/1 var(--display);
+.tb .total {
+  min-inline-size: 34px;
+  font: 400 54px/1 var(--display);
   color: var(--cream);
   text-align: center;
   /* a big number straight on the sea needs an edge */
@@ -227,68 +423,222 @@
     -2px 0 0 var(--ink),
     0 -2px 0 var(--ink);
 }
-.tb .dice {
-  --die: 50px;
-  gap: 6px;
-  min-inline-size: calc(var(--n) * (var(--die) + 6px) - 6px);
-  min-block-size: var(--die);
+.tb .result .dice {
+  --die: 43px;
+  gap: 5px;
+}
+/* the throw of the turn before: still there to look up, and clearly over */
+.tb .result.old :is(.total, .dice) {
+  opacity: 0.55;
+}
+.tb .result .by {
+  position: absolute;
+  inset-inline: 0;
+  bottom: -9px;
+  overflow: hidden;
+  font: 700 12.5px/1.3 var(--text);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cream);
+  text-shadow:
+    0 0 3px var(--ink),
+    0 0 3px var(--ink);
 }
 .tb .btn.main {
   flex: none;
-  inline-size: 184px;
+  inline-size: 158px;
   min-block-size: 0;
-}
-.tb .status {
-  position: absolute;
-  left: var(--edge);
-  bottom: calc(var(--dock-b) + var(--dock-h) + 14px);
-  display: grid;
-  max-inline-size: 270px;
-  margin: 0;
-  padding: 7px 14px;
-  font-size: 15px;
-  line-height: 1.4;
-  border-inline-start: 9px solid var(--c);
-}
-.tb .status b {
-  font-size: 21px;
-}
-.tb .far {
-  position: absolute;
-  top: 78px;
-  left: var(--edge);
-  display: none;
-  transform: rotate(180deg);
-}
-.tb .rolling .total {
-  visibility: hidden;
-}
-/* a die on its way: the shadow keeps to the ground while the die is in the air (dice.ts) */
-.thrown {
-  position: relative;
-  display: block;
-}
-.thrown .spin {
-  position: relative;
-  display: block;
-}
-.thrown .shade {
-  position: absolute;
-  inset: 22% -8% -14%;
-  background: radial-gradient(closest-side, var(--ink), transparent);
-  opacity: 0;
+  padding-inline: 8px;
+  font-size: 28px;
 }
 
-/* sheets: beside the side buttons, over open sea */
+/* ---------- the window with what to hand out ---------- */
+.tb .window {
+  position: absolute;
+  inset: 8px 0 calc(var(--dock-b) + var(--dock-h) + 26px);
+  z-index: 4;
+  display: grid;
+  gap: 9px;
+  align-content: start;
+  inline-size: 560px;
+  max-inline-size: calc(100% - 20px);
+  block-size: fit-content;
+  max-block-size: calc(100% - var(--dock-b) - var(--dock-h) - 34px);
+  margin: auto;
+  padding: 14px 20px 16px;
+  overflow: auto;
+}
+.window header {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+}
+.window header h2 {
+  font: 400 32px/1.3 var(--display);
+}
+.window .dice {
+  --die: 50px;
+}
+.window .sum {
+  font: 400 62px/1 var(--display);
+}
+.window-body {
+  display: grid;
+  gap: 9px;
+}
+.window h3 {
+  font: 800 16px/1.4 var(--text);
+}
+.gains li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  align-items: center;
+  min-block-size: 45px;
+  border-block-start: 1px solid var(--paper-lo);
+}
+.gains li:first-child {
+  border: 0;
+}
+.who-tag {
+  --seal: 28px;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+}
+.gains .who-tag {
+  min-inline-size: 106px;
+  font-size: 18px;
+}
+.got-n {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.got-n b {
+  font: 400 27px/1 var(--display);
+}
+.got-n .goods {
+  inline-size: 31px;
+  block-size: 31px;
+}
+.window :is(small, .none, .hint) {
+  font-size: 14px;
+}
+.window :is(.any, .tied b) {
+  font-weight: 700;
+}
+/* what the robber kept: smaller, below what counts */
+.kept {
+  padding-block-start: 4px;
+  border-block-start: 2px dashed var(--paper-line);
+}
+.kept li {
+  min-block-size: 30px;
+}
+.kept .got-n b {
+  font-size: 20px;
+}
+.kept .goods {
+  inline-size: 22px;
+  block-size: 22px;
+}
+.window .names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+}
+.window .names .who-tag {
+  --seal: 24px;
+  gap: 5px;
+}
+.gate-row {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 12px;
+  border: 2px solid var(--fill, var(--paper-line));
+  border-radius: 9px;
+}
+.gate-row p:not(.names) {
+  display: grid;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.gate-card {
+  display: grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 46px;
+  font-size: 20px;
+  color: var(--mark);
+  background: var(--t);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+.attack,
+.seven {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--slot);
+  border-radius: 9px;
+}
+.verdict {
+  font: 400 27px/1.2 var(--display);
+  text-align: center;
+}
+.attack.lost .verdict {
+  color: var(--bad);
+}
+.window .versus {
+  font-weight: 700;
+  text-align: center;
+}
+.attack .names,
+.seven .names {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.share {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  margin-inline-start: 5px;
+}
+.attack small {
+  display: block;
+  font-weight: 700;
+}
+.loss small {
+  color: var(--bad);
+}
+.tied {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+}
+.tb .window > .primary {
+  justify-self: center;
+  inline-size: 190px;
+  min-block-size: 54px;
+  font-size: 27px;
+}
+
+/* ---------- sheets: beside the side buttons, over open sea ---------- */
 .tb [data-slot] {
   position: absolute;
   right: calc(var(--edge) + var(--col) + 10px);
   z-index: 3;
   display: grid;
-  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s8);
-  inline-size: 268px;
-  max-block-size: calc(100% - var(--low) - 14px);
+  align-content: start;
+  inline-size: 286px;
+  max-block-size: calc(100% - var(--dock-b) - var(--dock-h) - 40px);
   padding: 11px 13px 13px;
   overflow: auto;
 }
@@ -299,13 +649,13 @@
   top: 14px;
 }
 .tb [data-slot='side-bottom'] {
-  bottom: calc(var(--dock-b) + var(--dock-h) + 30px);
+  bottom: calc(var(--dock-b) + var(--dock-h) + 26px);
 }
 .panel-head {
-  --seal: 36px;
+  --seal: 34px;
   display: flex;
-  align-items: center;
   gap: 9px;
+  align-items: center;
 }
 .panel-head h2 {
   flex: 1;
@@ -317,49 +667,150 @@
   flex: 1;
   inline-size: 0;
 }
-.tb [data-slot] p,
-.tb [data-slot] ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.panel-head [hidden] {
+  display: none;
 }
 .tb [data-slot] h3 {
-  font: 800 16px/1.4 var(--text);
+  font: 800 15.5px/1.4 var(--text);
 }
 .sheet-raid .scene {
   block-size: 128px;
 }
 .sheet-raid .steps {
-  inline-size: 100%;
   justify-content: space-between;
+  inline-size: 100%;
 }
 .sheet-raid .note {
   font-weight: 700;
   text-align: center;
 }
+.sheet-log .log-list {
+  display: grid;
+  max-block-size: none;
+  font-size: 14.5px;
+}
+.sheet-log .log-list li {
+  padding-block: 6px;
+  line-height: 1.5;
+  border-block-start: 1px solid var(--paper-lo);
+}
+.sheet-growth,
 .sheet-seat {
   border-block-start: 6px solid var(--c);
 }
+.tb .sheet-growth {
+  inline-size: 330px;
+}
+.sheet-growth .track {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  gap: 2px 9px;
+  align-items: center;
+  padding-block: 7px;
+  border-block-start: 1px solid var(--paper-lo);
+}
+.sheet-growth .track-pic {
+  inline-size: 34px;
+  block-size: 34px;
+}
+.sheet-growth .ability {
+  grid-column: 1 / 3;
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+.sheet-growth .improve {
+  padding-inline: 9px;
+}
+.all-seats li {
+  --seal: 24px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  min-block-size: 32px;
+  border-block-start: 1px solid var(--paper-lo);
+}
+.all-seats b {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.all-seats .levels,
+.all-levels .levels {
+  gap: 2px;
+}
+.all-seats .levels i,
+.all-levels .levels i {
+  inline-size: 9px;
+  block-size: 9px;
+  border-width: 1.3px;
+}
 .sheet-seat .row {
   display: flex;
-  align-items: center;
   gap: 9px;
-  min-block-size: 46px;
-  border-block-start: 1px solid var(--paper-lo);
+  align-items: center;
 }
 .sheet-seat .row > :last-child {
   margin-inline-start: auto;
 }
-.sheet-seat .track-pic {
-  inline-size: 34px;
-  block-size: 34px;
-}
 .big-n {
-  font: 400 26px/1 var(--display);
+  font: 400 30px/1 var(--display);
 }
-.track-text {
+.rows li,
+.facts li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-block-size: 27px;
+  font-size: 14.5px;
+  border-block-start: 1px solid var(--paper-lo);
+}
+.rows li b,
+.facts li b {
+  margin-inline-start: auto;
+}
+.facts .held b {
+  padding: 0 9px;
+  color: var(--brass-ink);
+  background: var(--brass);
+  border-radius: 10px;
+}
+.pieces {
+  display: flex;
+  justify-content: space-between;
+}
+.pieces li {
   display: grid;
-  gap: var(--s4);
+  justify-items: center;
+  line-height: 1.3;
+}
+.pieces b {
+  font: 400 24px/1.1 var(--display);
+}
+.rates {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.rates li {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 30px;
+  font-size: 14px;
+  background: var(--slot);
+  border-radius: var(--r8);
+}
+.rates .goods {
+  inline-size: 20px;
+  block-size: 20px;
+}
+.rates .better {
+  color: var(--brass-ink);
+  background: var(--brass);
 }
 .cost-list li {
   display: flex;
@@ -387,422 +838,234 @@
   font-size: 13.5px;
   line-height: 1.5;
 }
-.tb .sheet-ref {
-  inline-size: 530px;
-}
-.sheet-ref .panel-head h2 {
-  flex: none;
-}
-.sheet-ref .tabs {
-  flex: 1;
-  border: 0;
-}
-.sheet-ref .tab {
-  color: var(--td);
-  border-block-end: 2px solid var(--paper-line);
-  border-radius: 7px;
-}
-.sheet-ref .tab[aria-selected='true'] {
-  color: var(--ink);
-  border-color: var(--ink);
-}
-.ref {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 18px;
-}
-.ref[hidden] {
-  display: none;
-}
-.ref li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-content: start;
-  column-gap: var(--s8);
-  min-block-size: 76px;
-  padding-block: 7px;
-  border-block-start: 1px solid var(--paper-lo);
-}
-.ref li h3 {
-  color: var(--td);
-}
-.ref p {
-  grid-column: 1 / 3;
-  font-size: var(--fs-small);
-  line-height: 1.5;
-}
-
-/* the cards of one player */
-.modal.tb-cards {
-  inline-size: min(900px, 100%);
-  border-block-start: 9px solid var(--c);
-}
-.modal.tb-cards:has(.lead) {
-  inline-size: min(460px, 100%);
-}
-.tb-cards .modal-body {
-  position: relative;
-}
-.tb-cards .modal-head {
-  --seal: 48px;
-}
-.tb-cards .modal-title {
-  font-size: 28px;
-}
-.tb-cards .held {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s8);
-  font: 800 20px/1.4 var(--text);
-}
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--s16);
-}
-/* the place where the first card will lie */
-.card-grid:empty::before {
-  content: '';
-  min-block-size: 260px;
-  background: var(--slot);
-  border: 2px dashed var(--paper-line);
-  border-radius: var(--r8);
-}
-.tb-cards .card .btn {
-  align-self: stretch;
-  padding-inline: var(--s8);
-  font-size: 14px;
-}
-.draws {
-  display: flex;
-  gap: var(--s12);
-}
-.draws .btn {
-  flex: 1;
-  padding-inline: var(--s8);
-}
-.draws .goods {
-  flex: none;
-  inline-size: 24px;
-  block-size: 24px;
-  filter: drop-shadow(0 0 1px var(--paper-hi)) drop-shadow(0 0 1px var(--paper-hi));
-}
 .all-levels {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 2px var(--s12);
 }
-/* the dialog faces the player who opened it */
+.switches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+}
+
+/* ---------- people on both sides of the table ---------- */
+.tb .opposite {
+  position: absolute;
+  top: 14px;
+  right: calc(var(--edge) + var(--col) + 14px);
+  left: calc(var(--edge) + 176px);
+  block-size: var(--dock-h);
+  transform: rotate(180deg);
+}
+.tb .opposite:empty {
+  display: none;
+}
+.tb.around {
+  --top: calc(14px + var(--dock-h) + 24px);
+}
+.around .whole {
+  inset-block-start: calc(var(--dock-h) + 34px);
+}
+/* the players across stay in sight beside an open sheet */
+.around [data-slot='side-top'] {
+  top: calc(var(--dock-h) + 34px);
+  max-block-size: calc(100% - 2 * var(--dock-h) - var(--dock-b) - 60px);
+}
+/* what is said to somebody across the table is turned towards them */
 .modal.flip,
-.tb [data-slot].flip {
+.tb [data-slot].flip,
+.tb .window.flip,
+.turned .work,
+.turned .result,
+.turned .btn.main,
+.tb.turned ~ .toast {
   transform: rotate(180deg);
 }
 
-/* folded: points, whose turn, dice and the next step stay; the map takes the rest */
+/* ---------- folded: points, dice and the next step stay; the map takes the rest ---------- */
 .tb.fold {
-  --dock-h: 44px;
+  --dock-h: 46px;
   --dock-b: 10px;
-  --top: 6px;
+  --before: 6px;
+  --after: 6px;
+  --low: calc(var(--dock-b) + var(--dock-h) + 8px);
 }
-.fold .side > :not(:last-child),
-.fold .grow,
-.tb.fold .status,
-.fold .got,
-.fold .place:not(.current) .who {
+.fold :is(.status, .tiles):not(:has(.win-btn:not([hidden]))) {
   display: none;
 }
 .fold .place {
-  --seal: 30px;
+  --seal: 28px;
+  display: flex;
   flex: none;
   gap: 7px;
   padding: 2px 8px;
 }
-.fold .place .who {
-  max-inline-size: 92px;
+.fold .place:not(.current) .who,
+.fold .badges,
+.fold .result .by {
+  display: none;
 }
 .fold .place .score {
   position: static;
   block-size: 28px;
 }
-.tb.fold .dice {
-  --die: 38px;
+.fold .result .dice {
+  --die: 36px;
 }
-.tb.fold .total {
-  font-size: 44px;
+.fold .total {
+  font-size: 42px;
 }
-.tb.fold .btn.main {
-  inline-size: 140px;
+.fold .btn.main {
   font-size: 23px;
 }
 
-/* the other arrangement: every second player sits across the table and reads from there */
-.around .odd {
-  position: fixed;
-  top: 14px;
-  right: calc(var(--edge) + var(--col) + 14px);
-  inline-size: 168px;
-  block-size: 60px;
-  transform: rotate(180deg);
-}
-/* towards the board, as on the near side */
-.around .odd.current {
-  translate: 0 var(--go-lift);
-}
-.around .odd ~ .odd {
-  right: auto;
-  left: 192px;
-}
-.around .odd ~ .odd ~ .odd {
-  top: 88px;
-  left: var(--edge);
-}
-.around .far:not([hidden]) {
-  display: block;
-}
-.big.around .far {
-  top: 164px;
-}
-
-/* six players on a laptop or a screen: narrower places, and the points clear of the name */
-@media (min-width: 1101px) {
-  .big .place {
-    --seal: 34px;
-    gap: 6px;
-    padding-inline: 7px;
-    font-size: 19px;
-  }
-  .big .place .score {
-    top: -21px;
-    min-inline-size: 38px;
-    block-size: 35px;
-    font-size: 25px;
-  }
-}
-
-/* tablet on a table: names stay large, an open sheet may cover part of the map until it is closed */
-@media (min-width: 701px) and (max-width: 1100px) {
+/* ---------- tablet on a table ---------- */
+@media (max-width: 1100px) {
   .tb {
-    --col: 70px;
+    --edge: 12px;
+    --col: 72px;
+    --tile-w: 72px;
+    --tile-h: 82px;
   }
   .tb .dock {
-    gap: 10px;
+    gap: 8px;
   }
   .places {
-    gap: 9px;
+    gap: 6px;
   }
   .place {
-    --seal: 32px;
-    gap: 7px;
-    padding: 4px 8px;
-    font-size: 17px;
+    --seal: 26px;
+    gap: 0 5px;
+    padding-inline: 6px;
+    font-size: 15px;
   }
-  .tb .dice {
-    --die: 44px;
+  .badges {
+    gap: 4px;
+  }
+  .badge-s {
+    font-size: 13px;
+  }
+  .badge-s .ico {
+    inline-size: 15px;
+    block-size: 15px;
   }
   .tb .result {
     gap: 6px;
   }
-  .tb .btn.main {
-    inline-size: 158px;
-    font-size: 27px;
-  }
-  .tb .status {
-    max-inline-size: 210px;
-  }
-  .tb [data-slot] {
-    inline-size: 290px;
-  }
-  .tb .sheet-ref {
-    inline-size: 530px;
-  }
-}
-/* six players share the strip: the seal stands above the name */
-@media (max-width: 1100px) {
-  .big .place {
-    --seal: 27px;
-    flex: 1 1 0;
-    flex-direction: column;
-    gap: 0;
-    justify-content: center;
-    padding: 3px 4px 0;
-    font-size: 14px;
-  }
-  .place .who {
-    max-inline-size: 100%;
-  }
-  .big .place .score {
-    left: 4px;
-  }
-  .big .place .got {
-    right: 4px;
-  }
-  .big.fold .place {
-    --seal: 26px;
-    flex: none;
-    flex-direction: row;
-    gap: 5px;
-    padding: 2px 6px;
-  }
-  .big.fold .place .score {
-    min-inline-size: 30px;
-    padding-inline: 5px;
-  }
-  .big.fold .place .who {
-    max-inline-size: 64px;
-  }
-}
-
-/* a tablet held upright: the width limits the island, so the places get a row of their own */
-@media (min-width: 701px) and (max-width: 1100px) and (orientation: portrait) {
-  .tb {
-    --col: 88px;
-    --dock-h: 164px;
-    --dock-b: 18px;
-  }
-  .tb:not(.fold) .dock {
-    display: grid;
-    grid-template: 76px 72px / var(--col) 1fr auto;
-    gap: var(--s16);
-  }
-  .tb:not(.fold) .places {
-    grid-area: 2 / 1 / 3 / 4;
-    gap: var(--s12);
-  }
-  .place {
-    --seal: 42px;
-    flex: 1 1 0;
-    gap: 9px;
-    padding: 4px 11px;
-    font-size: 23px;
-  }
-  .big .place {
-    --seal: 34px;
-    font-size: 17px;
-  }
-  .side-btn {
-    min-block-size: 72px;
-    font-size: var(--fs-body);
-  }
-  .tb .result {
-    gap: var(--s12);
-    justify-self: center;
-  }
-  .tb .dice {
-    --die: 64px;
+  .tb .result .dice {
+    --die: 36px;
+    gap: 4px;
   }
   .tb .total {
-    font-size: 78px;
+    font-size: 46px;
   }
   .tb .btn.main {
-    inline-size: 240px;
-    font-size: 36px;
-  }
-  .tb .status {
-    max-inline-size: 380px;
-    font-size: 18px;
-  }
-  .tb .status b {
-    font-size: 25px;
-  }
-  /* six players and the dice do not fit in one folded row either */
-  .tb.fold {
-    --dock-h: 118px;
-  }
-  .tb.fold .dock {
-    display: grid;
-    grid-template: 54px 52px / 1fr auto;
-    gap: var(--s12);
-  }
-  .tb.fold .places {
-    grid-area: 2 / 1 / 3 / 3;
-  }
-  .tb.fold .place {
-    flex: 1 1 0;
-    justify-content: center;
-  }
-}
-/* a phone on its side: little height, so the seal stands above the name and the tools are lower */
-@media (min-width: 701px) and (max-width: 950px) and (orientation: landscape) {
-  .place {
-    --seal: 27px;
-    flex: 1 1 0;
-    flex-direction: column;
-    gap: 0;
-    justify-content: center;
-    padding: 3px 4px 0;
-    font-size: 14px;
-  }
-  .place .score {
-    left: 2px;
-    min-inline-size: 32px;
-    block-size: 30px;
-    padding-inline: 5px;
-    font-size: 22px;
+    inline-size: 128px;
+    font-size: 24px;
   }
   .big .place {
-    padding-inline: 1px;
-    font-size: 13px;
-  }
-  .big .place .score {
-    top: -23px;
-  }
-  .big.fold .place {
-    --seal: 22px;
-    gap: 3px;
-    padding-inline: 4px;
-  }
-  .big.fold .place .who {
-    display: none;
-  }
-  .big.fold .place .score {
-    min-inline-size: 26px;
-    padding-inline: 3px;
-    font-size: 20px;
-  }
-  .side-btn {
-    min-block-size: 52px;
-    padding-block: 4px 3px;
-  }
-  .side-btn .ico {
-    inline-size: 24px;
-    block-size: 24px;
-  }
-  .tb [data-slot] {
-    gap: var(--s4);
-    padding-block: 7px 5px;
-  }
-  .sheet-seat .hint {
-    display: none;
+    --seal: 24px;
+    grid-template: auto auto / auto 1fr;
+    font-size: 14px;
   }
 }
 
-/* phone: one row of icons on top, the strip on its own row below */
-@media (max-width: 700px) {
+/* ---------- a phone on its side ---------- */
+@media (max-height: 520px) and (min-width: 701px) {
+  .tb {
+    --tile-h: 44px;
+    --dock-h: 48px;
+    --dock-b: 8px;
+    --low: calc(var(--dock-b) + var(--dock-h) + 18px);
+  }
+  .tb .work {
+    bottom: calc(var(--dock-b) + var(--dock-h) + 16px);
+    gap: 5px;
+  }
+  .tb .tiles {
+    gap: 5px;
+  }
+  .tb .build-tile {
+    padding: 1px;
+  }
+  .tb .build-tile :is(.pic-box, .bill) {
+    display: none;
+  }
+  .tb .build-tile .label {
+    margin-block: auto;
+    font-size: 13px;
+  }
+  .tb .status {
+    padding-block: 4px;
+    font-size: 13px;
+  }
+  .tb .status .whose {
+    font-size: 16px;
+  }
+  .tb .fix-panel,
+  .tb .hud-choice {
+    max-block-size: 250px;
+    overflow: auto;
+  }
+  .place .score {
+    top: -13px;
+    left: 3px;
+    min-inline-size: 28px;
+    block-size: 25px;
+    padding-inline: 5px;
+    font-size: 18px;
+  }
+  .side-btn {
+    min-block-size: 46px;
+    padding-block: 3px;
+    font-size: 12px;
+  }
+  .side-btn .ico {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+}
+
+/* ---------- held upright: icons on top, then the map, the status, the tiles and the strip ---------- */
+@media (max-width: 700px), (max-width: 1100px) and (orientation: portrait) {
   .tb {
     --edge: 10px;
-    --dock-h: 146px;
+    --tile-h: 76px;
+    --rows: 2;
+    --dock-h: 134px;
     --dock-b: 10px;
-    --top: 78px;
-    --low: calc(var(--dock-b) + var(--dock-h) + 66px);
+    --tag: 62px;
+    --top: 64px;
+    --before: 4px;
+    --after: 4px;
+    --low: calc(
+      var(--dock-b) + var(--dock-h) + 14px + var(--rows) * (var(--tile-h) + 6px) + var(--tag)
+    );
   }
-  .tb-board .island {
-    inset-inline: 3px;
-    inline-size: calc(100% - 6px);
-    transform-origin: 50% calc(50% + (var(--l) - var(--t)) / 2);
+  .tb.x {
+    --rows: 2;
   }
-  .tb .whole {
-    inset-block-start: 70px;
+  .tb.x.at-sea {
+    --rows: 3;
+    --tile-h: 60px;
+  }
+  .tb.setting {
+    --rows: 1;
+    --tile-h: 48px;
+    --tag: 84px;
   }
   .tb .util {
     top: 10px;
+    gap: 6px;
   }
-  .tb .util > :not(:last-child) {
+  .tb .util > :nth-child(2):not(:last-child) {
     display: none;
   }
   .tb .side {
     top: 10px;
     display: flex;
-    gap: 7px;
+    gap: 6px;
     inline-size: auto;
   }
   .side-btn {
@@ -816,185 +1079,190 @@
   .side-btn .badge {
     top: auto;
     bottom: -9px;
-    left: 6px;
-    font-size: var(--fs-tiny);
+    left: 8px;
+    font-size: 12px;
   }
-  .tb .grow {
-    position: fixed;
-    top: 10px;
-    left: 68px;
-    inline-size: 48px;
-    block-size: 48px;
+  .tb .whole {
+    inset-block-start: 66px;
+  }
+  .tb .work {
+    right: var(--edge);
+    bottom: calc(var(--dock-b) + var(--dock-h) + 16px);
+    gap: 6px;
+    inline-size: auto;
+  }
+  .tb .status {
+    grid-template-columns: auto 1fr;
+    gap: 0 10px;
+    align-items: baseline;
+    padding-block: 4px;
+    font-size: 14px;
+  }
+  .tb .status :is(small, .pay, .builders, .win-btn) {
+    grid-column: 1 / 3;
+  }
+  .tb .status .whose {
+    font-size: 17px;
+  }
+  .tb .tiles {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .tb.at-sea:not(.x) .tiles {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .tb.x.at-sea .tiles {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .tb.x.at-sea .build-tile:not(.free) {
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    align-content: center;
+    text-align: start;
+  }
+  .tb.x.at-sea .build-tile:not(.free) .pic-box {
+    grid-row: 1 / 3;
+  }
+  .tb.x.at-sea .build-tile .pic {
+    max-inline-size: 32px;
+  }
+  /* the spots to tap stay in sight above the tools */
+  .tb.fixing {
+    --low: calc(var(--dock-b) + var(--dock-h) + 24px + 336px);
+  }
+  .tb .fix-panel {
+    max-block-size: 336px;
+    padding-block-end: 0;
+    overflow: auto;
+  }
+  .fix-panel .hint {
+    display: none;
+  }
+  .fix-tools .btn {
+    padding-inline: 5px;
+  }
+  .fix-panel .foot {
+    position: sticky;
+    bottom: 0;
+    padding-block: 6px 10px;
+    background: var(--float-full);
   }
   .tb .dock {
     display: grid;
-    grid-template: 62px 70px / 1fr auto;
-    gap: 14px 10px;
+    grid-template: 54px 66px / 1fr auto;
+    gap: 14px 8px;
+  }
+  .tb .places:not(.opposite) {
+    grid-area: 2 / 1 / 3 / 3;
   }
   .places {
-    grid-area: 2 / 1 / 3 / 3;
-    gap: var(--s8);
+    gap: 5px;
   }
   .place,
   .big .place {
-    --seal: 32px;
-    flex: 1 1 0;
-    flex-direction: column;
+    --seal: 24px;
+    grid-template: auto auto 1fr / 1fr;
     gap: 0;
-    justify-content: center;
-    padding: 5px 4px 1px;
-    font-size: 14px;
+    justify-items: center;
+    min-inline-size: 0;
+    max-inline-size: none;
+    padding: 6px 1px 2px;
+    font-size: 13.5px;
   }
-  .big .place {
-    --seal: 26px;
+  .place :is(.seal, .who),
+  .place.plain .who {
+    grid-row: auto;
+  }
+  .place .who {
+    max-inline-size: 100%;
   }
   .place .score {
-    top: -14px;
+    top: -13px;
     left: 3px;
-    min-inline-size: 32px;
-    block-size: 30px;
+    min-inline-size: 27px;
+    block-size: 25px;
     padding-inline: 5px;
-    font-size: 21px;
+    font-size: 17px;
   }
-  .place .got {
-    top: -11px;
-    right: 4px;
-    inline-size: 24px;
-    block-size: 24px;
+  .badges {
+    gap: 2px;
+  }
+  .badge-s {
+    gap: 0;
+    font-size: 12px;
+  }
+  .badge-s .ico {
+    inline-size: 14px;
+    block-size: 14px;
   }
   .tb .result {
     grid-area: 1 / 1;
-    gap: 9px;
-  }
-  .tb .dice {
-    --die: 44px;
+    justify-self: start;
   }
   .tb .btn.main {
     grid-area: 1 / 2;
-    inline-size: 146px;
-    padding-inline: var(--s4);
-    font-size: 26px;
+    inline-size: 158px;
   }
-  .tb .status {
-    right: var(--edge);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 10px;
-    align-items: baseline;
-    max-inline-size: none;
-  }
-  .tb [data-slot],
-  .tb .sheet-ref {
+  .tb [data-slot] {
     inset: auto var(--edge) calc(var(--dock-b) + var(--dock-h) + 16px);
     inline-size: auto;
     max-block-size: calc(100% - var(--dock-b) - var(--dock-h) - 26px);
   }
-  .sheet-raid .scene {
-    block-size: 168px;
+  .tb .window {
+    inset: auto 10px calc(var(--dock-b) + var(--dock-h) + 16px);
+    inline-size: auto;
+    max-inline-size: 640px;
+    max-block-size: calc(100% - var(--dock-b) - var(--dock-h) - 26px);
+    padding: 12px 14px 14px;
   }
-  .sheet-ref .panel-head {
-    flex-wrap: wrap;
+  .tb .sheet-growth {
+    inline-size: auto;
   }
-  .sheet-ref .panel-head h2 {
-    flex: 1;
+  .gate-row {
+    grid-template-columns: auto 1fr;
   }
-  .sheet-ref .tabs {
-    flex: 1 0 100%;
-    order: 3;
+  .gate-row .names {
+    grid-column: 1 / 3;
   }
-  .ref {
+  .attack .names,
+  .seven .names {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .gains li {
+    gap: 2px 12px;
+  }
+  .tb .opposite {
+    top: 64px;
+    right: var(--edge);
+    left: var(--edge);
+    block-size: 66px;
+  }
+  .tb.around {
+    --top: 150px;
+  }
+  .around .whole {
+    inset-block-start: 150px;
+  }
+  .switches {
     grid-template-columns: 1fr;
   }
-  .ref li {
-    min-block-size: 0;
-  }
   .tb.fold {
-    --dock-h: 104px;
-    --top: 66px;
-    --low: calc(var(--dock-b) + var(--dock-h) + 16px);
+    --dock-h: 106px;
+    --low: calc(var(--dock-b) + var(--dock-h) + 10px);
   }
   .fold .dock {
-    grid-template: 48px 46px / 1fr auto;
+    grid-template: 48px 48px / 1fr auto;
     gap: 10px;
   }
   .fold .place,
   .big.fold .place {
-    --seal: 26px;
     flex: 1 1 0;
     flex-direction: row;
-    gap: 5px;
-    min-inline-size: 0;
-    padding: 2px 3px;
+    justify-content: center;
+    gap: 3px;
+    padding: 2px;
   }
   .fold .place .who {
     display: none;
-  }
-  .big.fold .place {
-    --seal: 21px;
-    gap: 2px;
-  }
-  .big.fold .place .score {
-    min-inline-size: 25px;
-    block-size: 24px;
-    padding-inline: 3px;
-    font-size: 16px;
-  }
-  .tb.around {
-    --top: 140px;
-  }
-  .around .odd,
-  .around .odd ~ .odd,
-  .around .odd ~ .odd ~ .odd {
-    top: 70px;
-    right: calc(10px + var(--slot) * (100% - 12px) / 3);
-    left: auto;
-    inline-size: calc((100% - 36px) / 3);
-    block-size: 58px;
-    --seal: 28px;
-  }
-  .around .far {
-    top: 74px;
-    left: 20px;
-    font-size: 48px;
-  }
-  .big.around .far {
-    top: 136px;
-  }
-  .around .whole {
-    inset-block-start: 136px;
-  }
-  .modal.tb-cards {
-    inline-size: 100%;
-  }
-  .all-levels {
-    flex-wrap: nowrap;
-  }
-  .all-levels .levels {
-    gap: 2px;
-  }
-  .all-levels .levels i {
-    inline-size: 9px;
-    block-size: 9px;
-  }
-  .card-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .tb-cards .card.full {
-    min-block-size: 200px;
-  }
-  .tb-cards .full .face {
-    block-size: 84px;
-  }
-  .tb-cards .full .face .art {
-    block-size: 74px;
-  }
-  .draws {
-    gap: var(--s8);
-  }
-  .draws .btn {
-    gap: 5px;
-    padding-inline: 6px;
-    font-size: var(--fs-small);
   }
 }

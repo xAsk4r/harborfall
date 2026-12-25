@@ -13,14 +13,16 @@ import {
 } from '../engine';
 // type-only: the bot code itself loads with the game, not with the menu
 import type { Difficulty } from '../bots';
-import type { MenuPrefs, Settings, Table } from '../ui';
-import { parseTable } from '../ui';
+import type { MenuPrefs, Settings } from '../ui';
+import { EXTRAS, type TableLook } from '../ui/table/view';
 
 const SAVE_KEY = 'harborfall.save.v1';
 const SETTINGS_KEY = 'harborfall.settings.v1';
 const TUTORIAL_KEY = 'harborfall.tutorial.v1';
 const MENU_KEY = 'harborfall.menu.v1';
+/** Tables of the first version, with real pieces. They are only recognised, never opened. */
 const TABLE_KEY = 'harborfall.table.v1';
+const TABLE_LOOK_KEY = 'harborfall.table.view.v1';
 const TABLE_SESSION_KEY = 'harborfall.table.v2';
 const X_TUTORIAL_KEY = 'harborfall.tutorial.expansion.v1';
 const SEA_TUTORIAL_KEY = 'harborfall.tutorial.sea.v1';
@@ -104,25 +106,19 @@ export function clearSave(): void {
   }
 }
 
-/** The tabletop session. `present` with no table means the stored one cannot be read. */
-export function loadTable(): { readonly table: Table | null; readonly present: boolean } {
-  const raw = read(TABLE_KEY);
-  return { table: raw === null ? null : parseTable(raw), present: raw !== null };
-}
-
-/** Null forgets the session. */
-export function saveTable(table: Table | null): void {
-  if (table !== null) return void write(TABLE_KEY, JSON.stringify(table));
+/** Forgets every stored table, of either version. */
+export function clearTable(): void {
   try {
     localStorage.removeItem(TABLE_KEY);
+    localStorage.removeItem(TABLE_SESSION_KEY);
   } catch {
     /* nothing to clear */
   }
 }
 
 /**
- * The rules-based table session, for the screen that will replace the one above. `problem` says
- * what is stored cannot be opened: the person is offered a new table.
+ * The table that waits on this device. `problem` says that what is stored cannot be opened: the
+ * person is offered a new table.
  */
 export function loadTableSession(): {
   readonly session: TableSession | null;
@@ -137,6 +133,19 @@ export function loadTableSession(): {
 /** False when the device could not store it. */
 export const saveTableSession = (t: TableSession): boolean =>
   write(TABLE_SESSION_KEY, tableSessionToText(t));
+
+/** How this device shows a table; it stays for every table played on it. */
+export function loadTableLook(): TableLook {
+  try {
+    const l = JSON.parse(read(TABLE_LOOK_KEY) ?? 'null') as Partial<TableLook> | null;
+    const hidden: readonly unknown[] = Array.isArray(l?.hidden) ? l.hidden : [];
+    return { around: l?.around === true, hidden: EXTRAS.filter((x) => hidden.includes(x)) };
+  } catch {
+    return { around: false, hidden: [] };
+  }
+}
+
+export const saveTableLook = (l: TableLook): void => void write(TABLE_LOOK_KEY, JSON.stringify(l));
 
 /** Accepts only a well-formed config; anything else (old saves, edits) falls back to Normal. */
 function parseConfig(raw: unknown): GameConfig {
@@ -235,7 +244,7 @@ export function loadMenuPrefs(): MenuPrefs {
       mode: p?.mode === 'expansion' ? 'expansion' : 'base',
       levels: levels ? (p.levels as MenuPrefs['levels']) : DEFAULT_PREFS.levels,
       ...(typeof p?.map === 'string' && Object.hasOwn(SEA_MAPS, p.map) ? { map: p.map } : {}),
-      ...(p?.play === 'table' ? { play: 'table' as const } : {}),
+      ...(p?.play === 'table' || p?.play === 'bots' ? { play: p.play } : {}),
     };
   } catch {
     return DEFAULT_PREFS;

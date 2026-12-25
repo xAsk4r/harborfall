@@ -27,7 +27,7 @@ export { createExpansion } from './setup';
 export { expansionLegal } from './legal';
 export { expansionInvariants, recountVpExpansion } from './invariants';
 export { choiceActor } from './choices';
-export { improveCost } from './improvements';
+export { exchangeRatio, improveCost } from './improvements';
 export { deckOf } from './deck';
 export { isExpansion, modeOf, knightAt, cardCount, handLimit, X } from './util';
 export { raiderStrength, contributions, pillageable, resolveAttack } from './raiders';

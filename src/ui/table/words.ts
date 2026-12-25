@@ -3,7 +3,6 @@ import { PLAYER_IDS } from '../../engine';
 import { guideDialog } from '../dialogs';
 import { t } from '../i18n';
 import type { Modal } from '../modal';
-import type { TableMode } from './model';
 
 /** The name of a seat until its player types one. */
 export const seatName = (i: number): string =>
@@ -12,7 +11,10 @@ export const seatName = (i: number): string =>
     : t(`table.player${i}` as 'table.player4');
 
 /** The pages that explain table mode. */
-export const tableGuide = (mode: TableMode, onDone: () => void = () => undefined): Modal =>
+export const tableGuide = (
+  mode: 'base' | 'expansion',
+  onDone: () => void = () => undefined,
+): Modal =>
   guideDialog(
     t('table.title'),
     [

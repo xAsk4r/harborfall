@@ -39,7 +39,7 @@ export const PANELS = {
   // on the table
   'table-raid': { slot: at('side-top', 'side-top', 'bottom'), start: CLOSED },
   'table-costs': { slot: at('side-top', 'side-top', 'bottom'), start: CLOSED },
-  'table-cards': { slot: at('side-top', 'side-top', 'bottom'), start: CLOSED },
+  'table-log': { slot: at('side-top', 'side-top', 'bottom'), start: CLOSED },
   'table-player': { slot: at('side-bottom', 'side-bottom', 'bottom'), start: CLOSED },
   'table-develop': { slot: at('side-bottom', 'side-bottom', 'bottom'), start: CLOSED },
 } as const satisfies Record<string, PanelSpec>;

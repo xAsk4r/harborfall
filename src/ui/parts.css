@@ -337,7 +337,7 @@
   overflow: hidden;
   border-radius: var(--r8);
 }
-.scene img:first-child {
+.scene > img {
   display: block;
   inline-size: 100%;
   block-size: 100%;
