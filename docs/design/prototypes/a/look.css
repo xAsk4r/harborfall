@@ -58,6 +58,23 @@
   --seat-5: #e9dfc8;
   --seat-5-l: #b9a57c;
   --seat-5-d: #6d5c39;
+  /* seat cloth: the fill of a player's place and the text on it */
+  --seat-0-f: #2f5d8e;
+  --seat-0-on: #fff2d2;
+  --seat-1-f: #e0a82e;
+  --seat-1-on: #2b1b0e;
+  --seat-2-f: #3d7430;
+  --seat-2-on: #fff2d2;
+  --seat-3-f: #a5382f;
+  --seat-3-on: #fff2d2;
+  --seat-4-f: #65408a;
+  --seat-4-on: #fff2d2;
+  --seat-5-f: #e9dfc8;
+  --seat-5-on: #2b1b0e;
+  /* floating sheets: a little sea shows through, never enough to disturb the text */
+  --float: rgba(247, 237, 212, 0.93);
+  --float-full: #f5ead0;
+  --float-edge: rgba(74, 48, 22, 0.55);
   --display: Rakkas, Tajawal, serif;
   --display-weight: 400;
   --heading: 800 18px/1.4 Tajawal, sans-serif;
@@ -151,9 +168,7 @@ body.a::before {
   box-shadow: inset 0 0 0 1px rgba(255, 224, 170, 0.16);
 }
 .a.menu .dock,
-.a.game .dock,
-.a.private .dock,
-.a.table .dock {
+.a.game .dock {
   background: url(../art/planks.webp) center top / 860px;
   border: 0 solid var(--timber-d);
   box-shadow:
@@ -199,4 +214,80 @@ body.a::before {
   box-shadow:
     0 0 0 3px var(--cream),
     0 0 0 6px var(--focus);
+}
+
+/* floating things: no frame, a thin soft edge and a soft shadow, so the map stays the largest thing */
+.a .panel,
+.a .sheet,
+.a .player,
+.a .status,
+.a .turn {
+  background: var(--float);
+  border: 1.5px solid var(--float-edge);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px var(--cast-soft);
+}
+.a.game .dock,
+.a.menu .dock {
+  background: none;
+  box-shadow: none;
+}
+.a .place {
+  color: var(--on);
+  background: var(--fill);
+  border: 1.5px solid var(--d);
+  border-radius: 12px;
+  box-shadow: 0 4px 12px var(--cast-soft);
+}
+.a .place.current {
+  box-shadow:
+    0 0 0 3.5px var(--brass-hi),
+    0 0 0 5.5px var(--ink),
+    0 6px 16px var(--cast-soft);
+}
+.a .place.picked {
+  box-shadow:
+    0 0 0 3px var(--mark),
+    0 0 0 5px var(--focus);
+}
+.a .place .score {
+  color: var(--ink);
+  background: var(--paper-hi);
+  border: 2px solid var(--d);
+}
+.a .place .got {
+  color: var(--ink);
+  background: var(--brass-hi);
+  border: 1.5px solid var(--ink);
+}
+.a .side-btn .badge {
+  color: var(--ink);
+  background: var(--paper-hi);
+  border: 1.5px solid var(--ink);
+}
+.a .btn[aria-expanded='true'] {
+  color: var(--ink);
+  background: linear-gradient(174deg, var(--brass-hi), var(--brass));
+  text-shadow: none;
+}
+.a.table .total {
+  color: var(--cream);
+  text-shadow:
+    0 2px 0 var(--ink),
+    2px 0 0 var(--ink),
+    -2px 0 0 var(--ink),
+    0 -2px 0 var(--ink);
+}
+.a .status {
+  border-inline-start: 8px solid var(--c, var(--brass));
+}
+/* a sheet that lies on the map is solid: numbers must not show through the text */
+.a .deck {
+  background: var(--float-full);
+}
+@media (max-width: 1100px) {
+  .a .drawer,
+  .a .options {
+    background: var(--float-full);
+  }
 }

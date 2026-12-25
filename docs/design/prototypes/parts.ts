@@ -22,6 +22,8 @@ const ICONS = {
   minus: '<path d="M5 12h14"/>',
   crown: '<path d="M4 18h16l1-10-5 4-4-7-4 7-5-4z"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  pen: '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19zM14.5 6l3.5 3.5"/>',
+  hammer: '<path d="M4 8.5C6 5 9 4 13 4v3.5h3l3 2-2.5 3-3-2H13v0M10.5 7.5 13 10v10.5h-3V10z"/>',
   ship: '<path d="M3 15h18l-3 5H6zM12 15V3M12 4c4 1.5 6 4.5 6 8h-6M10 7c-2 1.3-3.5 3-4 5h4"/>',
 } as const;
 export type Icon = keyof typeof ICONS;
@@ -135,8 +137,9 @@ const PIPS: Readonly<Record<number, readonly (readonly [number, number])[]>> = {
 };
 export const die = (n: number, red = false): string =>
   `<svg class="die${red ? ' red' : ''}" viewBox="0 0 48 48" aria-hidden="true"><rect class="die-side" x="3" y="6" width="42" height="40" rx="9"/><rect class="die-top" x="3" y="2.5" width="42" height="40" rx="9"/>${(PIPS[n] ?? []).map(([x, y]) => `<circle class="die-pip" cx="${x * 12}" cy="${y * 11 + 0.5}" r="4.2"/>`).join('')}</svg>`;
-export const eventDie = (): string =>
-  `<span class="die event"><svg viewBox="0 0 48 48" aria-hidden="true"><rect class="die-side" x="3" y="6" width="42" height="40" rx="9"/><rect class="die-top" x="3" y="2.5" width="42" height="40" rx="9"/></svg><img src="${ART_IMAGES.longship}" alt=""></span>`;
+/** The event die: the raiders' ship, or the gate of one city track. */
+export const eventDie = (face: Track | 'sail' = 'sail'): string =>
+  `<span class="die event"><svg viewBox="0 0 48 48" aria-hidden="true"><rect class="die-side" x="3" y="6" width="42" height="40" rx="9"/><rect class="die-top" x="3" y="2.5" width="42" height="40" rx="9"/>${face === 'sail' ? '' : `<path class="gate ${face}" d="M13 36V22a11 11 0 0 1 22 0v14h-6V23a5 5 0 0 0-10 0v13z"/>`}</svg>${face === 'sail' ? `<img src="${ART_IMAGES.longship}" alt="">` : ''}</span>`;
 
 const SPOTS = [
   [0.105, 0.67],

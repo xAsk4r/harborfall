@@ -558,3 +558,12 @@ legend {
     transform: scale(1.28);
   }
 }
+.gate.commerce {
+  fill: var(--commerce);
+}
+.gate.council {
+  fill: var(--council);
+}
+.gate.academy {
+  fill: var(--academy);
+}
