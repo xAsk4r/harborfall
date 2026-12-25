@@ -13,6 +13,7 @@ import { icon, type IconId } from '../icons';
 import { Moments } from '../moments';
 import { PanelSet, type PanelId } from '../panels';
 import { die, eventDie, explain, guarded, price, seal, seatVars, toaster, tools } from '../parts';
+import { cardWindow } from './cards';
 import { fixPanel } from './fix';
 import { setNumber } from './numbers';
 import { resultsWindow } from './results';
@@ -97,6 +98,7 @@ export class TableHud {
   private readonly player: ReturnType<typeof playerSheet>;
   private readonly sheets: readonly Sheet[];
   private readonly window: ReturnType<typeof resultsWindow>;
+  private readonly cards: ReturnType<typeof cardWindow>;
   private made: TableTile[] = [];
   private model: TableModel | null = null;
   private look: TableLook;
@@ -198,6 +200,7 @@ export class TableHud {
     ];
     this.sheets = sheets.map(([, s]) => s);
     this.window = resultsWindow(name, () => this.closeResults());
+    this.cards = cardWindow(name, { play: on.play, close: () => this.closeCards() }, say);
 
     this.root = h(
       'main',
@@ -215,6 +218,7 @@ export class TableHud {
       h('div', { cls: 'dock' }, this.near, this.result, this.main),
       ...this.sheets.map((s) => s.el),
       this.window.el,
+      this.cards.el,
       this.live,
     );
     this.moments = new Moments((who) => this.anchorFor(who));
@@ -226,6 +230,7 @@ export class TableHud {
 
   private readonly onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape' || document.querySelector('.modal-backdrop:not(.leaving)')) return;
+    if (this.closeCards()) return;
     if (!this.panels.close()) this.on.cancel();
   };
 
@@ -413,6 +418,7 @@ export class TableHud {
   showResults(r: Results, dice: { readonly above: number; readonly below: number } | null): void {
     const far = this.across(r.by);
     this.panels.close();
+    this.closeCards();
     this.moments.quiet();
     this.reader = r.by;
     // the dice and their total keep their place on the map; a low screen has none to spare
@@ -434,6 +440,28 @@ export class TableHud {
     this.root.classList.remove('telling');
     if (had) this.main.focus({ preventScroll: true });
     this.on.told();
+  }
+
+  // ---------- playing a real card ----------
+  /** Opens the window to find a card in, or closes it. */
+  toggleCards(): void {
+    if (this.closeCards()) return;
+    this.closeResults();
+    this.panels.close();
+    const m = this.model;
+    if (!m) return;
+    this.cards.show(
+      this.on.cards(),
+      m.current,
+      m.seats.map((s) => s.id),
+    );
+    this.cards.el.classList.toggle('flip', this.across(m.current));
+  }
+
+  closeCards(): boolean {
+    const was = !this.cards.el.hidden;
+    this.cards.hide();
+    return was;
   }
 
   get telling(): boolean {

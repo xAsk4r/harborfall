@@ -8,8 +8,10 @@ import { explain, guarded, price } from '../parts';
 import { TILE_WORDS, pictureOf } from '../tiles';
 import type { TableTileId, TileView } from './view';
 
-const nameOf = (id: TableTileId): string =>
-  id === 'develop' || id === 'undo' ? t(`table.${id}`) : t(TILE_WORDS[id][0]);
+/** Tiles that build nothing: a sign instead of a piece. */
+const SIGNS = { develop: 'crown', card: 'cards', undo: 'undo' } as const;
+const isPlain = (id: TableTileId): id is keyof typeof SIGNS => id in SIGNS;
+const nameOf = (id: TableTileId): string => t(isPlain(id) ? `table.${id}` : TILE_WORDS[id][0]);
 
 export interface TableTile {
   readonly id: TableTileId;
@@ -22,14 +24,13 @@ export function tableTile(
   press: () => void,
   say: (why: string) => void,
 ): TableTile {
-  const plain = id === 'develop' || id === 'undo';
-  const cost = plain ? undefined : COSTS[id];
+  const cost = isPlain(id) ? undefined : COSTS[id];
   const box = h('span', { cls: 'pic-box', attrs: { 'aria-hidden': 'true' } });
-  if (plain) box.append(icon(id === 'develop' ? 'crown' : 'undo'));
+  if (isPlain(id)) box.append(icon(SIGNS[id]));
   const el = h(
     'button',
     {
-      cls: `btn build-tile${plain || !cost ? ' free' : ''}`,
+      cls: `btn build-tile${cost ? '' : ' free'}`,
       aria: nameOf(id),
       attrs: { type: 'button', 'data-act': `tb-${id}` },
       on: { click: guarded(press, say) },
@@ -43,7 +44,7 @@ export function tableTile(
     id,
     el,
     update(v, seat) {
-      if (!plain && seat !== drawn) box.replaceChildren(...pictureOf(id, seat));
+      if (!isPlain(id) && seat !== drawn) box.replaceChildren(...pictureOf(id, seat));
       drawn = seat;
       explain(el, v.why);
       el.classList.toggle('on', v.on);

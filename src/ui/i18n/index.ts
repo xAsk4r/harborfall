@@ -42,6 +42,10 @@ export const cardPart = (card: TableCard, part: 'device' | 'people' | 'note'): s
   const key = `card.${card}.${part}`;
   return key in dictionary ? t(key as Key) : null;
 };
+const isBoon = (card: TableCard): card is BoonId => `boon.${card}.name` in dictionary;
+/** Name and effect of any card people hold at a table. */
+export const tableCardName = (c: TableCard): string => (isBoon(c) ? boonName(c) : devName(c));
+export const tableCardText = (c: TableCard): string => (isBoon(c) ? boonText(c) : devDesc(c));
 export const comName = (c: Commodity): string => t(`com.${c}`);
 export const trackName = (k: Track): string => t(`track.${k}`);
 export const mapName = (id: string): string => t(`map.${id}` as 'map.great_isle');

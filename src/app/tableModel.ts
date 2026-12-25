@@ -19,6 +19,7 @@ import {
   type TableSession,
   type Track,
 } from '../engine';
+import { cardName, cardPart, t } from '../ui';
 import type { Gain, Results, SeatView, ThrowView } from '../ui/table/view';
 import { scoreParts } from './score';
 
@@ -164,6 +165,34 @@ export const justHappened = (s: GameState, done: readonly Done[]): boolean => {
 export function paymentOf(done: readonly Done[]): Found<'payment_due'> | null {
   const due = of(done.at(-1)?.events ?? [], 'payment_due')[0];
   return due && Object.keys(due.cards).length > 0 ? due : null;
+}
+
+/** What the last step still leaves to the hands, in words; null when it was all on the map. */
+export function handsLeft(
+  events: readonly GameEvent[],
+  name: (p: PlayerId) => string,
+): string | null {
+  const names = (who: readonly PlayerId[]) => who.map(name).join(t('log.sep'));
+  const due = of(events, 'rob_due')[0];
+  if (due) {
+    if (due.victims.length === 0) return t('table.robNone');
+    const one = due.victims.length === 1;
+    return t(one ? 'table.robOne' : due.each ? 'table.robEach' : 'table.rob', {
+      name: name(due.player),
+      names: names(due.victims),
+    });
+  }
+  const hand = of(events, 'card_by_hand')[0];
+  if (hand?.count !== undefined)
+    return t('card.takes', {
+      name: name(hand.player),
+      n: hand.count,
+      card: cardName(hand.card === 'canal_works' ? 'grain' : 'ore'),
+    });
+  const laid = hand ?? of(events, 'boon_played')[0];
+  const what = laid && cardPart(laid.card, 'people');
+  if (!what) return null;
+  return hand?.players ? t('card.affects', { names: names(hand.players), what }) : what;
 }
 
 const cardsOf = (s: GameState): readonly Card[] =>

@@ -19,6 +19,7 @@ import {
   undoTable,
   victoryTarget,
   type Action,
+  type CardPick,
   type Fix,
   type GameEvent,
   type PlayerId,
@@ -66,8 +67,17 @@ import { tableGuide } from '../ui/table/words';
 import { KNIGHT_INTENTS, choiceOf, pieceOf, routesOn, stepsFor, type OpenIntent } from './choice';
 import { intentOf, stepKey, type IntentId, type Step } from './intent';
 import { loadTableLook, saveTableLook, saveTableSession } from './save';
+import { cardStep, cardsOf, pickOf, type CardPlay } from './tableCards';
 import { fixSpots, fixTools, type FixState } from './tableFix';
-import { justHappened, lastThrow, lived, paymentOf, resultsOf, seatView } from './tableModel';
+import {
+  handsLeft,
+  justHappened,
+  lastThrow,
+  lived,
+  paymentOf,
+  resultsOf,
+  seatView,
+} from './tableModel';
 
 export interface TableOptions {
   readonly host: HTMLElement;
@@ -114,6 +124,8 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
 
   let mode: BuildMode = null;
   let intent: OpenIntent | null = null;
+  /** A real card somebody laid, while the map still asks what it does. */
+  let play: CardPlay | null = null;
   /** Who builds between two turns; null means the player on turn. */
   let builder: PlayerId | null = null;
   let fix: FixState | null = null;
@@ -160,20 +172,24 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
       builder = p === table.state.current ? null : p;
       mode = null;
       intent = null;
+      play = null;
       refresh();
     },
     improve: (track) => startIntent('improve', [{ kind: 'opt', key: `track:${track}` }]),
-    choose: (key) => choose({ kind: 'opt', key }),
+    choose: (key) => (play ? pickForCard(pickOf(key)) : choose({ kind: 'opt', key })),
     done: () => {
+      const laid = play && cardStep(table.state, play, name)?.finish;
+      if (laid) return void commit(laid);
       const n = intent ? stepsFor(intent, legalNow(), table.state.phase, isSea) : null;
       if (!n?.finish) return;
       intent = null;
       commit(n.finish);
     },
     cancel: () => {
-      if (mode === null && intent === null) return;
+      if (mode === null && intent === null && play === null) return;
       mode = null;
       intent = null;
+      play = null;
       refresh();
     },
     confirmSpot: () => renderer.resolveArmed(true),
@@ -187,6 +203,16 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
     win: () => askWin(),
     results: () => showResults(),
     told: () => void renderer.sendDiceHome(),
+    cards: () => cardsOf(table.state),
+    play: (card, player) => {
+      hud.closeCards();
+      if (busy()) return;
+      mode = null;
+      intent = null;
+      builder = null;
+      play = { card, player, picks: [] };
+      stepCard();
+    },
     fix: (patch) => {
       if (fix) fix = { ...fix, ...patch };
       refresh();
@@ -295,6 +321,8 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
     save();
     mode = null;
     said = false;
+    play = null;
+    hud.closeCards();
     // whoever plays on has read the window
     hud.closeResults();
     if (table.state.phase !== 'roll') builder = null;
@@ -335,7 +363,9 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
     save();
     mode = null;
     intent = null;
+    play = null;
     hud.closeResults();
+    hud.closeCards();
     const { state } = table;
     queue(() => renderer.sync(state));
     refresh();
@@ -376,6 +406,7 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
     if (!next || busy()) return;
     builder = null;
     intent = null;
+    play = null;
     commit(next);
   }
 
@@ -383,6 +414,17 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
     if (id === 'undo') return undo();
     if (id === 'develop') return hud.toggleGrowth();
     if (busy()) return;
+    if (id === 'card') {
+      const open = play !== null;
+      play = null;
+      mode = null;
+      intent = null;
+      refresh();
+      // pressed again while the map asks: somebody thought better of it
+      return open ? undefined : hud.toggleCards();
+    }
+    play = null;
+    hud.closeCards();
     if (id === 'x-knights') return startIntent('knights');
     if (id === 'x-rampart') return startIntent('rampart');
     if (id === 'moveShip') return startIntent('move_ship');
@@ -401,6 +443,11 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
       if (f) correct(f);
       return;
     }
+    if (play) {
+      const pick = cardStep(table.state, play, name)?.spots.get(pickKey(p));
+      if (pick !== undefined) pickForCard(pick);
+      return;
+    }
     if (intent) return choose({ kind: p.kind, id: p.id });
     const offers = pickable.get(pickKey(p)) ?? [];
     const [a] = offers;
@@ -411,6 +458,19 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
       return refresh();
     }
     commit(a);
+  }
+
+  function pickForCard(pick: CardPick): void {
+    if (!play || busy()) return;
+    play = { ...play, picks: [...play.picks, pick] };
+    stepCard();
+  }
+
+  /** Plays the open card as soon as nothing is left to choose. */
+  function stepCard(): void {
+    const done = play && cardStep(table.state, play, name)?.done;
+    if (done) commit(done);
+    else refresh();
   }
 
   function startIntent(id: IntentId | 'knights', chosen: readonly Step[] = []): void {
@@ -464,6 +524,8 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
   }
 
   const startFix = (): void => {
+    play = null;
+    hud.closeCards();
     intent = null;
     mode = null;
     hud.closeResults();
@@ -659,6 +721,10 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
     if (id === 'undo')
       return canUndo(table) ? null : t(s.lastRoll === null ? 'table.undoNone' : 'table.undoRoll');
     if (id === 'develop') return null;
+    if (id === 'card')
+      return s.phase === 'main' || (s.phase === 'roll' && builder === null)
+        ? null
+        : t(s.phase === 'roll' ? 'table.rollFirst' : 'table.finishFirst');
     const type = BUILDS[id];
     const works = type
       ? legal.some((a) => a.type === type)
@@ -690,6 +756,7 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
       ...(isX ? (['x-knights', 'x-rampart'] as const) : []),
       ...(isSea ? (['moveShip'] as const) : []),
       ...(isX ? (['develop'] as const) : []),
+      'card',
       'undo',
     ];
     return ids.map((id) => tile(id, legal));
@@ -697,7 +764,7 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
   const tile = (id: TableTileId, legal: readonly Action[]): TileView => ({
     id,
     why: whyNot(id, legal),
-    on: MODES[id] !== undefined && MODES[id] === mode,
+    on: id === 'card' ? play !== null : MODES[id] !== undefined && MODES[id] === mode,
   });
 
   /** The line under the name: the one thing to do now. */
@@ -725,17 +792,7 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
         return t(isSea ? 'status.routeBuilding' : 'status.roadBuilding');
       case 'main': {
         if (mode && mode !== 'route') return t('status.place', { what: t(`hud.${mode}`) });
-        const due = lived(table.log)
-          .at(-1)
-          ?.events.find((e) => e.type === 'rob_due');
-        if (due?.type === 'rob_due')
-          return due.victims.length === 0
-            ? t('table.robNone')
-            : t(due.victims.length === 1 ? 'table.robOne' : 'table.rob', {
-                name: name(due.player),
-                names: due.victims.map(name).join(t('log.sep')),
-              });
-        return t('table.main');
+        return handsLeft(lived(table.log).at(-1)?.events ?? [], name) ?? t('table.main');
       }
       default:
         return t('status.choice');
@@ -772,6 +829,7 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
   };
 
   function choiceModel(legal: readonly Action[]): ChoiceModel | null {
+    if (play && !busy()) return cardStep(table.state, play, name)?.model ?? null;
     if (!intent || busy()) return null;
     return choiceOf(intent, legal, { phase: table.state.phase, sea: isSea, gold: 0, name });
   }
@@ -852,21 +910,25 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
   function refresh(): void {
     if (stopped || aloft) return;
     const legal = legalNow();
-    syncIntent(legal);
+    if (play && !busy() && !cardStep(table.state, play, name)) play = null;
+    if (!play) syncIntent(legal);
     if (table.state.phase === 'road_building') mode = 'route';
     fixes = fix && !busy() ? fixSpots(table.state, fix) : new Map();
     if (fix) renderer.setHighlights(toTargets(fixes), onPick);
     else {
+      const laid = play && !busy() ? cardStep(table.state, play, name) : null;
       const steps = intent ? stepsFor(intent, legal, table.state.phase, isSea) : null;
-      pickable = !intent
-        ? pickableActions(legal, mode)
-        : new Map<string, readonly Action[]>(
-            intent.id === 'route'
-              ? [[`edge:${intent.edge}`, routesOn(intent.edge, legal)] as const]
-              : (steps?.next ?? []).flatMap((s) =>
-                  s.kind === 'opt' ? [] : [[stepKey(s), []] as const],
-                ),
-          );
+      pickable = laid
+        ? new Map([...laid.spots.keys()].map((key) => [key, []] as const))
+        : !intent
+          ? pickableActions(legal, mode)
+          : new Map<string, readonly Action[]>(
+              intent.id === 'route'
+                ? [[`edge:${intent.edge}`, routesOn(intent.edge, legal)] as const]
+                : (steps?.next ?? []).flatMap((s) =>
+                    s.kind === 'opt' ? [] : [[stepKey(s), []] as const],
+                  ),
+            );
       renderer.setHighlights(toTargets(pickable), intent?.id === 'route' ? null : onPick);
     }
     hud.update(model(legal));

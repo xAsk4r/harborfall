@@ -1,5 +1,5 @@
 /** What the screen of a table shows. The app works it out of the session; no part here knows a rule. */
-import type { Card, CardCounts, PlayerId, Terrain, Track } from '../../engine';
+import type { Card, CardCounts, PlayerId, TableCard, Terrain, Track } from '../../engine';
 import type { ChoiceModel } from '../expansion';
 import type { ScorePart } from '../model';
 
@@ -23,6 +23,7 @@ export type TableTileId =
   | 'x-rampart'
   | 'moveShip'
   | 'develop'
+  | 'card'
   | 'undo';
 
 export interface TileView {
@@ -30,6 +31,12 @@ export interface TileView {
   /** Why it does nothing now; null when it works. */
   readonly why: string | null;
   readonly on: boolean;
+}
+
+/** One of the real cards, and why it cannot be played now; null when it can. */
+export interface CardView {
+  readonly id: TableCard;
+  readonly why: string | null;
 }
 
 export interface SeatView {
@@ -189,6 +196,10 @@ export interface TableHandlers {
   improve(track: Track): void;
   choose(key: string): void;
   done(): void;
+  /** The cards of this game as they stand now, asked when the window about them opens. */
+  cards(): readonly CardView[];
+  /** Somebody laid this card on the table. */
+  play(card: TableCard, by: PlayerId): void;
   /** The window about the throw was closed. */
   told(): void;
   cancel(): void;
