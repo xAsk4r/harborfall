@@ -209,7 +209,8 @@ More rules:
 
 - Nothing important depends on scrolling. The primary button is visible at every size.
 - A tablet on a table: names at least 19 px (14 with six players), total 58 px, targets at least 44 px, no information that needs a pointer to rest on it.
-- The cards of a player open directly from the profile, without a "hand the device to" cover: everyone may see them. They keep their own sheet, apart from points and levels.
+- Cities and knights: the special cards of a player open directly from the profile, without a "hand the device to" cover. Everyone may see them. They keep their own sheet, apart from points and levels.
+- Base game: the landmark («المَعلَم», a hidden victory point) stays secret, as the rules say. The profile shows only how many unplayed development cards a player holds. Their names stay behind the cover, all of them: if only the landmark were hidden, everyone would know what the hidden card is.
 - Closing screen of table mode (not drawn): places by the points players entered, equal points share a place, city levels beside them. It has the look of the results of the bot game, and opens only from «أنهوا اللعبة».
 - Table mode has a setting with two arrangements. **One side** is the default: all places in the bottom row. **Around the table**: every second place sits at the top edge, upside down, for people who sit opposite.
 - Folded table mode keeps the players' points, the current player, the dice and the next step. The side buttons shrink to one that brings everything back. The island grows on a desktop and a tablet; on a phone its width is the limit, so only the tools go away.
@@ -231,7 +232,7 @@ More rules:
 
 ## 12. Words
 
-Existing strings stay. The owner approved these new ones on 2026-12-25. «أخفِ أغراضي» was turned down, because a player's things may be seen by everyone: the button stays «إغلاق», and «اعرض أغراضي» goes away with the cover.
+Existing strings stay. The owner approved these new ones on 2026-12-25. «أخفِ أغراضي» was turned down, because a player's things may be seen by everyone: the button stays «إغلاق». The cover and «اعرض أغراضي» stay only for the development cards of the base game, where the landmark is secret.
 
 The special cards are called **«البطاقات الخارقة»** everywhere, in both modes (one card: «بطاقة خارقة»). Phase 2 replaces every «بطاقات التقدّم» and «بطاقة تقدّم» in `src/ui/i18n/ar.ts`. Development cards keep their name. The drawings still show the old name.
 

@@ -116,17 +116,18 @@ Table mode has no settings, help, results or error state. A saved session that c
 
 Not in the code yet. They come from the owner's notes; see `table-notes.md`. Pictures are in `prototypes/shots/`.
 
-| ID  | Screen or state                                                 | Picture                                |
-| --- | --------------------------------------------------------------- | -------------------------------------- |
-| N1  | Raider sheet: painted map, steps, count                         | `a-table-raid`                         |
-| N2  | Costs sheet: building, city levels, reminders                   | `a-table-costs`                        |
-| N3  | Card reference: three tabs                                      | `a-table-cards`                        |
-| N4  | Profile of a player: points and levels, name, way to the cards  | `a-table-player`                       |
-| N5  | Develop: change points and levels of the chosen player          | `a-table-develop`                      |
-| N6  | Folded                                                          | `a-table-fold`, `a-table-six-fold`     |
-| N7  | Players around the table                                        | `a-table-around`, `a-table-six-around` |
-| N8  | Closing screen from the points players entered, only on request | not drawn                              |
-| N9  | Cards of a player, open to everyone, no cover. Replaces T12     | `a-private`                            |
+| ID  | Screen or state                                                                                             | Picture                                |
+| --- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| N1  | Raider sheet: painted map, steps, count                                                                     | `a-table-raid`                         |
+| N2  | Costs sheet: building, city levels, reminders                                                               | `a-table-costs`                        |
+| N3  | Card reference: three tabs                                                                                  | `a-table-cards`                        |
+| N4  | Profile of a player: points and levels, name, way to the cards                                              | `a-table-player`                       |
+| N5  | Develop: change points and levels of the chosen player                                                      | `a-table-develop`                      |
+| N6  | Folded                                                                                                      | `a-table-fold`, `a-table-six-fold`     |
+| N7  | Players around the table                                                                                    | `a-table-around`, `a-table-six-around` |
+| N8  | Closing screen from the points players entered, only on request                                             | not drawn                              |
+| N9  | Special cards of a player (cities and knights), open to everyone, no cover                                  | `a-private`                            |
+| N10 | Development cards of a player (base game): the profile shows the count, the names stay behind the cover T12 | not drawn                              |
 
 ## Part 2: parity
 
@@ -186,7 +187,8 @@ Not in the code yet. They come from the owner's notes; see `table-notes.md`. Pic
 - Who won a raid, how strong the knights are, or which city falls.
 - What resource cards anyone holds.
 - Where the robber stands after it has moved.
+- The unplayed development cards of a player in the base game, outside the cover. The landmark among them is a secret point; the others are hidden with it, so nobody can guess it.
 - Points that nobody entered. The strip shows only what players enter.
 - That someone has won, unless the players say so.
 
-Points, city levels and cards are open to everyone from Phase 2 on (owner, 2026-12-25).
+Points, city levels and special cards are open to everyone from Phase 2 on (owner, 2026-12-25).

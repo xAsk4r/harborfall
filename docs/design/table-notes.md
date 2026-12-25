@@ -35,14 +35,14 @@ Add to the address: `open=player`, `develop`, `raid`, `costs` or `cards` to open
 ## Answers of the owner, 2026-12-25
 
 1. Add a closing screen.
-2. The new texts are approved, except «أخفِ أغراضي»: the things of a player may be seen by everyone. So the "hand the device to" cover goes away.
+2. The new texts are approved, except «أخفِ أغراضي»: the things of a player may be seen by everyone. Exception: the landmark («المَعلَم») stays secret, as in the rules. So the "hand the device to" cover goes away for cities and knights, and stays for the development cards of the base game.
 3. Go on with the stand-ins; no new paintings.
 4. The special cards are called «البطاقات الخارقة».
 
 ## For Phase 2
 
 - `docs/SPEC.md`, "Trade manners and tabletop mode", says that cards, points and levels sit behind the hand-over screen. Change that sentence in the same commit as the code.
-- The points in the strip are only what players enter. The device does not add victory point cards to them, although everyone can open the cards.
+- The points in the strip are only what players enter. The device never adds a landmark to them or hints at one: in the base game it shows everyone only the number of unplayed development cards. Players add their landmarks themselves when they reveal them, also before the closing screen.
 - The prototype turns the saved board by swapping its axes. The real screen must keep the shape of saved boards.
 - In the strip arrangement everything faces one way: no upside-down total, no turned card sheet. The other arrangement keeps both, as today. Its upside-down total is not drawn yet.
 - The prototype shows the expansion. In the base game the raider button, the third die, the track levels and the card tabs are absent, and the costs list the development card. With islands, the costs also list the ship.

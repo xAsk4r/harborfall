@@ -19,6 +19,6 @@
 Answers of the owner (2026-12-25), nothing is waiting:
 
 1. Closing screen in table mode: yes, on request only.
-2. Texts in DESIGN.md, section 12: approved, without «أخفِ أغراضي». A player's cards are open to everyone, so the hand-over cover goes away.
+2. Texts in DESIGN.md, section 12: approved, without «أخفِ أغراضي». A player's things are open to everyone, except the development cards of the base game: the landmark is secret, so their cover stays.
 3. New paintings: no, keep the stand-ins.
 4. The special cards are called «البطاقات الخارقة» in both modes.
