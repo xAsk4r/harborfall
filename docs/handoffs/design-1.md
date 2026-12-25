@@ -1,6 +1,6 @@
 # Design overhaul, Phase 1 handoff (branch `design-overhaul`, from `phone-close`)
 
-- Nothing under `src/` changed. Nothing was pushed or published.
+- Nothing under `src/` changed. The branch is on GitHub as a backup; nothing was published.
 - Read first: `docs/design/DESIGN.md` (direction A), then `screens.md` (74 screens and states, parity table), `baseline.md`, `ART-REQUESTS.md`.
 - **Chosen by the owner on 2026-12-25: direction A "open sea".** In short: one painted sea on every screen, parchment to read, timber to press, brass for the next step. No bars or frames: things float on the sea. Rakkas for title and numbers, Tajawal for the rest.
 - Direction B "map table" was not chosen and stays only for comparison.
@@ -16,9 +16,9 @@
 - Not drawn yet: dialogs, choice strip, raid, results, setup, sea maps, table mode of the base game, menu and bot game on a tablet. DESIGN.md has rules for them, not pictures.
 - Not tested on a real phone or tablet.
 
-Waiting for the owner:
+Answers of the owner (2026-12-25), nothing is waiting:
 
-1. Table mode: closing screen from the points players entered, yes or no.
-2. The proposed texts in DESIGN.md, section 12.
-3. New paintings: supply them, or continue with the stand-ins.
-4. One name for the special cards: «بطاقات التقدّم» or «البطاقات الخارقة».
+1. Closing screen in table mode: yes, on request only.
+2. Texts in DESIGN.md, section 12: approved, without «أخفِ أغراضي». A player's cards are open to everyone, so the hand-over cover goes away.
+3. New paintings: no, keep the stand-ins.
+4. The special cards are called «البطاقات الخارقة» in both modes.

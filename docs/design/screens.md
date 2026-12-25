@@ -116,15 +116,17 @@ Table mode has no settings, help, results or error state. A saved session that c
 
 Not in the code yet. They come from the owner's notes; see `table-notes.md`. Pictures are in `prototypes/shots/`.
 
-| ID  | Screen or state                                                         | Picture                                |
-| --- | ----------------------------------------------------------------------- | -------------------------------------- |
-| N1  | Raider sheet: painted map, steps, count                                 | `a-table-raid`                         |
-| N2  | Costs sheet: building, city levels, reminders                           | `a-table-costs`                        |
-| N3  | Card reference: three tabs                                              | `a-table-cards`                        |
-| N4  | Profile of a player: points and levels, name, way to the private screen | `a-table-player`                       |
-| N5  | Develop: change points and levels of the chosen player                  | `a-table-develop`                      |
-| N6  | Folded                                                                  | `a-table-fold`, `a-table-six-fold`     |
-| N7  | Players around the table                                                | `a-table-around`, `a-table-six-around` |
+| ID  | Screen or state                                                 | Picture                                |
+| --- | --------------------------------------------------------------- | -------------------------------------- |
+| N1  | Raider sheet: painted map, steps, count                         | `a-table-raid`                         |
+| N2  | Costs sheet: building, city levels, reminders                   | `a-table-costs`                        |
+| N3  | Card reference: three tabs                                      | `a-table-cards`                        |
+| N4  | Profile of a player: points and levels, name, way to the cards  | `a-table-player`                       |
+| N5  | Develop: change points and levels of the chosen player          | `a-table-develop`                      |
+| N6  | Folded                                                          | `a-table-fold`, `a-table-six-fold`     |
+| N7  | Players around the table                                        | `a-table-around`, `a-table-six-around` |
+| N8  | Closing screen from the points players entered, only on request | not drawn                              |
+| N9  | Cards of a player, open to everyone, no cover. Replaces T12     | `a-private`                            |
 
 ## Part 2: parity
 
@@ -151,8 +153,8 @@ Not in the code yet. They come from the owner's notes; see `table-notes.md`. Pic
 | Raider track                  | H12, T6                   | Ship and steps, attack against defence                                         | Ship and steps only, in a sheet (N1). Its button always shows the count                                                             | The device does not know the knights on the table                        |
 | Raid scene                    | D14, T7                   | Now: flat drawing. Next: painted scene, forces, result                         | **The ship lands**, then "compare your knights with your cities"                                                                    | The device never shows who won: it cannot know                           |
 | Turn change                   | H17, G6, T2               | Ribbon in the seat colour                                                      | **The ring moves to the next place** in the strip, the total clears                                                                 |                                                                          |
-| Drawing a card                | H5, H6, T13, T14          | From the deck to the hand                                                      | **The card turns over inside the private screen only**                                                                              | Other players must not see it                                            |
-| Playing a card                | H5, H6, C8, T13, T14      | Shown to everyone, then its effect                                             | **Leaves the private hand**                                                                                                         | Its effect happens on the table                                          |
+| Drawing a card                | H5, H6, T13, T14          | From the deck to the hand                                                      | **The card turns over in that player's card sheet**                                                                                 |                                                                          |
+| Playing a card                | H5, H6, C8, T13, T14      | Shown to everyone, then its effect                                             | **Leaves that player's cards**                                                                                                      | Its effect happens on the table                                          |
 | Awards and points             | H1, H4, H17               | Ribbon, "+1"                                                                   | Now: private. Next: **each player's points above their place**, as entered by the players                                           | The device does not count points and does not hint at secret point cards |
 | Event gate and progress cards | H7, H6, T8                | The event die and the drawn card                                               | The event die, and **a mark on each seat that received a card**                                                                     |                                                                          |
 | Settings                      | D10                       | Speed, skip animations, menu, guide                                            | **The same dialog** without opponent speed, with the arrangement of the players and "new table"                                     | There are no computer opponents                                          |
@@ -160,7 +162,7 @@ Not in the code yet. They come from the owner's notes; see `table-notes.md`. Pic
 | Notices                       | H16, T9                   | Toast                                                                          | **The same toast.** The special building phase keeps its line                                                                       |                                                                          |
 | Zoom                          | H15, G4, T11              | Wheel, drag, two fingers, whole-map button                                     | Same, and **a whole-map button**                                                                                                    |                                                                          |
 | Sea ambience                  | G4, T2                    | Drifting water, glints, gulls                                                  | **The same drifting water, glints and gulls**, with the same timing                                                                 |                                                                          |
-| Results                       | D15, G9                   | Now: a table that is cut off on phones. Next: podium and statistics that fit   | **A closing screen from the points players entered**, only when they ask for it                                                     | The device cannot see the winner. This needs a decision                  |
+| Results                       | D15, G9                   | Now: a table that is cut off on phones. Next: podium and statistics that fit   | **A closing screen from the points players entered**, only when they ask for it (N8). Approved                                      | The device cannot see the winner by itself                               |
 | Leaving a session             | D10, T15                  | Through settings. The game is saved                                            | Now: "new table" with a confirmation. Next: the same dialog                                                                         |                                                                          |
 | Debug strip                   | H19                       | Developers only, not restyled                                                  | No                                                                                                                                  | It does not exist there                                                  |
 
@@ -184,6 +186,7 @@ Not in the code yet. They come from the owner's notes; see `table-notes.md`. Pic
 - Who won a raid, how strong the knights are, or which city falls.
 - What resource cards anyone holds.
 - Where the robber stands after it has moved.
-- Development or progress cards of a player, outside that player's private screen. Points and city levels are open from Phase 2 on, because they lie open on a real table too.
-- Points that nobody entered, such as a secret victory point card.
+- Points that nobody entered. The strip shows only what players enter.
 - That someone has won, unless the players say so.
+
+Points, city levels and cards are open to everyone from Phase 2 on (owner, 2026-12-25).

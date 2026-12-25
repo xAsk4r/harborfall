@@ -13,7 +13,7 @@ Add to the address: `open=player`, `develop`, `raid`, `costs` or `cards` to open
 | Light transparency                                         | Adapted  | Sheets let 7 % of the sea through, without blur. A sheet that lies on the map is solid, because numbers showed through the text                                                                                                                                                                                    | 2     |
 | Coloured player strip at the bottom                        | Taken    | One strip in the seat colours, with pattern and emblem as well                                                                                                                                                                                                                                                     | 2     |
 | Points above each profile, not the last roll               | Taken    | The points are those players enter. The device adds nothing to them                                                                                                                                                                                                                                                | 2     |
-| Everyone can see everyone's developments                   | Taken    | Tap a profile: points and city levels, read only. The secret cards stay behind the hand-over cover                                                                                                                                                                                                                 | 2     |
+| Everyone can see everyone's developments                   | Taken    | Tap a profile: points and city levels, read only. The special cards have their own sheet, one press further, and everyone may open it too                                                                                                                                                                          | 2     |
 | Separate "develop" button                                  | Taken    | It opens an editing sheet. Tap another profile to switch to that player                                                                                                                                                                                                                                            | 2     |
 | Editable names                                             | Taken    | A pen in the profile sheet                                                                                                                                                                                                                                                                                         | 2     |
 | Compact bar when details are folded                        | Taken    | Seals, points, the brass ring, dice and the next-turn button stay. The island grows to 90 % on a desktop. On a phone the width limits the island, so folding only clears the tools                                                                                                                                 | 2     |
@@ -32,16 +32,19 @@ Add to the address: `open=player`, `develop`, `raid`, `costs` or `cards` to open
 | Settings in the top corner                                 | Taken    | Settings, help and menu at the top left, as in the bot game. "New table" moves into settings                                                                                                                                                                                                                       | 2     |
 | Review the card list with the group first                  | Parked   | Belongs to the Uno cards. Everything else can be built without it                                                                                                                                                                                                                                                  |       |
 
-## Question for the owner
+## Answers of the owner, 2026-12-25
 
-One name for the special cards. The game says «بطاقات التقدّم», the notes say «البطاقات الخارقة». The drawings keep the game's name.
+1. Add a closing screen.
+2. The new texts are approved, except «أخفِ أغراضي»: the things of a player may be seen by everyone. So the "hand the device to" cover goes away.
+3. Go on with the stand-ins; no new paintings.
+4. The special cards are called «البطاقات الخارقة».
 
 ## For Phase 2
 
-- `docs/SPEC.md`, "Trade manners and tabletop mode", says that points and levels sit behind the hand-over screen. Change that sentence in the same commit as the code.
-- In the base game, victory point cards are secret. The points in the strip are only what players enter, and the device must not hint at more.
+- `docs/SPEC.md`, "Trade manners and tabletop mode", says that cards, points and levels sit behind the hand-over screen. Change that sentence in the same commit as the code.
+- The points in the strip are only what players enter. The device does not add victory point cards to them, although everyone can open the cards.
 - The prototype turns the saved board by swapping its axes. The real screen must keep the shape of saved boards.
-- In the strip arrangement everything faces one way: no upside-down total, no turned private screen. The other arrangement keeps both, as today. Its upside-down total is not drawn yet.
+- In the strip arrangement everything faces one way: no upside-down total, no turned card sheet. The other arrangement keeps both, as today. Its upside-down total is not drawn yet.
 - The prototype shows the expansion. In the base game the raider button, the third die, the track levels and the card tabs are absent, and the costs list the development card. With islands, the costs also list the ship.
 - The develop sheet opens on the current player. The picture shows it after another place was pressed.
 - On a phone the fold button says «أخفِ الأدوات», because the board does not grow there. Buttons that show only an icon keep their word as a label for screen readers; the prototype does not do this yet.

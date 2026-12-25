@@ -198,17 +198,19 @@ The code can show 13 action buttons. The bottom row groups them into at most sev
 
 Only the sizes marked * are drawn as prototypes. The other rules are proposals to test in Phase 2.
 
-| Screen   | Desktop, 1366x768 *                                                                                                                                                                                           | Tablet, 1024x768                                                | Phone, 390x844 *                                                                                                                                          |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Menu     | Whole island left, harbor signs included. Title and options right, 500 px. Buttons below                                                                                                                      | Same, options 420 px, island cropped by the left edge           | Title, island, options, two rows of buttons                                                                                                               |
-| Bot game | Opponents and log right, 238 px. Raid and tracks left, 250 px. Hand, build tiles, dice and end turn in the bottom row                                                                                         | Side columns 200 px, raid shown as steps, tracks as three discs | Opponent chips, raid and track discs, island, status, hand, build tiles, last row                                                                         |
-| Table    | Bottom row from the right: players, develop, total, dice, next turn. Side buttons at the right edge, settings, help and menu at the top left, turn tag above the button. Sheets 268 px, card reference 530 px | * Same, smaller places. Six players: seal above name            | Side buttons, develop and settings in one row at the top; turn tag, dice and next turn, then the players at the bottom. Help and menu are inside settings |
-| Private  | Up to four cards side by side, draw buttons below, then close                                                                                                                                                 | Same                                                            | Cards in a 2 by 2 grid, draw buttons, close                                                                                                               |
+| Screen                               | Desktop, 1366x768 *                                                                                                                                                                                           | Tablet, 1024x768                                                | Phone, 390x844 *                                                                                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Menu                                 | Whole island left, harbor signs included. Title and options right, 500 px. Buttons below                                                                                                                      | Same, options 420 px, island cropped by the left edge           | Title, island, options, two rows of buttons                                                                                                               |
+| Bot game                             | Opponents and log right, 238 px. Raid and tracks left, 250 px. Hand, build tiles, dice and end turn in the bottom row                                                                                         | Side columns 200 px, raid shown as steps, tracks as three discs | Opponent chips, raid and track discs, island, status, hand, build tiles, last row                                                                         |
+| Table                                | Bottom row from the right: players, develop, total, dice, next turn. Side buttons at the right edge, settings, help and menu at the top left, turn tag above the button. Sheets 268 px, card reference 530 px | * Same, smaller places. Six players: seal above name            | Side buttons, develop and settings in one row at the top; turn tag, dice and next turn, then the players at the bottom. Help and menu are inside settings |
+| Cards of a player (`screen=private`) | Up to four cards side by side, draw buttons below, then close                                                                                                                                                 | Same                                                            | Cards in a 2 by 2 grid, draw buttons, close                                                                                                               |
 
 More rules:
 
 - Nothing important depends on scrolling. The primary button is visible at every size.
 - A tablet on a table: names at least 19 px (14 with six players), total 58 px, targets at least 44 px, no information that needs a pointer to rest on it.
+- The cards of a player open directly from the profile, without a "hand the device to" cover: everyone may see them. They keep their own sheet, apart from points and levels.
+- Closing screen of table mode (not drawn): places by the points players entered, equal points share a place, city levels beside them. It has the look of the results of the bot game, and opens only from «أنهوا اللعبة».
 - Table mode has a setting with two arrangements. **One side** is the default: all places in the bottom row. **Around the table**: every second place sits at the top edge, upside down, for people who sit opposite.
 - Folded table mode keeps the players' points, the current player, the dice and the next step. The side buttons shrink to one that brings everything back. The island grows on a desktop and a tablet; on a phone its width is the limit, so only the tools go away.
 - Between 701 and 1100 px the tablet rules apply; at 700 px and below, the phone rules.
@@ -229,20 +231,21 @@ More rules:
 
 ## 12. Words
 
-Existing strings stay. Proposed new ones, to be approved before Phase 2:
+Existing strings stay. The owner approved these new ones on 2026-12-25. «أخفِ أغراضي» was turned down, because a player's things may be seen by everyone: the button stays «إغلاق», and «اعرض أغراضي» goes away with the cover.
 
-| Place                          | Proposed text                                      | Why                                                           |
-| ------------------------------ | -------------------------------------------------- | ------------------------------------------------------------- |
-| Private screen, primary button | «أخفِ أغراضي» instead of «إغلاق»                    | It answers «اعرض أغراضي» and says what happens                |
-| Table mode, close the session  | «أنهوا اللعبة»                                     | Opens the closing screen, if it is approved                   |
-| Saved table cannot be read     | «تعذّرت قراءة الطاولة المحفوظة، ابدؤوا طاولة جديدة» | Today it disappears without a word                            |
-| Failed load, button            | «أعد تحميل الصفحة»                                 | The message names the solution, the button does it            |
-| Build tile, none left          | «نفدت القطع»                                       | Says why the button is off                                    |
-| Table, side button             | «البطاقات»                                         | Short for the card reference                                  |
-| Table, profile sheet           | «عدّل الاسم»                                        | Label of the pen                                              |
-| Table, develop sheet           | «اختر لاعبًا من الشريط»                             | Says how to change the player                                 |
-| Table, folded                  | «أظهر الأدوات»                                     | The way back from «كبّر اللوحة»                                |
-| Table on a phone, fold button  | «أخفِ الأدوات»                                      | The board does not grow there, so «كبّر اللوحة» would be wrong |
-| Table, costs sheet             | «عند الرمي»                                        | Heading over the reminders for 7 and the raid                 |
-| Table, costs sheet             | «كل مستوى يكلّف سلعًا بقدر رقمه»                     | Says the improvement costs in one line                        |
-| Table, settings                | «ترتيب اللاعبين»: «في جهة واحدة» or «حول الطاولة»  | The two arrangements                                          |
+The special cards are called **«البطاقات الخارقة»** everywhere, in both modes (one card: «بطاقة خارقة»). Phase 2 replaces every «بطاقات التقدّم» and «بطاقة تقدّم» in `src/ui/i18n/ar.ts`. Development cards keep their name. The drawings still show the old name.
+
+| Place                         | Text                                               | Why                                                           |
+| ----------------------------- | -------------------------------------------------- | ------------------------------------------------------------- |
+| Table mode, close the session | «أنهوا اللعبة»                                     | In settings. Opens the closing screen                         |
+| Saved table cannot be read    | «تعذّرت قراءة الطاولة المحفوظة، ابدؤوا طاولة جديدة» | Today it disappears without a word                            |
+| Failed load, button           | «أعد تحميل الصفحة»                                 | The message names the solution, the button does it            |
+| Build tile, none left         | «نفدت القطع»                                       | Says why the button is off                                    |
+| Table, side button            | «البطاقات»                                         | Short for the card reference                                  |
+| Table, profile sheet          | «عدّل الاسم»                                        | Label of the pen                                              |
+| Table, develop sheet          | «اختر لاعبًا من الشريط»                             | Says how to change the player                                 |
+| Table, folded                 | «أظهر الأدوات»                                     | The way back from «كبّر اللوحة»                                |
+| Table on a phone, fold button | «أخفِ الأدوات»                                      | The board does not grow there, so «كبّر اللوحة» would be wrong |
+| Table, costs sheet            | «عند الرمي»                                        | Heading over the reminders for 7 and the raid                 |
+| Table, costs sheet            | «كل مستوى يكلّف سلعًا بقدر رقمه»                     | Says the improvement costs in one line                        |
+| Table, settings               | «ترتيب اللاعبين»: «في جهة واحدة» or «حول الطاولة»  | The two arrangements                                          |
