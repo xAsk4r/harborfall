@@ -8,7 +8,6 @@ import { boonName, boonText, t, trackName } from '../../../src/ui/i18n';
 import { buildBoard } from '../../../src/ui/table/model';
 import { boardSvg, fromTable } from './board';
 import fixture from './fixture.json';
-import { BOON_LINKS, DECK_COLOR } from './links';
 import {
   boonCard,
   button,
@@ -137,23 +136,15 @@ ${row(t('x.costKnight'), KNIGHT_COST)}${row(t('x.costActivate'), ACTIVATE_COST)}
 <h2>${NEW_WORDS.events}</h2><p class="rule">${t('table.seven')}</p><p class="rule">${t('table.raid')}</p></section>`;
 };
 
-const FACES: Readonly<Record<string, string>> = { skip: '⊘', reverse: '⇄' };
-const linkChips = (id: BoonId, deck: Track): string =>
-  BOON_LINKS[id]
-    .map(
-      ([f]) =>
-        `<b class="pack ${DECK_COLOR[deck]}"><span class="${same(Number(f))}">${FACES[f] ?? f}</span></b>`,
-    )
-    .join('');
 const reference = (deck: Track): string =>
   `<section class="drawer panel deck"><header><h2>${t('table.boons')}</h2><nav class="segments">${TRACKS.map((k) => `<button type="button" class="segment ${k}${k === deck ? ' on' : ''}">${trackName(k)}</button>`).join('')}</nav>${shut}</header><ul class="ref">${BOONS.filter(
     (b) => b.deck === deck,
   )
     .map(
       (b) =>
-        `<li class="${deck}"><span class="packs">${linkChips(b.id, deck)}</span><h3>${boonName(b.id)}</h3><small>×${b.count}</small><p>${boonText(b.id)}</p></li>`,
+        `<li class="${deck}"><h3>${boonName(b.id)}</h3><small>×${b.count}</small><p>${boonText(b.id)}</p></li>`,
     )
-    .join('')}</ul><p class="hint">مسودة: أرقام الورق البديل لم تُعتمد بعد</p></section>`;
+    .join('')}</ul></section>`;
 
 const sheet = (): string =>
   tableOpen === 'player'

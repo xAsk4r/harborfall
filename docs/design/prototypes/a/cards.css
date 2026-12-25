@@ -165,7 +165,7 @@
   mask: radial-gradient(circle, #000 48%, transparent 69%);
 }
 
-/* the reference: one line per card, with its stand-in from an ordinary pack */
+/* the reference: name, count and text of every card */
 .a .ref h3 {
   margin: 0;
   font-size: 16px;
@@ -176,28 +176,4 @@
   margin: 0;
   font-size: 13.5px;
   line-height: 1.5;
-}
-.a .pack {
-  width: 27px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border: 2px solid var(--paper-hi);
-  outline: 1.5px solid var(--ink);
-  border-radius: 5px;
-  color: var(--paper-hi);
-  font: 400 20px/1 var(--display);
-}
-.a .pack.blue {
-  background: var(--council);
-}
-.a .pack.green {
-  background: var(--academy);
-}
-.a .pack.yellow {
-  color: var(--ink);
-  background: var(--commerce);
-}
-.a .pack.red {
-  background: var(--die-red);
 }

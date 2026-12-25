@@ -1,5 +1,6 @@
-// DRAFT, not approved: which colour-and-number card of an ordinary Uno pack stands for which card of
-// the game, so friends can hold real cards. Each colour is one deck, and the copies match exactly.
+// PARKED on 2026-12-25: the group has not agreed yet, so nothing may be built from this.
+// A draft: which colour-and-number card of an ordinary Uno pack stands for which card of the game,
+// so friends can hold real cards. Each colour is one deck, and the copies match exactly.
 import type { BoonId, DevCard, Track } from '../../../src/engine';
 
 /** [what is printed on the card, how many of them go into the deck] */

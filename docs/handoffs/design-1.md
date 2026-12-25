@@ -4,7 +4,7 @@
 - Read first: `docs/design/DESIGN.md` (direction A), then `screens.md` (74 screens and states, parity table), `baseline.md`, `ART-REQUESTS.md`.
 - **Chosen by the owner on 2026-12-25: direction A "open sea".** In short: one painted sea on every screen, parchment to read, timber to press, brass for the next step. No bars or frames: things float on the sea. Rakkas for title and numbers, Tajawal for the rest.
 - Direction B "map table" was not chosen and stays only for comparison.
-- **Table mode was drawn again after the owner's notes of the same day:** `docs/design/table-notes.md` has every decision. The card list for the group is `docs/design/card-links.md`, a draft.
+- **Table mode was drawn again after the owner's notes of the same day:** `docs/design/table-notes.md` has every decision. Uno cards are parked by the owner: build nothing from `card-links.md`.
 - See them: `npm run dev`, then `/docs/design/prototypes/?dir=a|b&screen=menu|game|table|private`. Pictures: `docs/design/prototypes/shots/`; A beside B in `shots/pairs/`.
 - Retake and check: `npx playwright test -c docs/design/tools prototypes`. Rebuild materials: `npx tsx docs/design/tools/kit.ts`.
 - Do not run `baseline` after Phase 2 changes `src/`: it overwrites the "before" pictures.
@@ -21,4 +21,4 @@ Waiting for the owner:
 1. Table mode: closing screen from the points players entered, yes or no.
 2. The proposed texts in DESIGN.md, section 12.
 3. New paintings: supply them, or continue with the stand-ins.
-4. Uno cards: the three questions in `table-notes.md`. Only the card numbers wait for them.
+4. One name for the special cards: «بطاقات التقدّم» or «البطاقات الخارقة».
