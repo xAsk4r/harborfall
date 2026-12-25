@@ -291,6 +291,13 @@ for (const size of SIZES) {
       await look(page, shot('card-3-choice'), ASK);
       await board(page, shot('card-3'));
       await act(page, 'opt-cancel').click();
+      // answers without a picture: the names of seven cards, too many for one hand
+      await show(page, giveBoons(xMain(), deckCards(xMain(), 7)));
+      await act(page, 'x-discardBoon').click();
+      await expect(page.locator('.hud-choice .opt')).toHaveCount(7);
+      await look(page, shot('card-3-names'), ASK);
+      await act(page, 'opt-cancel').click();
+      await show(page, giveBoons(xMain(), ['trade_winds']));
       await page.mouse.move(size.width / 2, size.height * 0.4);
       await page.mouse.wheel(0, -900);
       await act(page, 'whole-map').waitFor();

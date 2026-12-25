@@ -659,9 +659,18 @@
   font-size: 13px;
   line-height: 1.25;
 }
+.many .hud-choice .ask {
+  flex: 1 1 0;
+  max-inline-size: 420px;
+}
 .many .hud-choice .opts {
-  flex: none;
+  flex: 0 1 auto;
   gap: 4px;
+}
+/* names of cards and actions have no picture and need their own width */
+.many .hud-choice .opt {
+  padding: 4px 9px;
+  font-size: 14px;
 }
 .many .hud-choice .opt.pictured {
   flex-direction: column;
@@ -1293,13 +1302,15 @@
     padding: 6px 10px 8px;
   }
   .many .hud-choice .ask {
-    flex: 1 1 0;
+    max-inline-size: none;
   }
   .many .hud-choice .opts {
-    display: grid;
     flex: 1 1 100%;
-    grid-template-columns: repeat(4, 1fr);
     order: 1;
+  }
+  .many .hud-choice .opts:has(.pictured) {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
   }
   .hud-choice {
     gap: 6px;
