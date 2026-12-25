@@ -29,7 +29,7 @@ export { expansionInvariants, recountVpExpansion } from './invariants';
 export { choiceActor } from './choices';
 export { exchangeRatio, improveCost } from './improvements';
 export { deckOf } from './deck';
-export { isExpansion, modeOf, knightAt, cardCount, handLimit, X } from './util';
+export { isExpansion, modeOf, knightAt, cardCount, handLimit, isCommodity, X } from './util';
 export { raiderStrength, contributions, pillageable, resolveAttack } from './raiders';
 
 /**

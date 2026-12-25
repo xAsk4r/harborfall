@@ -9,6 +9,7 @@ export {
   victoryTarget,
   TERRAIN_RESOURCE,
   VICTORY_POINTS_TO_WIN,
+  DEV_DECK,
 } from './state';
 export * from './expansion/index';
 export * from './sea/index';

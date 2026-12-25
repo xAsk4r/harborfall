@@ -85,7 +85,7 @@ One button closes it. Tapping the total in its corner opens it again until the n
 
 ## 5. What each card does
 
-The full table, with what the device does and what the players do by hand for all 25 special cards and the 5 development cards, is in [card-links.md](card-links.md). It is generated from [links.ts](prototypes/links.ts) and checked by a script, so it is not copied here. In short:
+The full table, with what the device does and what the players do by hand for all 25 special cards and the 5 development cards, is in [card-links.md](card-links.md). It is generated from [links.ts](../../src/ui/table/links.ts), which a unit test checks, so it is not copied here. In short:
 
 | Kind                                 | Cards                                                                                                                                               | Device                                                               |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -112,9 +112,9 @@ It is the catalogue of the game inside the game.
 - **One entry for each card**: a simple drawn card with its colour and symbol, the game's own name for it, how many there are, what it does, and whether it changes the map or only hands.
 - **Pages, in this order**: before you play; playing cards (resources and commodities); green; blue; yellow; red; costs; order of a turn; setup; the 7 and the raiders; our notes (free text, saved on the device, kept for the next table).
 - **Before you play** says how many decks and boxes this number of players needs, and which cards to set aside for each colour. Both are **calculated from the link data** (`packing()`), never typed.
-- **All links live in one file**, each `confirmed` or `review`. In Phase 4 `prototypes/links.ts` moves to `src/ui/table/links.ts` as it is.
+- **All links live in one file**, each `confirmed` or `review`. It is `src/ui/table/links.ts`; its sentences are in `src/ui/i18n/ar.ts` (`card.<id>.device`, `card.<id>.people`).
 - Links to review carry a small «للمراجعة» mark, and one filter shows only those. Today: caravan (yellow 3, 5, 6), harvest claim (yellow 4, 7), all red cards, and the third blue skip of the informant, with a note beside it that a classic box has two blue skips and a blue 9 can replace the third.
-- **A test fails** if a card has no link, if two cards share a colour and symbol, or if the copies differ from the game's own counts. `docs/design/tools/links-check.ts` does this now, and was seen to fail for each of the three. It becomes a unit test when the data moves.
+- **A test fails** if a card has no link, if two cards share a colour and symbol, or if the copies differ from the game's own counts. It is `tests/ui/table-links.test.ts`.
 - The cards drawn here are our own: a coloured card, a number or a plain symbol. No logo and no look of the real product.
 - Two card texts say «خام» while the card itself is called «حديد». Phase 4 makes them one word.
 

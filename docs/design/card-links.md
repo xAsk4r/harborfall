@@ -1,6 +1,6 @@
 # ربط بطاقات اللعبة بالورق الحقيقي
 
-يكتبه `npx tsx docs/design/tools/card-links.ts` من `docs/design/prototypes/links.ts` بعد فحصه. لا تعدّله بيدك.
+يكتبه `npx tsx docs/design/tools/card-links.ts` من `src/ui/table/links.ts`، ويفحصه `tests/ui/table-links.test.ts`. لا تعدّله بيدك.
 
 - كل لون أونو مجموعة سحب مستقلة، فاخلطوا كل لون وحده.
 - «للمراجعة»: ربط لم يتفق عليه الجميع بعد.

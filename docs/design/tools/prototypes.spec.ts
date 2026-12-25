@@ -1,7 +1,6 @@
 // The prototype pictures, with the acceptance checks a person cannot judge by eye.
 import { readFileSync } from 'node:fs';
 import { expect, test as base, type BrowserContext } from '@playwright/test';
-import { checkLinks } from './links-check';
 
 // one browser context per worker: the paintings are fetched once and then come from its cache
 const test = base.extend<object, { readonly shared: BrowserContext }>({
@@ -50,12 +49,6 @@ test('every colour token exists and none points at itself', () => {
     expect([...new Set(used.filter((v) => !known.has(v)))], `${dir}: missing`).toEqual([]);
     expect(css.match(/(--[\w-]+):\s*var\(\1\)/g) ?? [], `${dir}: circular`).toEqual([]);
   }
-});
-
-test('every card of the game has its real cards, each face standing for one card only', () => {
-  const { problems, totals } = checkLinks();
-  expect(problems).toEqual([]);
-  expect(totals).toEqual({ green: 18, blue: 18, yellow: 18, red: 25 });
 });
 
 const DESK = { name: '1366x768', width: 1366, height: 768 } as const;

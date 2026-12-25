@@ -69,7 +69,7 @@ export function setupPhaseFor(step: number, seats: number): 'setup_forward' | 's
   return step < seats ? 'setup_forward' : 'setup_backward';
 }
 
-const DEV_DECK_COMPOSITION: readonly (readonly [DevCard, number])[] = [
+export const DEV_DECK: readonly (readonly [DevCard, number])[] = [
   ['knight', 14],
   ['victory_point', 5],
   ['road_building', 2],
@@ -116,7 +116,7 @@ export function createGame(options: CreateGameOptions): GameState {
       ? [[] as DevCard[], rng1]
       : shuffle(
           rng1,
-          DEV_DECK_COMPOSITION.flatMap(([card, n]) => Array<DevCard>(n).fill(card)),
+          DEV_DECK.flatMap(([card, n]) => Array<DevCard>(n).fill(card)),
         );
   const [exp, rng2] = expansion ? createExpansion(seats, rng, table === undefined) : [null, rng];
   const sea: NewSea | null =

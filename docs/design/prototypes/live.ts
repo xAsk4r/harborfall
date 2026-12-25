@@ -1,8 +1,8 @@
 // Table mode with every piece on the device (docs/design/TABLE-PLAN.md). Real positions of one
 // six-player game on 30 hexes, played by the engine of the spike and frozen in live.json.
 // ?dir=a&screen=live&view=setup|turn|gain|raid|prep|blue
-import { BOONS, type BoonId, type Card, type Track } from '../../../src/engine';
-import { boonName, boonText, cardName, t, trackName } from '../../../src/ui/i18n';
+import { BOONS, bankSupply, type BoonId, type Card, type Track } from '../../../src/engine';
+import { boonName, boonText, cardName, cardPart, t, trackName } from '../../../src/ui/i18n';
 import { boardSvg, type BoardData } from './board';
 import {
   BOON_CARDS,
@@ -11,10 +11,9 @@ import {
   PLAYING,
   WILDS_PER_BOX,
   packing,
-  supply,
   type CardColor,
   type Face,
-} from './links';
+} from '../../../src/ui/table/links';
 import data from './live.json';
 import {
   BUILDS,
@@ -159,7 +158,7 @@ const prep = (): string => {
   const bank = cards
     .map(
       (c) =>
-        `<li>${goods(c)}<b class="name">${cardName(c)}</b><span class="ranks">${PLAYING[c].map((r) => `<span class="rank">${r}</span>`).join('')}</span><b class="n">${supply(c, PLAYERS)}</b><span class="spare">${p.spare[c]}</span></li>`,
+        `<li>${goods(c)}<b class="name">${cardName(c)}</b><span class="ranks">${PLAYING[c].map((r) => `<span class="rank">${r}</span>`).join('')}</span><b class="n">${bankSupply(c, PLAYERS)}</b><span class="spare">${p.spare[c]}</span></li>`,
     )
     .join('');
   const aside = COLORS.map((c) => {
@@ -182,7 +181,7 @@ const deckPage = (deck: Track, on: number): string => {
     const c = BOON_CARDS[id];
     const review = c.links.find((l) => l.status === 'review');
     const faces = [...new Set(c.links.map((l) => l.face))];
-    return `<li class="entry"><span class="faces">${faces.map((f) => uno(color, f)).join('')}<small>×${count}</small></span><h3>${boonName(id)}</h3><p>${boonText(id)}</p><footer><span class="touch ${c.touches}">${TOUCHES_AR[c.touches]}</span>${review ? `<span class="review">${STATUS_AR.review}</span>` : ''}</footer>${review?.note ? `<small class="note">${review.note}</small>` : ''}</li>`;
+    return `<li class="entry"><span class="faces">${faces.map((f) => uno(color, f)).join('')}<small>×${count}</small></span><h3>${boonName(id)}</h3><p>${boonText(id)}</p><footer><span class="touch ${c.touches}">${TOUCHES_AR[c.touches]}</span>${review ? `<span class="review">${STATUS_AR.review}</span>` : ''}</footer>${review && cardPart(id, 'note') ? `<small class="note">${cardPart(id, 'note')}</small>` : ''}</li>`;
   };
   return sheet(
     on,

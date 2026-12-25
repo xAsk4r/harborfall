@@ -1,9 +1,17 @@
-// Checks the card links and writes docs/design/card-links.md from them and the game's own texts.
+// Writes docs/design/card-links.md from the card links and the game's own texts. The links themselves
+// are checked by tests/ui/table-links.test.ts.
 // Run: npx tsx docs/design/tools/card-links.ts
 import { writeFileSync } from 'node:fs';
 import { format, resolveConfig } from 'prettier';
-import { BOONS, type Card, type DevCard, type Track } from '../../../src/engine';
-import { boonName, cardName, devName, trackName } from '../../../src/ui/i18n';
+import {
+  BOONS,
+  bankSupply,
+  type Card,
+  type DevCard,
+  type TableCard,
+  type Track,
+} from '../../../src/engine';
+import { boonName, cardName, cardPart, devName, trackName } from '../../../src/ui/i18n';
 import {
   BOON_CARDS,
   DECK_COLOR,
@@ -11,22 +19,12 @@ import {
   PLAYING,
   WILDS_PER_BOX,
   packing,
-  supply,
   type CardEntry,
   type Face,
   type Link,
   type TableGame,
-} from '../prototypes/links';
+} from '../../../src/ui/table/links';
 import { ASIDE_NOTE, COLOR_AR, FACE_AR, TOUCHES_AR } from '../prototypes/words';
-import { checkLinks } from './links-check';
-
-const report = checkLinks();
-console.log('copies per colour:', JSON.stringify(report.totals));
-console.log(`to review (${report.review.length}): ${report.review.join(', ')}`);
-if (report.problems.length > 0) {
-  console.error(report.problems.join('\n'));
-  process.exit(1);
-}
 
 const face = (f: Face): string => FACE_AR[f] ?? f;
 const faces = (links: readonly Link[]): string =>
@@ -37,16 +35,22 @@ const row = (...cells: readonly string[]): string => `| ${cells.join(' | ')} |`;
 const head = (...cells: readonly string[]): string =>
   `${row(...cells)}\n${row(...cells.map(() => '---'))}`;
 const count = (c: CardEntry): number => c.links.reduce((n, l) => n + l.copies, 0);
-const line = (name: string, c: CardEntry): string =>
-  row(name, String(count(c)), faces(c.links), TOUCHES_AR[c.touches], c.device, c.people);
+const part = (id: TableCard, who: 'device' | 'people'): string => cardPart(id, who) ?? 'لا شيء';
+const line = (id: TableCard, name: string, c: CardEntry): string =>
+  row(
+    name,
+    String(count(c)),
+    faces(c.links),
+    TOUCHES_AR[c.touches],
+    part(id, 'device'),
+    part(id, 'people'),
+  );
 const HEAD = head('البطاقة', 'العدد', 'الورقة', 'تغيّر', 'الجهاز', 'اللاعبون بأيديهم');
 const deck = (k: Track): string =>
   `### ${trackName(k)}: ال${COLOR_AR[DECK_COLOR[k]]}\n\n${HEAD}\n${BOONS.filter((b) => b.deck === k)
-    .map((b) => line(boonName(b.id), BOON_CARDS[b.id]))
+    .map((b) => line(b.id, boonName(b.id), BOON_CARDS[b.id]))
     .join('\n')}`;
-const notes = [...Object.values(BOON_CARDS), ...Object.values(DEV_CARDS)]
-  .flatMap((c) => c.links)
-  .flatMap((l) => (l.note ? [`- ${l.note}.`] : []));
+const notes = BOONS.flatMap((b) => cardPart(b.id, 'note') ?? []).map((n) => `- ${n}.`);
 
 const prepare = (game: TableGame, players: number): string => {
   const p = packing(game, players);
@@ -74,7 +78,7 @@ const colours = (game: TableGame, players: number): string => {
 
 const page = `# ربط بطاقات اللعبة بالورق الحقيقي
 
-يكتبه \`npx tsx docs/design/tools/card-links.ts\` من \`docs/design/prototypes/links.ts\` بعد فحصه. لا تعدّله بيدك.
+يكتبه \`npx tsx docs/design/tools/card-links.ts\` من \`src/ui/table/links.ts\`، ويفحصه \`tests/ui/table-links.test.ts\`. لا تعدّله بيدك.
 
 - كل لون أونو مجموعة سحب مستقلة، فاخلطوا كل لون وحده.
 - «للمراجعة»: ربط لم يتفق عليه الجميع بعد.
@@ -91,8 +95,8 @@ ${(Object.keys(PLAYING) as Card[])
       cardName(c),
       PLAYING[c].join(' أو '),
       String(PLAYING[c].length * 4),
-      String(supply(c, 4)),
-      String(supply(c, 6)),
+      String(bankSupply(c, 4)),
+      String(bankSupply(c, 6)),
     ),
   )
   .join('\n')}
@@ -128,7 +132,7 @@ ${(['academy', 'council', 'commerce'] as const).map(deck).join('\n\n')}
   .join('، ')}.
 
 ${HEAD}
-${(Object.keys(DEV_CARDS) as DevCard[]).map((d) => line(devName(d), DEV_CARDS[d])).join('\n')}
+${(Object.keys(DEV_CARDS) as DevCard[]).map((d) => line(d, devName(d), DEV_CARDS[d])).join('\n')}
 `;
 const out = 'docs/design/card-links.md';
 writeFileSync(out, await format(page, { ...(await resolveConfig(out)), filepath: out }));
