@@ -14,6 +14,8 @@ async function resume(page: Page, table: object): Promise<void> {
   );
   await page.goto('/');
   await page.click('#btn-continue-table');
+  // the table takes the menu's place on the next frame
+  await page.locator('.tb').waitFor();
 }
 const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 

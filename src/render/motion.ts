@@ -120,6 +120,8 @@ const MS = {
   glintWait: 260,
   glintMore: 420,
   gull: 11_000,
+  /** One beat of its wings. */
+  wings: 240,
   gullFirst: 7000,
   gullWait: 24_000,
   gullMore: 20_000,

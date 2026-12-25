@@ -9,8 +9,10 @@ import { icon, type IconId } from '../icons';
 import type { Modal } from '../modal';
 import type { Settings } from '../model';
 import { motionMs } from '../motion';
+import { opening } from '../openings';
 import { PanelSet } from '../panels';
 import { die, eventDie, explain, guarded, options, seal, seatVars, toaster, tools } from '../parts';
+import { sky } from '../sea';
 import { tableIsland } from './art';
 import { cardsDialog, type CardsDialog } from './cards';
 import { closingDialog } from './closing';
@@ -45,6 +47,8 @@ export interface TableHost {
   readonly table: Table;
   readonly rng: Rng;
   readonly settings: Settings;
+  /** A new session: the island is laid first. */
+  readonly fresh: boolean;
   save(t: Table): void;
   changeSettings(next: Settings): void;
   /** Back to the menu; the session stays saved. */
@@ -318,6 +322,7 @@ export function showTable(host: HTMLElement, on: TableHost): void {
     'main',
     { cls: `tb${table.seats.length > 4 ? ' big' : ''}` },
     zoom.frame,
+    sky(),
     whole,
     tools({ home: leave, help: () => open(tableGuide(table.mode)), settings: showSettings }),
     h(
@@ -429,6 +434,7 @@ export function showTable(host: HTMLElement, on: TableHost): void {
 
   host.replaceChildren(root);
   update();
+  if (on.fresh) opening(root, () => undefined);
 }
 
 /** The line under "whose turn": what the roll means for everyone. */

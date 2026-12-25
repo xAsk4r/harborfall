@@ -26,6 +26,7 @@ import {
 import type { Baked as BakedT } from './textures';
 import { Ambient } from './ambient';
 import { bouncePose, DROP_HIT, dropPose, linear, Tweener } from './fx';
+import { layIsland } from './opening';
 import { Juice, type Point } from './juice';
 import { artRng, createLayout, type Layout } from './layout';
 import { dealStep, momentOf, type Moment } from './moment';
@@ -138,6 +139,7 @@ export class BoardRenderer {
   private readonly highlights = new Container();
   private readonly devLayer = new Container();
   private readonly worldFx = new Container();
+  private tilesLayer = new Container();
   private tokensLayer = new Container();
   private readonly signs: { readonly root: Container; readonly label: Text }[] = [];
   /** World scale the numbers and signs were last sized for. */
@@ -264,6 +266,7 @@ export class BoardRenderer {
     const sea = this.buildSea();
     const tiles = this.buildTiles(this.staticHexes);
     const tokens = this.buildTokens();
+    this.tilesLayer = tiles;
     this.tokensLayer = tokens;
     const harbors = this.buildHarbors();
     this.harborLayer = harbors;
@@ -1285,6 +1288,48 @@ export class BoardRenderer {
       s.position.set(x + 14 * k, y - 26 * k);
     });
     s.destroy();
+  }
+
+  /**
+   * The island is laid on the sea. The first frame is drawn at once, so whoever shows the board now
+   * never sees it finished for a moment. `finish` ends it early.
+   */
+  async open(): Promise<void> {
+    if (this.tween.reduced) return;
+    const cached = this.sea ? [] : [this.tilesLayer, this.tokensLayer, this.harborLayer];
+    // cached layers are one picture each: their pieces cannot move until they are taken apart
+    for (const c of cached) c.cacheAsTexture(false);
+    this.scaleLabels();
+    const tiles = this.tilesLayer.children;
+    const rim = tiles.at(-1);
+    const land = tiles.filter((c) => c instanceof Sprite);
+    const pose = layIsland(
+      {
+        land,
+        numbers: this.tokensLayer.children,
+        shore: [...tiles.filter((c) => c !== rim && !(c instanceof Sprite)), this.zone],
+        late: [
+          ...(rim ? [rim] : []),
+          this.harborLayer,
+          this.roads,
+          this.buildings,
+          this.robberLayer,
+          ...(this.sea ? [this.sea.markers, this.sea.lanes, this.sea.pirateLayer] : []),
+        ],
+      },
+      this.theme.motion,
+    );
+    const { ms } = this.theme.motion;
+    const done = this.tween.run(ms.open, (k) => pose(k * ms.open), linear);
+    this.app.render();
+    await done;
+    for (const c of cached) c.cacheAsTexture({ resolution: 2, antialias: true });
+    this.labelZoom = 0;
+  }
+
+  /** Ends the opening where it would have ended. */
+  finish(): void {
+    this.tween.finish();
   }
 
   /**

@@ -1,10 +1,13 @@
 export { Hud } from './hud';
 export { loadingScreen, showMenu } from './menu';
+export { opening } from './openings';
+export { goTo, settled } from './screens';
+export { startSea } from './sea';
 export { showTable, type TableHost } from './table/screen';
 export { newTable, parseTable, type Table } from './table/model';
 export type { Level, MenuModel, MenuPrefs, Mode } from './menu';
 export { Modal } from './modal';
-export { setMotion } from './motion';
+export { curve, motionMs, setMotion } from './motion';
 export {
   TradeDialog,
   discardDialog,

@@ -261,13 +261,19 @@ export function island(
     ...signs.flatMap(({ at }) => [at.y - 44, at.y + 46]),
   ];
   const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+  const [x1, y1] = [Math.max(...xs), Math.max(...ys)];
   const disc = `disc-${count++}`;
+  // the middle of the land is laid first (0), its edge last (1); see `.opening` in motion.css
+  const far = (h: Pt) => Math.hypot(h.x - (x0 + x1) / 2, h.y - (y0 + y1) / 2);
+  const order = [...land].sort((a, b) => far(a) - far(b));
+  const rank = (h: IslandHex) =>
+    `--i:${(order.indexOf(h) / Math.max(1, land.length - 1)).toFixed(3)}`;
   const dims = new Map<IslandHex, SVGElement>();
   const glows = new Map<IslandHex, SVGElement>();
   const tiles = land.map((h) => {
     const dim = s('path', { class: 'dim', d: hexPath(h, R * 0.985) });
     dims.set(h, dim);
-    return s('g', { class: 'tile' }, tile(h), dim);
+    return s('g', { class: 'tile', style: rank(h) }, tile(h), dim);
   });
   const rims = land
     .filter((h) => h.token > 0)
@@ -287,7 +293,7 @@ export function island(
     'svg',
     {
       class: 'island',
-      viewBox: [x0, y0, Math.max(...xs) - x0, Math.max(...ys) - y0].map(n1).join(' '),
+      viewBox: [x0, y0, x1 - x0, y1 - y0].map(n1).join(' '),
       ...(o.label ? { role: 'img', 'aria-label': o.label } : { 'aria-hidden': 'true' }),
     },
     s(
@@ -309,7 +315,13 @@ export function island(
     s('path', { class: 'hex-edge', d: land.map((h) => hexPath(h, R * 0.985)).join('') }),
     ...signs.map(({ h, at }) => harbor(h, at)),
     ...rims,
-    ...land.filter((h) => h.token > 0).map((h) => token(h, disc, o.underline ?? false)),
+    ...land
+      .filter((h) => h.token > 0)
+      .map((h) => {
+        const g = token(h, disc, o.underline ?? false);
+        g.setAttribute('style', rank(h));
+        return g;
+      }),
     ...(o.pieces ? pieces(o.pieces) : []),
   );
   return {

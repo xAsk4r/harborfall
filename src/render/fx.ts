@@ -78,6 +78,11 @@ export class Tweener {
     );
   }
 
+  /** Jumps everything that runs to its end state, on the next frame. */
+  finish(): void {
+    for (const r of this.running) r.elapsed = Infinity;
+  }
+
   wait(ms: number): Promise<void> {
     return this.reduced ? Promise.resolve() : this.run(ms, () => undefined, linear);
   }

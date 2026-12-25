@@ -26,9 +26,87 @@ body::before {
   z-index: -1;
   background: radial-gradient(ellipse at 40% 42%, var(--sea-lit), transparent 46%, var(--sea-low));
 }
+/* the same sea as a layer of its own, which drifts (sea.ts) */
+.sea {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+.sea .water {
+  position: absolute;
+  inset: calc(-0.5 * var(--go-drift)) 0 0 calc(-1 * var(--go-drift));
+  background: var(--sea) url(../assets/art/ui-sea.webp) 0 0 / 640px;
+}
+.sea::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 40% 42%, var(--sea-lit), transparent 46%, var(--sea-low));
+}
+/* a glint: four thin rays */
+.glint {
+  position: absolute;
+  z-index: 1;
+  inline-size: 22px;
+  block-size: 22px;
+  margin: -11px;
+  background: var(--mark);
+  clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%);
+  opacity: 0;
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.flock {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.flock:not(.up) {
+  visibility: hidden;
+}
+.gull {
+  position: absolute;
+  inline-size: 52px;
+}
+.gull:nth-child(2) {
+  translate: -44px 13px;
+  scale: 0.85;
+}
+.gull:nth-child(3) {
+  translate: -88px -26px;
+  scale: 0.7;
+}
+.gull.home {
+  display: none;
+}
+.gull svg {
+  display: block;
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gull .under {
+  stroke: var(--cast);
+  stroke-width: 3;
+}
 #app {
   position: fixed;
   inset: 0;
+}
+/* a game builds itself here while the loading screen still stands over it */
+.stage {
+  position: absolute;
+  inset: 0;
+}
+.stage.building {
+  visibility: hidden;
 }
 #app canvas {
   display: block;

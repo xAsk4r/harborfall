@@ -15,11 +15,14 @@ import '../ui/motion.css';
 
 import { SEA_MAPS, victoryPoints } from '../engine';
 import {
+  goTo,
   loadingScreen,
   newTable,
+  settled,
   setMotion,
   showMenu,
   showTable,
+  startSea,
   t,
   type Settings,
   type Table,
@@ -47,6 +50,7 @@ let game: GameHandle | null = null;
 const applyMotion = (s: Settings): void =>
   setMotion({ speed: s.speed, skip: params.has('still') || s.skip });
 applyMotion(loadSettings());
+const sea = startSea();
 
 const randomSeed = (): number => Math.floor(Math.random() * 1_000_000_000);
 
@@ -69,14 +73,23 @@ async function begin(
     mode: restored?.state.mode ?? chosen.mode,
     ...(map === undefined ? {} : { map }),
   };
-  root.replaceChildren(loadingScreen());
+  const loading = loadingScreen();
+  await goTo('in', () => {
+    game?.destroy();
+    game = null;
+    sea.asleep(false);
+    root.replaceChildren(loading);
+  });
   try {
     // the Pixi renderer and the bots load only now, so the menu paints without them
     const { startGame } = await import('./game');
-    root.replaceChildren();
+    // the game measures itself on the page, so it is built there, out of sight
+    const stage = document.createElement('div');
+    stage.className = 'stage building';
+    root.append(stage);
     const settings = loadSettings();
     game = await startGame({
-      host: root,
+      host: stage,
       seed,
       restored,
       ...setup,
@@ -85,6 +98,15 @@ async function begin(
       settings: params.has('still') ? { ...settings, skip: true } : settings,
       human: params.has('demo') ? null : 0,
       dev,
+      // the ship first arrives on the loading screen, however quick the computer is
+      onReady: async () => {
+        await settled();
+        await goTo('in', () => {
+          loading.remove();
+          stage.classList.remove('building');
+          sea.asleep(true);
+        });
+      },
       onMenu: () => showMainMenu(),
       onAgain: () => void begin(randomSeed(), null, false, restored?.config ?? config, setup),
     });
@@ -95,9 +117,13 @@ async function begin(
 }
 
 /** The tabletop session is saved after every change, so it survives a reload. */
-function openTable(table: Table): void {
+const openTable = (table: Table, fresh: boolean): void =>
+  void goTo('in', () => layTable(table, fresh));
+
+function layTable(table: Table, fresh: boolean): void {
   showTable(root, {
     table,
+    fresh,
     rng: Math.random,
     settings: loadSettings(),
     save: saveTable,
@@ -116,9 +142,12 @@ const changeSettings = (next: Settings): void => {
   applyMotion(next);
 };
 
-function showMainMenu(failed = false): void {
+const showMainMenu = (failed = false): void => void goTo('out', () => menu(failed));
+
+function menu(failed: boolean): void {
   game?.destroy();
   game = null;
+  sea.asleep(false);
   const { restored, present } = loadGame();
   const stored = loadTable();
   showMenu(root, {
@@ -153,9 +182,9 @@ function showMainMenu(failed = false): void {
       saveMenuPrefs(prefs);
       const table = newTable(setup.names, setup.mode, Math.random, setup.islands);
       saveTable(table);
-      openTable(table);
+      openTable(table, true);
     },
-    onContinueTable: () => stored.table && openTable(stored.table),
+    onContinueTable: () => stored.table && openTable(stored.table, false),
     onSettings: changeSettings,
     onReload: () => location.reload(),
   });
@@ -169,4 +198,4 @@ if (params.has('demo'))
     mode: demoMode,
     ...(demoMap !== null && Object.hasOwn(SEA_MAPS, demoMap) ? { map: demoMap } : {}),
   });
-else showMainMenu();
+else menu(false);

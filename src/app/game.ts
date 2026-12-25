@@ -58,6 +58,7 @@ import {
   errorText,
   incomingTradeDialog,
   monopolyDialog,
+  opening,
   playerName,
   plentyDialog,
   settingsDialog,
@@ -194,6 +195,8 @@ export interface GameOptions {
   /** Human seat; null plays four bots (demo and perf runs). */
   readonly human: PlayerId | null;
   readonly dev: boolean;
+  /** The game stands: put it in place of the loading screen. Resolves once it is there. */
+  onReady(): Promise<void>;
   onMenu(): void;
   onAgain(): void;
 }
@@ -1178,17 +1181,35 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   };
   window.addEventListener('keydown', onKey);
 
-  if (o.tutorial && isX && human !== null && !expansionTutorialSeen())
-    utility = expansionTutorial({ target: victoryTarget(state), sea: isSea }, () => {
-      markExpansionTutorialSeen();
-      if (isSea) markSeaTutorialSeen();
-    });
-  else if (o.tutorial && isX && isSea && human !== null && !seaTutorialSeen())
-    utility = tutorialDialog({ target: victoryTarget(state), sea: 'only' }, () =>
-      markSeaTutorialSeen(),
-    ).show();
-  else if (o.tutorial && !isX) showTutorial();
+  /** The lesson that belongs to a first game of this kind. */
+  function firstLesson(): void {
+    if (stopped) return;
+    if (o.tutorial && isX && human !== null && !expansionTutorialSeen())
+      utility = expansionTutorial({ target: victoryTarget(state), sea: isSea }, () => {
+        markExpansionTutorialSeen();
+        if (isSea) markSeaTutorialSeen();
+      });
+    else if (o.tutorial && isX && isSea && human !== null && !seaTutorialSeen())
+      utility = tutorialDialog({ target: victoryTarget(state), sea: 'only' }, () =>
+        markSeaTutorialSeen(),
+      ).show();
+    else if (o.tutorial && !isX) showTutorial();
+  }
+
+  // the game is busy until its island lies there: the first turn, the bots and the lesson wait
+  inflight += 1;
   refresh();
+  pending = o.onReady().then(async () => {
+    if (o.restored === null && !stopped) {
+      const laid = renderer.open();
+      await new Promise<void>((done) => opening(hud.root, done));
+      renderer.finish();
+      await laid;
+    }
+    inflight -= 1;
+    firstLesson();
+    refresh();
+  });
   void run();
 
   // Test hooks: only with ?dev=1, never part of normal play.

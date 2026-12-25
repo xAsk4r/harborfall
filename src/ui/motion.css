@@ -84,6 +84,10 @@
 .leaving {
   pointer-events: none;
 }
+/* the interface stays away, and takes no taps, until the island lies there (openings.ts) */
+.bare > :not(.tb-board, .hud-room) {
+  visibility: hidden;
+}
 
 @media (prefers-reduced-motion: no-preference) {
   :root[data-motion='full'] {
@@ -93,6 +97,40 @@
     --mo: var(--mo-fast);
   }
   :root:is([data-motion='full'], [data-motion='fast']) {
+    /* the sea: it drifts under everything, and gulls beat their wings while they cross */
+    .sea .water {
+      animation: fx-drift var(--ms-drift) linear infinite;
+    }
+    .flock.up svg {
+      animation: fx-wings var(--ms-wings) var(--ease-glide) infinite alternate;
+    }
+    .flock.up .gull:nth-child(2) svg {
+      animation-delay: calc(-1 * var(--ms-step));
+    }
+
+    /* the opening of a game: land, numbers, then the interface (openings.ts) */
+    .opening .coast,
+    .opening .sea-cell {
+      animation: fx-fade var(--ms-tile) var(--ease-arrive) backwards;
+    }
+    .opening .tile {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: fx-tile var(--ms-tile) calc(var(--i) * var(--ms-tiles)) var(--ease-settle)
+        backwards;
+    }
+    .opening :is(.hex-edge, .harbor) {
+      animation: fx-fade var(--ms-tile) var(--ms-tiles) var(--ease-arrive) backwards;
+    }
+    .opening .token {
+      animation: fx-number var(--ms-number) calc(var(--ms-numbersAt) + var(--i) * var(--ms-numbers))
+        var(--ease-settle) backwards;
+    }
+
+    .opening:not(.bare) > :not(.tb-board, .hud-room, .hud-fx) {
+      animation: fx-fade var(--ms-fade) var(--ease-arrive);
+    }
+
     /* dialogs: the panel comes up and settles, the picture left behind sinks away */
     .modal-backdrop {
       animation: fx-fade calc(var(--ms-fade) * var(--mo)) var(--ease-arrive);
@@ -188,27 +226,25 @@
         var(--ease-arrive) backwards;
     }
 
-    /* menu: the island puts itself together */
-    .menu .tile {
+    /* the first look at the menu: the island puts itself together */
+    .menu.first .tile {
       transform-box: fill-box;
       transform-origin: center;
-      animation: fx-tile var(--ms-tile) var(--ease-settle) backwards;
+      animation: fx-tile var(--ms-tile) calc(0.5 * var(--i) * var(--ms-tiles)) var(--ease-settle)
+        backwards;
     }
-    .menu .tile:nth-of-type(3n + 1) {
-      animation-delay: var(--ms-step);
-    }
-    .menu .tile:nth-of-type(3n + 2) {
-      animation-delay: calc(2 * var(--ms-step));
-    }
-    .menu .sail {
+    .menu.first .sail {
       animation: fx-fade var(--ms-tile) var(--ms-step) var(--ease-arrive) backwards;
     }
-    .menu .title-line,
-    .menu-form {
+    .menu.first :is(.title-line, .menu-form) {
       animation: fx-rise var(--ms-screen) var(--ease-arrive);
     }
-    #maps:not([hidden]) .choice {
-      animation: fx-fade var(--ms-fade) var(--ease-arrive);
+    /* another way to play, or the maps: that part of the sheet unrolls */
+    .unroll {
+      animation: fx-unroll var(--ms-sheet) var(--ease-arrive);
+    }
+    .actions.unroll {
+      animation-name: fx-fade;
     }
   }
 }
@@ -220,6 +256,32 @@
 @keyframes fx-fade {
   from {
     opacity: 0;
+  }
+}
+@keyframes fx-drift {
+  to {
+    translate: var(--go-drift) calc(0.5 * var(--go-drift));
+  }
+}
+@keyframes fx-wings {
+  from {
+    scale: 1 0.75;
+  }
+  to {
+    scale: 1 1.2;
+  }
+}
+/* a parchment comes down from its upper edge */
+@keyframes fx-unroll {
+  from {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--go-sheet));
+  }
+}
+@keyframes fx-number {
+  from {
+    opacity: 0;
+    scale: 1.7;
   }
 }
 @keyframes fx-leave {
@@ -267,6 +329,71 @@
 @keyframes fx-breathe {
   to {
     opacity: 0.85;
+  }
+}
+
+/*
+ * From screen to screen (screens.ts). The sea is the page itself and never stops; the island keeps its
+ * place in the player's eye, and the rest comes from where the player goes.
+ */
+:root[data-going] #app {
+  view-transition-name: screen;
+}
+@media (min-width: 701px) and (orientation: landscape) {
+  :root[data-going] :is(.hero, .tb-board) > .island {
+    view-transition-name: isle;
+  }
+}
+:root[data-going] :is(.ui-ship-red, .loading img) {
+  view-transition-name: ship;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: calc(var(--ms-screen) * var(--mo));
+  animation-timing-function: var(--ease-glide);
+}
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: inherit;
+  animation-timing-function: var(--ease-glide);
+}
+::view-transition-old(isle),
+::view-transition-new(isle) {
+  block-size: 100%;
+  object-fit: contain;
+}
+:root[data-going='in']::view-transition-old(screen),
+:root[data-going='out']::view-transition-new(screen) {
+  --near: 1.06;
+}
+:root[data-going='in']::view-transition-new(screen),
+:root[data-going='out']::view-transition-old(screen) {
+  --near: 0.95;
+}
+:root::view-transition-old(screen) {
+  animation-name: fx-go;
+}
+:root::view-transition-new(screen) {
+  animation-name: fx-come;
+}
+@keyframes fx-go {
+  to {
+    opacity: 0;
+    scale: var(--near);
+  }
+}
+@keyframes fx-come {
+  from {
+    opacity: 0;
+    scale: var(--near);
   }
 }
 

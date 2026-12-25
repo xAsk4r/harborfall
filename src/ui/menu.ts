@@ -9,6 +9,7 @@ import { MAP_IDS, mapPreview } from './mapPreview';
 import { MENU_ISLAND, MENU_PIECES } from './menuIsland';
 import type { Settings } from './model';
 import { options, seal, toggle, tools } from './parts';
+import { sky } from './sea';
 import { seatName, tableGuide } from './table/words';
 
 import './menu.css';
@@ -177,6 +178,7 @@ function hero(): HTMLElement {
     ship('ui-ship-red'),
     ship('ui-ship-blue'),
     ship('ui-ship-yellow'),
+    sky(),
   );
 }
 
@@ -188,6 +190,9 @@ export const loadingScreen = (): HTMLElement =>
     h('img', { attrs: { src: ART_IMAGES['ui-ship-red'], alt: '' } }),
     h('p', { text: t('menu.loading') }),
   );
+
+/** The menu greets only once; whoever comes back to it is brought there by `goTo`. */
+let greeted = false;
 
 /** Main menu. Static HTML only, so the first paint never waits for the game code. */
 export function showMenu(host: HTMLElement, m: MenuModel): () => void {
@@ -316,13 +321,22 @@ export function showMenu(host: HTMLElement, m: MenuModel): () => void {
     saved ? t('table.turn', { name: saved.current }) : '',
   );
 
+  /** A part of the sheet comes and goes; it unrolls when the player asked for it. */
+  const unroll = (on: boolean, ...parts: readonly HTMLElement[]) => {
+    for (const e of parts) {
+      e.classList.toggle('unroll', on && (e.hidden ? drawn : e.classList.contains('unroll')));
+      e.hidden = !on;
+    }
+  };
+  let drawn = false;
+
   /** Shows the options of the chosen way to play; the choices of the other one are kept. */
   const show = () => {
     const table = isTable();
     root.dataset['play'] = table ? 'table' : 'bots';
-    for (const e of [forBots, botActions]) e.hidden = table;
-    for (const e of [names.el, tableActions]) e.hidden = !table;
-    maps.el.hidden = !sea.input.checked;
+    unroll(!table, forBots, botActions);
+    unroll(table, names.el, tableActions);
+    unroll(sea.input.checked, maps.el);
     maps.setMode(mode.value());
     // the points to win depend on the map at sea, so the mode texts drop them there
     for (const v of MODES) {
@@ -411,7 +425,10 @@ export function showMenu(host: HTMLElement, m: MenuModel): () => void {
         }).show(),
     }),
   );
+  root.classList.toggle('first', !greeted);
+  greeted = true;
   show();
+  drawn = true;
   host.replaceChildren(root);
   return () => root.remove();
 }
