@@ -1,0 +1,515 @@
+/*
+ * Materials and shared pieces of both modes. Parchment is read, timber is pressed, brass is the one
+ * next step or what is selected, and a seat's colour is a player. No screen positions here.
+ */
+
+/* parchment that floats on the sea */
+.panel {
+  color: var(--ink);
+  background: var(--float);
+  border: 1.5px solid var(--float-edge);
+  border-radius: var(--r12);
+  box-shadow: var(--depth-1);
+}
+/* a sheet that lies on the map is solid: numbers must not show through the text */
+.panel.solid {
+  background: var(--float-full) url(../assets/art/ui-paper.webp);
+}
+
+/* timber */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s8);
+  min-block-size: 48px;
+  min-inline-size: 44px;
+  padding: 6px var(--s16);
+  font: 700 var(--fs-strong) / 1.3 var(--text);
+  text-align: center;
+  color: var(--cream);
+  background: var(--timber) url(../assets/art/ui-planks.webp) 30% 8px / 700px;
+  border: 2px solid var(--timber-d);
+  border-radius: 9px;
+  box-shadow:
+    inset 0 2px 0 var(--timber-lit),
+    inset 0 -4px 0 var(--timber-low),
+    var(--depth-2);
+  text-shadow: 0 1px 0 var(--timber-text);
+  cursor: pointer;
+}
+.btn:hover {
+  filter: brightness(1.12);
+}
+.btn:active {
+  transform: translateY(2px);
+}
+.btn.small {
+  min-block-size: 44px;
+  padding: 4px var(--s12);
+  font-size: var(--fs-body);
+}
+.btn.big {
+  inline-size: 100%;
+}
+.btn.wide {
+  display: flex;
+  inline-size: 100%;
+  justify-content: flex-start;
+  margin-block: var(--s8);
+  text-align: start;
+}
+.icon-btn {
+  inline-size: 48px;
+  flex: none;
+  padding: 0;
+  font-size: 19px;
+}
+.icon-btn.small {
+  inline-size: 44px;
+}
+/* brass */
+.btn.primary {
+  font: 400 24px/1.2 var(--display);
+  color: var(--brass-ink);
+  background: linear-gradient(174deg, var(--brass-hi), var(--brass) 46%, var(--brass-lo));
+  box-shadow:
+    inset 0 2px 0 var(--brass-lit),
+    inset 0 -4px 0 var(--brass-d),
+    var(--depth-2);
+  text-shadow: 0 1px 0 var(--brass-lit);
+}
+.btn.primary.big,
+.btn.primary.main {
+  min-block-size: 60px;
+  font-size: var(--fs-primary);
+}
+.btn.on,
+.btn[aria-expanded='true'],
+.btn[aria-pressed='true'] {
+  color: var(--ink);
+  background: linear-gradient(174deg, var(--brass-hi), var(--brass));
+  text-shadow: none;
+}
+.btn[aria-disabled='true'],
+.btn:disabled {
+  filter: saturate(0.35) brightness(0.86);
+  box-shadow: inset 0 0 0 1px var(--timber-lit);
+  cursor: default;
+}
+.btn[aria-disabled='true']:active,
+.btn:disabled:active {
+  transform: none;
+}
+
+.ico {
+  inline-size: 1.25em;
+  block-size: 1.25em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.util {
+  display: flex;
+  gap: var(--s8);
+}
+
+/* players */
+.seal {
+  display: block;
+  inline-size: var(--seal, 40px);
+  block-size: var(--seal, 40px);
+  flex: none;
+}
+.seal-disc {
+  fill: var(--c);
+}
+.seal-cloth path {
+  fill: none;
+  stroke: var(--l);
+  stroke-width: 2.4;
+  opacity: 0.75;
+}
+.seal-rim {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.seal-mark {
+  fill: var(--mark);
+  stroke: var(--ink);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+.seal[data-seat='0'] {
+  --c: var(--seat-0);
+  --l: var(--seat-0-l);
+}
+.seal[data-seat='1'] {
+  --c: var(--seat-1);
+  --l: var(--seat-1-l);
+}
+.seal[data-seat='2'] {
+  --c: var(--seat-2);
+  --l: var(--seat-2-l);
+}
+.seal[data-seat='3'] {
+  --c: var(--seat-3);
+  --l: var(--seat-3-l);
+}
+.seal[data-seat='4'] {
+  --c: var(--seat-4);
+  --l: var(--seat-4-l);
+}
+.seal[data-seat='5'] {
+  --c: var(--seat-5);
+  --l: var(--seat-5-l);
+}
+.stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--fs-body);
+}
+
+/* goods and prices */
+.goods {
+  display: block;
+  inline-size: 1.45em;
+  block-size: 1.45em;
+}
+.price {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.need {
+  display: inline-flex;
+  align-items: center;
+}
+.lack .goods {
+  opacity: 0.42;
+  filter: grayscale(1);
+}
+
+/* city tracks */
+.commerce {
+  --t: var(--commerce);
+  --td: var(--commerce-d);
+  --tl: var(--commerce-l);
+}
+.council {
+  --t: var(--council);
+  --td: var(--council-d);
+  --tl: var(--council-l);
+}
+.academy {
+  --t: var(--academy);
+  --td: var(--academy-d);
+  --tl: var(--academy-l);
+}
+.track-name {
+  color: var(--td);
+}
+.track-pic {
+  inline-size: 40px;
+  block-size: 40px;
+  flex: none;
+  overflow: hidden;
+  background: var(--t);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.track-pic img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  transform: scale(1.12);
+}
+.levels {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.levels i {
+  inline-size: 11px;
+  block-size: 11px;
+  background: transparent;
+  border: 1.6px solid var(--ink);
+  border-radius: 50%;
+}
+.levels i.on {
+  background: var(--t);
+}
+.levels i.cap {
+  border-radius: 2px;
+  transform: rotate(45deg) scale(0.92);
+}
+
+/* dice */
+.dice {
+  display: flex;
+  gap: var(--s8);
+}
+.die {
+  position: relative;
+  display: block;
+  inline-size: var(--die, 46px);
+  block-size: var(--die, 46px);
+  flex: none;
+}
+.die-side {
+  fill: var(--die-edge);
+  stroke: var(--ink);
+  stroke-width: 2.6;
+}
+.die-top {
+  fill: var(--die-face);
+  stroke: var(--ink);
+  stroke-width: 2.6;
+}
+.die-pip {
+  fill: var(--ink);
+}
+.red .die-side {
+  fill: var(--die-red-edge);
+}
+.red .die-top {
+  fill: var(--die-red);
+}
+.red .die-pip {
+  fill: var(--mark);
+}
+.die.event svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.die.event img {
+  position: absolute;
+  inset: 9% 15% 20%;
+  inline-size: 70%;
+  block-size: 68%;
+  object-fit: contain;
+}
+.gate {
+  fill: var(--t);
+}
+
+/* the raiders */
+.raid-track {
+  display: grid;
+  gap: var(--s8);
+  justify-items: center;
+}
+.scene {
+  position: relative;
+  inline-size: 100%;
+  overflow: hidden;
+  border-radius: var(--r8);
+}
+.scene img:first-child {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.scene .longship {
+  position: absolute;
+  inline-size: 17%;
+  transform: translate(-50%, -62%);
+}
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  inline-size: 14px;
+  block-size: 14px;
+  background: var(--step);
+  border: 1.8px solid var(--ink);
+  border-radius: 50%;
+}
+.steps li:last-child {
+  border-color: var(--bad);
+  box-shadow: inset 0 0 0 2px var(--bad);
+}
+.steps li.past {
+  background: var(--ink);
+}
+.steps li.now {
+  inline-size: 34px;
+  block-size: 30px;
+  background: url(../assets/art/longship.webp) center / contain no-repeat;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* controls */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.stepper .sval {
+  min-inline-size: 1.5em;
+  font: 400 26px/1 var(--display);
+  text-align: center;
+}
+.stepper .icon-btn {
+  min-block-size: 44px;
+  inline-size: 44px;
+}
+.stepper .goods {
+  inline-size: 30px;
+  block-size: 30px;
+}
+.stepper .sname {
+  flex: 1;
+  font-weight: 700;
+}
+fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+legend,
+.lbl {
+  padding: 0 0 var(--s4);
+  font: 700 var(--fs-strong) / 1.4 var(--text);
+}
+/* the real control stays for the keyboard and for screen readers; the label shows its state */
+.choice input,
+.segment input,
+.switch input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.choices {
+  display: grid;
+  gap: var(--s8);
+}
+.segments .choices {
+  display: flex;
+}
+.choice,
+.segment,
+.switch {
+  position: relative;
+  cursor: pointer;
+}
+.choice,
+.segment {
+  min-block-size: 44px;
+  background: var(--veil);
+  border: 2px solid var(--paper-line);
+  border-radius: 7px;
+}
+.choice {
+  display: grid;
+  align-content: center;
+  padding: var(--s8) var(--s12);
+}
+.choice small,
+.switch small {
+  font: 500 var(--fs-small) / 1.4 var(--text);
+  color: var(--ink-soft);
+}
+.segment {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 2px var(--s8);
+}
+.choice:has(input:checked),
+.segment:has(input:checked) {
+  background: linear-gradient(174deg, var(--brass-hi), var(--brass));
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--brass-lit);
+}
+.choice:has(input:checked) small {
+  color: var(--ink);
+}
+.switch {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--s12);
+  align-items: center;
+  min-block-size: 48px;
+}
+.switch small {
+  grid-column: 2;
+}
+.switch .knob {
+  display: grid;
+  grid-row: 1 / span 2;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  font-size: 18px;
+  color: transparent;
+  background: var(--paper-hi);
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+}
+.switch input:checked + .knob {
+  color: var(--ink);
+  background: var(--brass);
+}
+.field {
+  min-block-size: 44px;
+  min-inline-size: 0;
+  padding: var(--s8) var(--s12);
+  font: 500 18px/1.3 var(--text);
+  color: var(--ink);
+  background: var(--paper-hi);
+  border: 2px solid var(--paper-line);
+  border-radius: var(--r8);
+}
+.hint {
+  margin: 0;
+  font: 500 var(--fs-small) / 1.5 var(--text);
+  color: var(--ink-soft);
+}
+
+/* 6 and 9 trade places when read from the other side; the line says which way is down */
+.same {
+  text-decoration: underline;
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.12em;
+}
+
+/* two rings: the cream one shows on timber and sea, the blue one on parchment and brass */
+.btn:focus-visible,
+.choice:has(input:focus-visible),
+.segment:has(input:focus-visible),
+.switch:has(input:focus-visible),
+.field:focus-visible {
+  outline: 3px solid transparent;
+  box-shadow:
+    0 0 0 3px var(--cream),
+    0 0 0 6px var(--focus);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn {
+    transition:
+      transform 0.12s,
+      filter 0.12s;
+  }
+}
