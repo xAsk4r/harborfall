@@ -264,3 +264,25 @@ test('a table stays playable with every image blocked', async ({ page }) => {
   expect(blocked).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+test('every kind of table, from two to six players, takes a turn', async ({ browser }) => {
+  test.setTimeout(240_000);
+  for (const mode of ['base', 'expansion'] as const)
+    for (const islands of [false, true])
+      for (const seats of [2, 3, 4, 5, 6]) {
+        const page = await browser.newPage();
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        await resume(page, played({ seats, mode, islands }, 6, 'roll'), '/?dev=1&still=1');
+        const kind = `${seats} ${mode} ${islands ? 'islands' : ''}`;
+        await expect(page.locator('.place'), kind).toHaveCount(seats);
+        const turn = (await tableOf(page)).state.turnNumber;
+        await act(page, 'tb-roll').click();
+        await settle(page, false);
+        await act(page, 'tb-next').click();
+        await ready(page);
+        expect((await tableOf(page)).state.turnNumber, kind).toBe(turn + 1);
+        expect(errors, kind).toEqual([]);
+        await page.close();
+      }
+});
