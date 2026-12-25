@@ -210,6 +210,13 @@ describe('cards at a table', () => {
     );
   });
 
+  it('offers no development card in cities and knights', () => {
+    const s = ready();
+    for (const phase of ['roll', 'main'] as const)
+      for (const type of ['play_knight', 'play_road_building'])
+        expect(legalTypes({ ...s, phase }, 0).has(type)).toBe(false);
+  });
+
   it('allows one development card per turn, by hand or on the map', () => {
     const s = must(started({ seats: 2 }), { type: 'play_by_hand', player: 0, card: 'monopoly' });
     expect(guideCard(s.state, 0, 'knight', [])).toBeNull();

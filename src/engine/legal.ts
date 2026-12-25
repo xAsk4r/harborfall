@@ -136,7 +136,8 @@ function simpleOffers(has: Hand, wantsFrom: Hand | null): [Hand, Hand][] {
 
 function devPlays(state: GameState, player: PlayerId, kinds: readonly DevCard[]): Action[] {
   const me = pstate(state, player);
-  if (state.devPlayed) return [];
+  // cities and knights has no development cards
+  if (state.devPlayed || state.exp !== undefined) return [];
   const out: Action[] = [];
   for (const kind of kinds) {
     if (state.table === undefined && !me.devCards.includes(kind)) continue;
