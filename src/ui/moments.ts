@@ -104,6 +104,9 @@ export class Moments {
     // beside the panel, on the side where the board is
     const left = at.x < window.innerWidth / 2;
     this.attend(stand(el, { x: at.x + (left ? 1 : -1) * GO.toss, y: at.y }));
+    // a panel at the edge of the screen: the whole card still has to be on it
+    const half = el.offsetHeight * 0.75 + 8;
+    el.style.top = `${Math.max(half, Math.min(at.y, window.innerHeight - half))}px`;
     turnOver(face);
     this.run(
       el,

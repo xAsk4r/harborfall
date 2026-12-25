@@ -428,9 +428,10 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     if (running) return;
     running = true;
     try {
-      while (!stopped && !over() && !humanToAct()) {
+      for (;;) {
+        // waits first: the game may be another one by the time the board has come to rest
         await pending;
-        if (stopped) break;
+        if (stopped || over() || humanToAct()) break;
         await sleep(botPause());
         if (stopped || over() || humanToAct()) continue;
         const actor = nextActor(state);
@@ -444,7 +445,6 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         );
         commit(keepOffer(d.action, state.current, human));
       }
-      await pending;
     } finally {
       running = false;
       refresh();
