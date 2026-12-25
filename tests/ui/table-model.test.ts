@@ -5,10 +5,14 @@ import {
   canDropBoon,
   toggleDev,
   eligible,
+  endTable,
   newTable,
   nextTurn,
   parseTable,
+  resumeTable,
   roll,
+  setSeat,
+  standings,
 } from '../../src/ui/table/model';
 
 const rng = (seed: number) => () => {
@@ -157,5 +161,86 @@ describe('tabletop last roll', () => {
     const next = nextTurn(first);
     expect(next.seats[0]?.last).toBe(total);
     expect(next.seats[1]?.last).toBeUndefined();
+  });
+});
+
+describe('closing the session', () => {
+  const played = () => {
+    let t = newTable(['a', 'b', 'c', 'd'], 'base', rng(3));
+    [7, 10, 7, 4].forEach((vp, i) => (t = setSeat(t, i, { vp })));
+    return t;
+  };
+
+  it('ranks by the points players entered, and equal points share a place', () => {
+    expect(standings(played())).toEqual([
+      { seat: 1, place: 1 },
+      { seat: 0, place: 2 },
+      { seat: 2, place: 2 },
+      { seat: 3, place: 4 },
+    ]);
+  });
+
+  it('puts the player who declared the win first, whatever the entered points say', () => {
+    const t = endTable(played(), 2);
+    expect(t.closing).toEqual({ winner: 2 });
+    expect(standings(t).map((s) => [s.seat, s.place])).toEqual([
+      [2, 1],
+      [1, 2],
+      [0, 3],
+      [3, 4],
+    ]);
+  });
+
+  it('ends without a winner on request, and play can go on from there', () => {
+    const t = played();
+    expect(endTable(t, null).closing).toEqual({ winner: null });
+    expect(resumeTable(endTable(t, null))).toEqual(t);
+  });
+
+  it('survives a reload', () => {
+    const t = { ...endTable(played(), 1), around: true };
+    expect(parseTable(JSON.stringify(t))).toEqual(t);
+  });
+});
+
+describe('cards from a gate', () => {
+  it('remembers who received one until the next turn', () => {
+    let t = newTable(['a', 'b', 'c'], 'expansion', rng(5));
+    t = setSeat(t, 1, { levels: { commerce: 5, council: 5, academy: 5 } });
+    for (let i = 0; i < 60; i++) {
+      t = roll(t, rng(i + 1));
+      const gate = t.dice?.event !== 'sail';
+      expect(t.got ?? []).toEqual(gate && (t.dice?.a ?? 9) <= 6 ? [1] : []);
+      t = nextTurn(t);
+      expect(t.got).toBeUndefined();
+    }
+  });
+});
+
+describe('stored tables', () => {
+  const stored = (change: object): string =>
+    JSON.stringify({ ...newTable(['a', 'b'], 'base', rng(1)), ...change });
+
+  it('still opens a table saved before the closing screen existed', () => {
+    const old = newTable(['a', 'b', 'c'], 'expansion', rng(1));
+    expect(parseTable(JSON.stringify(old))).toEqual(old);
+  });
+
+  it('drops a damaged extra instead of losing the whole session', () => {
+    for (const bad of [
+      { closing: 5 },
+      { closing: { winner: 9 } },
+      { closing: { winner: 'a' } },
+      { around: 'yes' },
+      { got: 'x' },
+      { got: [7] },
+    ]) {
+      const t = parseTable(stored(bad));
+      expect(t, JSON.stringify(bad)).toEqual(JSON.parse(stored({})));
+    }
+  });
+
+  it('refuses a table whose current player does not exist', () => {
+    expect(parseTable(stored({ current: 5 }))).toBeNull();
   });
 });

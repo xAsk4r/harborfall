@@ -50,7 +50,14 @@ export class Modal {
 
   constructor(
     title: string,
-    private readonly opts: { closable?: boolean; onClose?: () => void; cls?: string } = {},
+    private readonly opts: {
+      closable?: boolean;
+      onClose?: () => void;
+      cls?: string;
+      /** A picture before the title, such as the seal of a player. */
+      lead?: Node;
+      style?: Readonly<Record<string, string>>;
+    } = {},
   ) {
     const id = `modal-title-${counter++}`;
     this.titleEl = h('h2', { cls: 'modal-title', text: title, attrs: { id } });
@@ -59,10 +66,12 @@ export class Modal {
       {
         cls: `modal panel solid ${opts.cls ?? ''}`.trim(),
         attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': id },
+        style: opts.style ?? {},
       },
       h(
         'header',
         { cls: 'modal-head' },
+        opts.lead,
         this.titleEl,
         opts.closable
           ? iconButton('close', t('dlg.close'), () => this.close(), { cls: 'small modal-x' })

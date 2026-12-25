@@ -64,6 +64,12 @@ export interface Table {
   readonly raiders: number;
   readonly devDeck: readonly DevCard[];
   readonly boonDecks: Readonly<Record<Track, readonly BoonId[]>>;
+  /** Seats that received a card from this turn's gate. */
+  readonly got?: readonly number[];
+  /** The closing screen is open; the winner is whoever declared it, or null when nobody did. */
+  readonly closing?: { readonly winner: number | null };
+  /** Every second player sits across the table and reads upside down. */
+  readonly around?: boolean;
 }
 
 export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
@@ -361,19 +367,81 @@ export function roll(t: Table, rng: Rng): Table {
   const event = face <= 3 ? 'sail' : (TRACKS[face - 4] as Track);
   let next: Table = { ...rolled, dice: { a, b, event } };
   if (event === 'sail') next = { ...next, raiders: t.raiders >= RAID_AT ? 1 : t.raiders + 1 };
-  else for (const i of eligible(next, event, a)) next = drawBoon(next, i, event);
+  else {
+    const got: number[] = [];
+    for (const i of eligible(next, event, a)) {
+      const drawn = drawBoon(next, i, event);
+      if (drawn !== next) got.push(i);
+      next = drawn;
+    }
+    if (got.length > 0) next = { ...next, got };
+  }
   return next;
 }
 
-export const nextTurn = (t: Table): Table => ({
+/** Leaves keys out; a stored table must not hold `undefined`. */
+function without<T extends object, K extends keyof T>(x: T, ...keys: readonly K[]): Omit<T, K> {
+  return Object.fromEntries(
+    Object.entries(x).filter(([k]) => !(keys as readonly string[]).includes(k)),
+  ) as Omit<T, K>;
+}
+
+export function nextTurn(t: Table): Table {
+  return {
+    ...without(t, 'got'),
+    current: (t.current + 1) % t.seats.length,
+    turn: t.turn + 1,
+    dice: null,
+    raiders: t.raiders >= RAID_AT ? 0 : t.raiders,
+  };
+}
+
+/** Opens the closing screen. The device cannot see a win, so it only repeats who declared it. */
+export const endTable = (t: Table, winner: number | null): Table => ({
   ...t,
-  current: (t.current + 1) % t.seats.length,
-  turn: t.turn + 1,
-  dice: null,
-  raiders: t.raiders >= RAID_AT ? 0 : t.raiders,
+  closing: { winner },
 });
 
+export const resumeTable = (t: Table): Table => without(t, 'closing');
+
+/** Everyone on one side of the device, or every second player across the table. */
+export const arrange = (t: Table, around: boolean): Table =>
+  around ? { ...t, around } : without(t, 'around');
+
+export interface Place {
+  readonly seat: number;
+  /** Equal points share a place. */
+  readonly place: number;
+}
+
+/** From the first place down, by the points players entered; a declared winner comes first. */
+export function standings(t: Table): Place[] {
+  const winner = t.closing?.winner ?? null;
+  const above = (a: number, b: number): boolean =>
+    a === winner || (b !== winner && (t.seats[a]?.vp ?? 0) > (t.seats[b]?.vp ?? 0));
+  const seats = t.seats.map((_, i) => i);
+  return seats
+    .map((seat) => ({
+      seat,
+      place: 1 + seats.filter((o) => o !== seat && above(o, seat)).length,
+    }))
+    .sort((a, b) => a.place - b.place || a.seat - b.seat);
+}
+
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null;
+
+/** What later versions added. A damaged extra is dropped: the cards in the table are worth more. */
+function extras(x: Readonly<Record<string, unknown>>, seats: number) {
+  const isSeat = (i: unknown): i is number =>
+    typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < seats;
+  const { closing, got, around } = x;
+  const winner = isObj(closing) ? closing['winner'] : undefined;
+  return {
+    ...(winner === null || isSeat(winner) ? { closing: { winner } } : {}),
+    ...(Array.isArray(got) && got.length > 0 && got.every(isSeat) ? { got } : {}),
+    ...(around === true ? { around } : {}),
+  };
+}
 
 /** A stored table, or null when it is not one. */
 export function parseTable(json: string): Table | null {
@@ -387,8 +455,10 @@ export function parseTable(json: string): Table | null {
     );
     if (!whole || !isObj(board) || !Array.isArray(board['hexes']) || !Array.isArray(dev))
       return null;
-    if (!isObj(boonDecks) || typeof x['current'] !== 'number') return null;
-    return x as unknown as Table;
+    const current = x['current'];
+    if (!isObj(boonDecks) || typeof current !== 'number' || !(current in seats)) return null;
+    const known = without(x, 'closing', 'got', 'around');
+    return { ...known, ...extras(x, seats.length) } as unknown as Table;
   } catch {
     return null;
   }

@@ -1,6 +1,6 @@
-import { COMBINED_VP_BONUS, PLAYER_IDS, SEA_MAPS } from '../engine';
+import { COMBINED_VP_BONUS, SEA_MAPS } from '../engine';
 import { ART_IMAGES } from '../render/artManifest';
-import { confirmDialog, guideDialog, settingsDialog, tutorialDialog } from './dialogs';
+import { confirmDialog, settingsDialog, tutorialDialog } from './dialogs';
 import { button, h } from './dom';
 import { expansionTutorial } from './expansion';
 import { mapDesc, mapName, t } from './i18n';
@@ -9,6 +9,7 @@ import { MAP_IDS, mapPreview } from './mapPreview';
 import { MENU_ISLAND, MENU_PIECES } from './menuIsland';
 import type { Settings } from './model';
 import { options, seal, toggle, tools } from './parts';
+import { seatName, tableGuide } from './table/words';
 
 import './menu.css';
 
@@ -61,25 +62,6 @@ export interface MenuModel {
   onSettings(next: Settings): void;
   onReload(): void;
 }
-
-/** The seat's own name in table mode, until its player types one. */
-export const seatName = (i: number): string =>
-  i < PLAYER_IDS.length
-    ? t(`player.${PLAYER_IDS[i] as 0}`)
-    : t(`table.player${i}` as 'table.player4');
-
-/** The pages that explain table mode, for the menu and for the table itself. */
-export const tableGuide = (mode: Mode, onDone: () => void) =>
-  guideDialog(
-    t('table.title'),
-    [
-      t('table.intro'),
-      t('guide.table.turn'),
-      t(mode === 'expansion' ? 'guide.table.levels' : 'guide.table.cards'),
-      t('guide.table.end'),
-    ],
-    onDone,
-  );
 
 /** The three painted maps, with the points each one is won at. */
 function mapPicker(current: string | undefined) {
@@ -214,7 +196,8 @@ export function showMenu(host: HTMLElement, m: MenuModel): () => void {
     name: 'play',
     legend: t('menu.play'),
     values: PLAYS,
-    value: m.prefs.play ?? 'bots',
+    // a session that waits on this device shows itself, unless a game against bots waits too
+    value: m.prefs.play ?? (typeof m.table === 'object' && !m.saved ? 'table' : 'bots'),
     label: (v) => t(v === 'bots' ? 'menu.vsBots' : 'table.title'),
     kind: 'segment',
     onChange: () => show(),
@@ -279,7 +262,7 @@ export function showMenu(host: HTMLElement, m: MenuModel): () => void {
     mode: mode.value(),
     levels: levels.value(),
     ...(sea.input.checked ? { map: maps.value() } : {}),
-    play: play.value(),
+    ...(isTable() ? { play: 'table' as const } : {}),
   });
   const startTable = () =>
     m.onNewTable({ names: names.value(), mode: mode.value(), islands: sea.input.checked }, prefs());

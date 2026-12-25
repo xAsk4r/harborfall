@@ -516,3 +516,39 @@ legend,
       filter 0.12s;
   }
 }
+
+/* a line that says something for a moment */
+.toast {
+  position: fixed;
+  inset-block-start: 14px;
+  inset-inline: 0;
+  z-index: 60;
+  display: flex;
+  gap: var(--s8);
+  align-items: center;
+  inline-size: fit-content;
+  max-inline-size: min(460px, calc(100% - 24px));
+  margin: 0 auto;
+  padding: 10px var(--s16);
+  font-weight: 700;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+.toast.show {
+  opacity: 1;
+  visibility: visible;
+}
+.toast.bad {
+  border: 2px solid var(--bad);
+}
+.toast.bad .ico {
+  color: var(--bad);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    transition:
+      opacity 0.15s,
+      visibility 0.15s;
+  }
+}

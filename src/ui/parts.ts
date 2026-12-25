@@ -174,13 +174,17 @@ export const trackPicture = (k: Track): HTMLElement =>
 
 /** Five discs; the fourth is turned, because it brings the capital. */
 export function levels(n: number, k: Track): HTMLElement {
-  return h(
+  const el = h(
     'span',
-    { cls: `levels ${k}`, aria: t('x.level', { n }), attrs: { role: 'img' } },
-    ...[1, 2, 3, 4, 5].map((i) =>
-      h('i', { cls: `${i <= n ? 'on' : ''}${i === 4 ? ' cap' : ''}`.trim() }),
-    ),
+    { cls: `levels ${k}`, attrs: { role: 'img' } },
+    ...[1, 2, 3, 4, 5].map((i) => h('i', { cls: i === 4 ? 'cap' : '' })),
   );
+  setLevels(el, n);
+  return el;
+}
+export function setLevels(el: HTMLElement, n: number): void {
+  el.setAttribute('aria-label', t('x.level', { n }));
+  [...el.children].forEach((disc, i) => disc.classList.toggle('on', i < n));
 }
 
 export const goodsOf = (k: Track): Commodity => TRACK_COMMODITY[k];
@@ -430,6 +434,25 @@ export function toggle(o: {
     o.text ? h('small', { text: o.text, attrs: { id: `${o.id}-d` } }) : null,
   );
   return { el, input };
+}
+
+/** A line that says something for a moment: news, or why a button does nothing now. */
+export function toaster(ms = 3500): {
+  readonly el: HTMLElement;
+  say(text: string, kind?: 'error' | 'info'): void;
+} {
+  const el = h('p', { cls: 'toast panel solid', attrs: { role: 'status' } });
+  let timer = 0;
+  return {
+    el,
+    say(text, kind = 'error') {
+      el.replaceChildren(icon(kind === 'error' ? 'close' : 'flag'), h('span', { text }));
+      el.classList.toggle('bad', kind === 'error');
+      el.classList.add('show');
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => el.classList.remove('show'), ms);
+    },
+  };
 }
 
 /** The three buttons every screen of both modes has in the same corner. */

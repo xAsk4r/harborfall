@@ -28,12 +28,9 @@ const EXCEPTIONS: Readonly<Record<string, number>> = {};
 /** Not rebuilt yet: the count may only go down. Empty when Phase 2 ends. */
 const PENDING: Readonly<Record<string, number>> = {
   'src/ui/hud.css': 85,
-  'src/ui/table/table.css': 30,
   'src/render/scene.ts': 26,
   'src/ui/motion.css': 8,
   'src/render/seaLayer.ts': 8,
-  'src/ui/table/screen.ts': 6,
-  'src/ui/table/art.ts': 3,
   'src/ui/confetti.ts': 3,
   'src/ui/moments.ts': 2,
   'src/render/juice.ts': 2,

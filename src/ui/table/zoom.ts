@@ -17,6 +17,7 @@ interface Point {
 }
 
 const MAX = 4;
+const WHOLE: View = { k: 1, x: 0, y: 0 };
 const clamp = (v: number, limit: number): number => Math.min(limit, Math.max(-limit, v)) + 0;
 
 export function panBy(v: View, dx: number, dy: number, size: Size): View {
@@ -34,8 +35,12 @@ export function zoomAt(v: View, factor: number, at: Point, size: Size): View {
   return panBy({ k, x: at.x - (at.x - v.x) * r, y: at.y - (at.y - v.y) * r }, 0, 0, size);
 }
 
-/** Frames the board; `state` outlives redraws so a roll does not lose the zoom. */
-export function zoomable(board: SVGElement, state: { view: View }): HTMLElement {
+/** Frames the board; `changed` hears whether part of it may be out of sight now. */
+export function zoomable(
+  board: SVGElement,
+  changed: (zoomed: boolean) => void,
+): { readonly frame: HTMLElement; reset(): void } {
+  const state = { view: WHOLE };
   const frame = h('div', { cls: 'tb-board' });
   frame.append(board);
   const size = (): Size => ({ w: frame.clientWidth, h: frame.clientHeight });
@@ -43,12 +48,12 @@ export function zoomable(board: SVGElement, state: { view: View }): HTMLElement 
     state.view = v;
     board.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.k})`;
     frame.classList.toggle('zoomed', v.k > 1);
+    changed(v.k > 1);
   };
   const fromCentre = (p: Point): Point => {
     const r = frame.getBoundingClientRect();
     return { x: p.x - r.left - r.width / 2, y: p.y - r.top - r.height / 2 };
   };
-  apply(state.view);
   frame.addEventListener(
     'wheel',
     (e) => {
@@ -81,6 +86,7 @@ export function zoomable(board: SVGElement, state: { view: View }): HTMLElement 
   const lift = (e: PointerEvent) => held.delete(e.pointerId);
   frame.addEventListener('pointerup', lift);
   frame.addEventListener('pointercancel', lift);
-  frame.addEventListener('dblclick', () => apply({ k: 1, x: 0, y: 0 }));
-  return frame;
+  const reset = () => apply(WHOLE);
+  frame.addEventListener('dblclick', reset);
+  return { frame, reset };
 }
