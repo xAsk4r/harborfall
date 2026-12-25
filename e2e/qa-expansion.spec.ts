@@ -1,6 +1,6 @@
 // Expansion QA checklist (docs/QA.md): stages real situations and saves the screenshots it cites.
 import { expect, test, type Page } from '@playwright/test';
-import { idle, loadState, perform, startGame, type Act } from './helpers';
+import { holdScenes, idle, loadState, perform, startGame, type Act } from './helpers';
 import {
   capitalDuel,
   deckCards,
@@ -78,6 +78,7 @@ for (const face of ['sail', 'commerce', 'council', 'academy'] as const) {
 for (const defended of [true, false]) {
   test(`raider attack: ${defended ? 'defended' : 'lost'}`, async ({ page }) => {
     const ready = need(scan(SEED, (s) => s.phase === 'roll' && s.turnNumber >= 10 && raidReady(s)));
+    await holdScenes(page);
     await stage(page, raidRoll(ready, defended), false);
     await act(page, 'roll').click();
     await page.locator('#raid').waitFor();

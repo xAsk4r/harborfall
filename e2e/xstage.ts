@@ -16,6 +16,7 @@ import {
   type GameState,
   type OmenFace,
 } from '../src/engine';
+import { unhurried } from './stage';
 
 type Mut<T> = { -readonly [K in keyof T]: Mut<T[K]> };
 const clone = (s: GameState): Mut<GameState> => JSON.parse(JSON.stringify(s)) as Mut<GameState>;
@@ -25,6 +26,13 @@ export function scan(
   seed: number,
   pred: (s: GameState, legal: readonly Action[]) => boolean,
   maxSteps = 8000,
+): GameState | null {
+  return unhurried(() => scanFrom(seed, pred, maxSteps));
+}
+function scanFrom(
+  seed: number,
+  pred: (s: GameState, legal: readonly Action[]) => boolean,
+  maxSteps: number,
 ): GameState | null {
   let s = createGame({ seed, mode: 'expansion' });
   const bots = [0, 1, 2, 3].map(() => createBot('normal'));

@@ -91,6 +91,13 @@ export async function look(page: Page, name: string, o: Rules = {}): Promise<voi
       const tiny = words
         .filter((e) => parseFloat(getComputedStyle(e).fontSize) < 12)
         .map((e) => `${label(e)} ${getComputedStyle(e).fontSize}`);
+      // a button that sticks out of its sheet sideways cannot be reached by scrolling down
+      const beyond = all.flatMap((e) => {
+        const sheet = e.matches('button') ? e.closest('.modal, .panel') : null;
+        if (!sheet) return [];
+        const [r, q] = [e.getBoundingClientRect(), sheet.getBoundingClientRect()];
+        return r.left < q.left - 1 || r.right > q.right + 1 ? [label(e)] : [];
+      });
       // the label of a hidden radio or checkbox is what a finger meets
       const small = all.flatMap((e) => {
         if (!e.matches('button, a[href], summary, .choice, .segment, .switch, input.field'))
@@ -160,6 +167,7 @@ export async function look(page: Page, name: string, o: Rules = {}): Promise<voi
         [...new Set(found)].map((x) => `${what} · ${x}`);
       return [
         ...list('cut or off screen', cut),
+        ...list('beyond its sheet', beyond),
         ...list('under 12 px', tiny),
         ...list('under 44 px', small),
         ...list('faint', faint),
