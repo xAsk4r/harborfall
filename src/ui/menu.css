@@ -202,21 +202,38 @@
 }
 /* narrow or upright: title, island, options and buttons from top to bottom */
 @media (max-width: 700px), (max-width: 1100px) and (orientation: portrait) {
-  .menu .hero {
-    inset-block: 84px auto;
-    inset-inline: 0;
-    block-size: min(100vw, 60vh);
+  /* the title takes the height it needs; the island starts below it, under the options */
+  .menu {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    row-gap: 6px;
+    isolation: isolate;
   }
   .menu-side {
-    inset-inline: 0;
-    inline-size: auto;
+    display: contents;
+  }
+  .menu .hero {
+    position: relative;
+    inset: auto;
+    z-index: -1;
+    grid-area: 2 / 1;
+    block-size: min(100vw, 60vh);
+  }
+  .brand,
+  .menu-form {
+    inline-size: 100%;
     max-inline-size: 620px;
     margin-inline: auto;
-    padding: 10px 12px 14px;
+    padding-inline: 12px;
+  }
+  .brand {
+    grid-area: 1 / 1;
+    padding-block-start: 10px;
   }
   /* the longest sheet still stops below the two tools */
   .menu-form {
-    padding-block-start: 30px;
+    grid-area: 2 / 1;
+    padding-block: 36px 14px;
   }
   .brand h1 {
     font-size: 58px;

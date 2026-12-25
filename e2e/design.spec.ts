@@ -1,6 +1,6 @@
 // Every screen of both modes at the four sizes of the acceptance list: a picture in
 // docs/screenshots/design and the checks of looks.ts.
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { SIZES, look, test } from './looks';
 import { arrange, endTable, newTable, nextTurn, setSeat, type Table } from '../src/ui/table/model';
 
@@ -171,3 +171,34 @@ for (const size of SIZES) {
     });
   });
 }
+
+// between the four sizes the title has other heights, and the island has to start below it
+test('the island of the menu starts below the title', async ({ page }) => {
+  const gap = () =>
+    page.evaluate(async () => {
+      await document.fonts.ready;
+      const signs = [...document.querySelectorAll('.menu .hero svg circle')]
+        .map((c) => c.getBoundingClientRect())
+        .filter((r) => r.width > 20);
+      const line = document.querySelector('.menu .tagline')?.getBoundingClientRect();
+      return Math.min(...signs.map((r) => r.top)) - (line?.bottom ?? Infinity);
+    });
+  await page.goto('/');
+  for (const [width, height] of [
+    [320, 640],
+    [390, 844],
+    [555, 734],
+    [768, 1024],
+    [1024, 1366],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    expect.soft(await gap(), `${width}x${height}`).toBeGreaterThanOrEqual(0);
+  }
+  // a longer name of the game takes two lines on a phone
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.menu h1').evaluate((e) => {
+    e.textContent = `${e.textContent} ${e.textContent}`;
+    e.classList.replace('t1', 't2');
+  });
+  expect.soft(await gap(), 'a long title').toBeGreaterThanOrEqual(0);
+});
