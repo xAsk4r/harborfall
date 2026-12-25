@@ -38,9 +38,11 @@
 .dim {
   fill: var(--dim);
 }
+/* never painted while they are out, so a map at rest costs nothing */
 .dim:not(.on),
 .glow:not(.on) {
-  display: none;
+  visibility: hidden;
+  opacity: 0;
 }
 .glow path {
   fill: none;

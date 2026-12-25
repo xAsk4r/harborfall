@@ -271,7 +271,9 @@ export interface RaidTrack {
 export function raidTrack(): RaidTrack {
   const ship = h('img', { cls: 'longship', attrs: { src: ART_IMAGES['longship'], alt: '' } });
   const sea = h('img', { attrs: { src: ART_IMAGES['track-scene'], alt: '' } });
-  const scene = h('div', { cls: 'scene' }, sea, ship);
+  // as large as the sea itself, so its own percentages are places on the sea
+  const course = h('div', { cls: 'course' }, ship);
+  const scene = h('div', { cls: 'scene' }, sea, course);
   const steps = h('ol', { cls: 'steps' });
   for (let i = 1; i <= RAID_STEPS; i++) steps.append(h('li'));
   const el = h('div', { cls: 'raid-track', attrs: { 'aria-hidden': 'true' } }, scene, steps);
@@ -281,8 +283,7 @@ export function raidTrack(): RaidTrack {
     set(position) {
       const at = Math.min(RAID_STEPS, Math.max(0, position));
       const [x, y] = SEA_SPOTS[at] as readonly [number, number];
-      ship.style.left = `${x * 100}%`;
-      ship.style.top = `${y * 100}%`;
+      course.style.translate = `${x * 100}% ${y * 100}%`;
       el.dataset['at'] = String(at);
       [...steps.children].forEach((li, i) => {
         li.className = i + 1 < at ? 'past' : i + 1 === at ? 'now' : '';

@@ -309,22 +309,47 @@ export class Hud {
     if (m.kind === 'roll' || m.kind === 'landed') {
       // the panel must not give the result away while the dice are still in the air
       this.dice.classList.toggle('rolling', m.kind === 'roll');
+      if (m.kind === 'roll') this.moments.quiet();
       if (m.kind === 'landed') this.moments.pop(this.dice);
     } else if (m.kind === 'turn') {
       this.moments.pulse(m.player);
-      if (m.player === viewer) this.moments.banner(m.player, 'anchor', t('fx.yourTurn'));
+      if (m.player === viewer)
+        this.moments.banner({ seat: m.player, sign: 'anchor', title: t('fx.yourTurn') });
+      else this.moments.quiet();
+    } else if (m.kind === 'played') {
+      // the viewer's own card already rose out of the hand
+      if (m.player !== viewer) this.moments.played(m.player, m.card);
     } else if (m.kind === 'arrive') {
       this.moments.pulse(m.who);
-      if (m.who === viewer) this.moments.pop(this.hand.goods);
+      if (m.who === viewer) {
+        this.moments.pop(this.hand.goods);
+        this.hand.arrived();
+      }
     } else {
       const army = m.kind === 'army';
       const title = t(army ? 'hud.largest' : this.sea ? 'hud.longestRoute' : 'hud.longest');
       const who = t('fx.award', { name: playerName(m.player) });
       this.moments.pulse(m.player);
       // the ribbon lets the light run along the road first
-      this.moments.banner(m.player, army ? 'swords' : 'road', title, who, army ? null : 'card');
+      this.moments.banner({
+        seat: m.player,
+        sign: army ? 'swords' : 'road',
+        title,
+        sub: who,
+        ...(army ? {} : { wait: 'card' as const }),
+      });
       this.announce(`${title}: ${who}`);
     }
+  }
+
+  /** The dice are thrown: nothing changes until they land, but nobody can throw them twice. */
+  rolling(): void {
+    for (const b of [this.main.roll, this.main.endTurn]) explain(b, t('table.rolling'));
+  }
+
+  /** Whatever was drawn has reached the hand. */
+  arrived(): void {
+    this.hand.arrived(true);
   }
 
   // ---------- values ----------

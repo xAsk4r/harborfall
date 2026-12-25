@@ -243,6 +243,9 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   let mode: BuildMode = null;
   let pickable = new Map<string, readonly Action[]>();
   let inflight = 0;
+  /** The roll being played: the panels still show the game as it was before it. */
+  let aloft: readonly GameEvent[] | null = null;
+  let shownModel: HudModel | null = null;
   let stopped = false;
   let running = false;
   let devOn = o.dev;
@@ -295,7 +298,10 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
             ? ms.raidFast
             : ms.raid,
       ),
-    onMoment: (m) => hud.moment(m, human),
+    onMoment: (m) => {
+      hud.moment(m, human);
+      if (m.kind === 'landed' && aloft) told(aloft);
+    },
     onFocus: (f) =>
       hud.announce(
         f ? t('spot.focus', { kind: spotName(f), i: f.index, n: f.total }) : t('spot.none'),
@@ -365,10 +371,40 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       .catch(() => undefined)
       .then(() => {
         inflight -= 1;
+        const rolled = aloft !== null;
+        aloft = null;
         if (inflight === 0) refresh();
+        if (rolled) hud.arrived();
       });
-    refresh();
+    aloft = shown.some((e) => e.type === 'dice_rolled') && !renderer.reducedMotion ? shown : null;
+    if (aloft) hud.rolling();
+    else refresh();
     return null;
+  }
+
+  /**
+   * The dice lie still, so the panels tell what they show and nothing more. What the roll brought
+   * comes when the board has played it: a raid must not be decided in a corner first.
+   */
+  function told(events: readonly GameEvent[]): void {
+    if (stopped || !shownModel) return;
+    const step = events.find((e) => e.type === 'raiders_advanced');
+    const x = shownModel.x;
+    shownModel = {
+      ...shownModel,
+      dice: state.lastRoll,
+      ...(x
+        ? {
+            x: {
+              ...x,
+              omen: state.exp?.lastOmen ?? null,
+              raiders: step?.position ?? x.raiders,
+            },
+          }
+        : {}),
+    };
+    hud.update(shownModel);
+    hud.rolling();
   }
 
   function humanDo(type: 'roll_dice' | 'buy_dev_card' | 'end_turn'): void {
@@ -988,7 +1024,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   }
 
   function refresh(): void {
-    if (stopped) return;
+    if (stopped || aloft) return;
     const legal = legalNow();
     const has = (ty: Action['type']) => legal.some((a) => a.type === ty);
     if (state.phase === 'road_building' && legal.length > 0) mode = 'route';
@@ -1114,7 +1150,8 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         ),
       },
       mode,
-      log,
+      // a copy: the panels may keep this model while the log already goes on
+      log: [...log],
       dev,
       ...(view.exp ? { x: expModel(view, legal) } : {}),
       ...(isSea
@@ -1124,6 +1161,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         : {}),
       ...(view.exp || isSea ? { choice: choiceModel(legal) } : {}),
     };
+    shownModel = model;
     hud.update(model);
     refit();
     tradeDlg?.update(tradeModel(legal));

@@ -240,6 +240,9 @@ export class BoardRenderer {
     this.app.destroy(true, { children: true, texture: true });
   }
 
+  get reducedMotion(): boolean {
+    return this.tween.reduced;
+  }
   set reducedMotion(on: boolean) {
     this.tween.reduced = on;
   }

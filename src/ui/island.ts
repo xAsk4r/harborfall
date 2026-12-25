@@ -270,6 +270,7 @@ export function island(
     `--i:${(order.indexOf(h) / Math.max(1, land.length - 1)).toFixed(3)}`;
   const dims = new Map<IslandHex, SVGElement>();
   const glows = new Map<IslandHex, SVGElement>();
+  const discs = new Map<IslandHex, SVGElement>();
   const tiles = land.map((h) => {
     const dim = s('path', { class: 'dim', d: hexPath(h, R * 0.985) });
     dims.set(h, dim);
@@ -320,6 +321,7 @@ export function island(
       .map((h) => {
         const g = token(h, disc, o.underline ?? false);
         g.setAttribute('style', rank(h));
+        discs.set(h, g);
         return g;
       }),
     ...(o.pieces ? pieces(o.pieces) : []),
@@ -331,6 +333,7 @@ export function island(
         const won = total > 0 && h.token === total;
         dims.get(h)?.classList.toggle('on', total > 0 && !won);
         glows.get(h)?.classList.toggle('on', won);
+        discs.get(h)?.classList.toggle('on', won);
       }
     },
   };

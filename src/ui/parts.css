@@ -343,8 +343,14 @@
   block-size: 100%;
   object-fit: cover;
 }
+.scene .course {
+  position: absolute;
+  inset: 0;
+}
 .scene .longship {
   position: absolute;
+  left: 0;
+  top: 0;
   inline-size: 17%;
   transform: translate(-50%, -62%);
 }

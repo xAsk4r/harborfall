@@ -499,6 +499,7 @@
 
 /* the hand */
 .hud-hands {
+  position: relative;
   display: flex;
   grid-area: hand;
   gap: 14px;

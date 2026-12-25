@@ -2,20 +2,23 @@
  * Tabletop mode: the map is the screen, the players sit in one strip, and everything else is a sheet
  * that opens and closes. The screen is built once; every change afterwards only touches what differs.
  */
+import { sound } from '../../render/sound';
 import { confirmDialog, settingsDialog } from '../dialogs';
+import type { Cues } from '../cues';
 import { button, h } from '../dom';
 import { t, trackName } from '../i18n';
 import { icon, type IconId } from '../icons';
 import type { Modal } from '../modal';
 import type { Settings } from '../model';
-import { motionMs } from '../motion';
+import { Moments } from '../moments';
 import { opening } from '../openings';
 import { PanelSet } from '../panels';
-import { die, eventDie, explain, guarded, options, seal, seatVars, toaster, tools } from '../parts';
+import { explain, guarded, options, seal, seatVars, toaster, tools } from '../parts';
 import { sky } from '../sea';
 import { tableIsland } from './art';
 import { cardsDialog, type CardsDialog } from './cards';
 import { closingDialog } from './closing';
+import { diceTray } from './dice';
 import {
   RAID_AT,
   arrange,
@@ -77,6 +80,8 @@ function place(i: number, onPress: () => void) {
   );
   return {
     el,
+    score,
+    got,
     update(t_: Table, picked: boolean) {
       const s = t_.seats[i];
       if (!s) return;
@@ -112,10 +117,14 @@ const sideButton = (id: IconId, label: string, act: string): HTMLButtonElement =
 
 export function showTable(host: HTMLElement, on: TableHost): void {
   let table = on.table;
+  /** What the screen tells: it stays behind while the dice are on their way. */
+  let told = table;
+  /** The dice on their way, and whether they have come down. */
+  let flight: Cues | null = null;
+  let landed = true;
   let settings = on.settings;
   let folded = false;
   let cards: CardsDialog | null = null;
-  let timer = 0;
   const expansion = table.mode === 'expansion';
   const dialogs = new Set<Modal>();
   /** Opened dialogs are closed again when the player leaves the table. */
@@ -125,9 +134,18 @@ export function showTable(host: HTMLElement, on: TableHost): void {
   };
 
   const change = (next: Table): void => {
+    // nothing waits for dice: whatever they brought is told first
+    flight?.finish();
     table = next;
     on.save(next);
+    tell();
+  };
+  /** Shows the table as it is now, and what is new in it. */
+  const tell = (): void => {
+    const was = told;
+    told = table;
     update();
+    if (was !== told) react(was, told);
   };
   const toast = toaster();
 
@@ -185,6 +203,7 @@ export function showTable(host: HTMLElement, on: TableHost): void {
             cls: table.around && i % 2 === 1 ? 'flip' : '',
             onYes: () => {
               cards?.modal.close();
+              sound.play('win');
               change(endTable(table, i));
             },
           }),
@@ -279,9 +298,12 @@ export function showTable(host: HTMLElement, on: TableHost): void {
   const cardsButton = sideButton('cards', t('table.cards'), 'tb-reference');
   const foldButton = sideButton('expand', t('table.hidePanel'), 'tb-panel');
   foldButton.addEventListener('click', () => {
+    const was = map.place();
     folded = !folded;
     if (folded) panels.close();
     update();
+    // the island takes the room, or gives it back, in front of everyone's eyes
+    if (whole.hidden) map.glide(was);
   });
   const developLabel = t(expansion ? 'x.chartToggle' : 'table.vp');
   const developButton = sideButton('crown', developLabel, 'tb-develop');
@@ -289,10 +311,10 @@ export function showTable(host: HTMLElement, on: TableHost): void {
 
   const places = table.seats.map((_, i) => place(i, () => press(i)));
   const total = h('b', { cls: 'total', attrs: { 'aria-hidden': 'true' } });
-  const dice = h('span', { cls: 'dice', attrs: { 'aria-hidden': 'true' } });
+  const dice = diceTray(expansion);
   /** The same total, upside down for whoever sits across the table. */
   const far = h('b', { cls: 'far', attrs: { 'aria-hidden': 'true' } });
-  const result = h('div', { cls: 'result' }, total, dice);
+  const result = h('div', { cls: 'result' }, total, dice.el);
   const turn = h('b');
   const news = h('span');
   const spoken = h('span', { cls: 'sr-only' });
@@ -302,21 +324,106 @@ export function showTable(host: HTMLElement, on: TableHost): void {
     attrs: { type: 'button' },
     on: {
       click: guarded(
-        () => (table.dice === null ? throwDice() : change(nextTurn(table))),
+        () => {
+          if (table.dice === null) throwDice();
+          else change(nextTurn(table));
+        },
         () => undefined,
       ),
     },
   });
 
-  const throwDice = () => {
-    const ms = motionMs('toss') + motionMs('home');
-    if (ms > 0)
-      timer = window.setTimeout(() => {
-        timer = 0;
-        update();
-      }, ms);
-    change(roll(table, on.rng));
+  // ---------- what moves ----------
+  /** Every second player sits across the table and reads from there. */
+  const across = (seat: number): boolean => table.around === true && !folded && seat % 2 === 1;
+  const middle = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   };
+  const moments = new Moments((who) => {
+    const p = who === 'bank' ? undefined : places[who];
+    return p ? middle(p.el) : null;
+  });
+
+  const throwDice = () => {
+    moments.quiet();
+    sound.play('dice');
+    table = roll(table, on.rng);
+    on.save(table);
+    const d = table.dice;
+    const thrower = places[table.current];
+    if (d === null || !thrower) return;
+    landed = false;
+    // the bar makes room for the dice first, so they know where their home is
+    update();
+    flight = dice.toss(d, {
+      from: middle(thrower.el),
+      over: middle(map.svg),
+      far: across(table.current),
+      landed: () => {
+        landed = true;
+        update();
+        for (const n of [total, far]) moments.appear(n);
+      },
+      home: () => {
+        flight = null;
+        tell();
+      },
+    });
+    if (flight) return;
+    landed = true;
+    tell();
+  };
+
+  /** Everything new that all may see. Private cards and city levels never show up here. */
+  function react(was: Table, now: Table): void {
+    if (now.turn !== was.turn) {
+      const [a, b] = [places[was.current], places[now.current]];
+      moments.slip(turn);
+      if (a && b) moments.handOver(a.el.getBoundingClientRect(), b.el.getBoundingClientRect());
+      moments.banner({
+        seat: now.current,
+        sign: 'anchor',
+        title: t('table.turn', { name: now.seats[now.current]?.name ?? '' }),
+        wait: 'slide',
+        flip: across(now.current),
+      });
+      return;
+    }
+    now.seats.forEach((s, i) => {
+      const more = s.vp - (was.seats[i]?.vp ?? s.vp);
+      const p = places[i];
+      if (!p || more === 0) return;
+      moments.pop(p.score);
+      if (more > 0) moments.rise(middle(p.score), more, across(i));
+    });
+    if (now.dice === was.dice || now.dice === null) return;
+    // ---- the roll is home ----
+    moments.slip(news);
+    now.got?.forEach((seat, nth) => {
+      const p = places[seat];
+      if (!p) return;
+      sound.play('card');
+      p.got.classList.add('coming');
+      moments.deal(middle(dice.el), middle(p.got), nth, () => {
+        p.got.classList.remove('coming');
+        moments.appear(p.got);
+      });
+    });
+    if (now.dice.event !== 'sail') return;
+    sound.play('robber');
+    moments.appear(badge);
+    if (now.raiders < RAID_AT) return;
+    moments.banner({
+      seat: now.current,
+      sign: 'swords',
+      title: t('table.landed'),
+      sub: t('table.compare'),
+      wait: 'raidForces',
+      landfall: true,
+      flip: across(now.current),
+    });
+  }
 
   const root = h(
     'main',
@@ -365,37 +472,36 @@ export function showTable(host: HTMLElement, on: TableHost): void {
   let shown: Dice | null | undefined;
   function update(): void {
     const d = table.dice;
-    const rolling = timer !== 0;
+    const rolling = !landed;
+    /** Down, but what they mean is told when they are home. */
+    const waiting = rolling || flight !== null;
     const sum = d === null ? 0 : d.a + d.b;
     const seat = table.seats[table.current];
     if (d !== shown) {
       shown = d;
-      dice.replaceChildren(
-        ...(d === null
-          ? []
-          : [die(d.a, expansion), die(d.b), ...(d.event === null ? [] : [eventDie(d.event)])]),
-      );
+      dice.show(d);
     }
     result.classList.toggle('rolling', rolling);
-    result.hidden = d === null;
-    setNumber(total, sum);
-    setNumber(far, sum);
+    result.classList.toggle('out', d === null);
+    // the last total stays readable while it fades
+    if (d !== null) for (const n of [total, far]) setNumber(n, sum);
     far.hidden = d === null || rolling;
     // nothing gives the total away while the dice are in the air
     map.light(rolling || sum === 7 ? 0 : sum);
     turn.textContent = t('table.turn', { name: seat?.name ?? '' });
-    spoken.textContent = d === null || rolling ? '' : ` ${t('table.rolled', { n: sum })}. `;
-    news.textContent = rolling ? '' : newsOf(table);
+    spoken.textContent = d === null || waiting ? '' : ` ${t('table.rolled', { n: sum })}. `;
+    const line = waiting ? '' : newsOf(table);
+    if (news.textContent !== line) news.textContent = line;
     for (const [k, v] of Object.entries(seatVars(table.current))) status.style.setProperty(k, v);
-    badge.textContent = `${table.raiders}/${RAID_AT}`;
-    raidButton.classList.toggle('danger', table.raiders >= RAID_AT);
-    raidButton.setAttribute('aria-label', `${t('hud.raiders')}: ${sailText(table.raiders)}`);
+    badge.textContent = `${told.raiders}/${RAID_AT}`;
+    raidButton.classList.toggle('danger', told.raiders >= RAID_AT);
+    raidButton.setAttribute('aria-label', `${t('hud.raiders')}: ${sailText(told.raiders)}`);
 
     const label = t(d === null ? 'table.roll' : 'table.next');
     main.textContent = label;
     main.setAttribute('aria-label', label);
     main.dataset['act'] = d === null ? 'tb-roll' : 'tb-next';
-    explain(main, rolling ? t('table.rolling') : null);
+    explain(main, waiting ? t('table.rolling') : null);
 
     const phone = window.innerWidth <= 700;
     const foldLabel = t(folded ? 'table.showPanel' : phone ? 'table.hideTools' : 'table.hidePanel');
@@ -415,24 +521,29 @@ export function showTable(host: HTMLElement, on: TableHost): void {
         : panels.look('table-player') === 'open'
           ? player.seat
           : -1;
-    places.forEach((p, i) => p.update(table, i === picked));
-    for (const s of [raid, player, develop]) s.update(table);
+    places.forEach((p, i) => p.update(told, i === picked));
+    for (const s of [raid, player, develop]) s.update(told);
     cards?.update();
     syncClosing();
   }
 
+  // a tap anywhere hurries the dice along, as it does in a computer game
+  const hurry = () => flight?.rush();
   const onKey = (e: KeyboardEvent) => {
+    if (!e.repeat) hurry();
     if (e.key === 'Escape' && !document.querySelector('.modal-backdrop:not(.leaving)')) close();
   };
   document.addEventListener('keydown', onKey);
+  document.addEventListener('pointerdown', hurry, true);
   function destroy(): void {
-    window.clearTimeout(timer);
+    flight?.stop();
+    document.removeEventListener('pointerdown', hurry, true);
     document.removeEventListener('keydown', onKey);
     panels.destroy();
     for (const m of dialogs) m.close();
   }
 
-  host.replaceChildren(root);
+  host.replaceChildren(root, moments.root);
   update();
   if (on.fresh) opening(root, () => undefined);
 }

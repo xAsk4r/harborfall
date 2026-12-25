@@ -7,6 +7,8 @@ import { card, faceOf } from './cards';
 import { button, h, keyed } from './dom';
 import { cardName, fmtHand, t, trackName } from './i18n';
 import { Modal } from './modal';
+import { motionMs } from './motion';
+import { letGo, turnOver } from './paper';
 import type { HudModel } from './model';
 
 type SpecialId = DevCard | BoonId;
@@ -66,6 +68,9 @@ export class HandView {
   /** The whole text of the card under the pointer or the focus. */
   readonly reader = h('div', { cls: 'reader', attrs: { 'aria-hidden': 'true' } });
   private now = new Map<string, Special>();
+  /** Drawn, but still on the way: their places are open and the cards turn over when they come. */
+  private coming: HTMLElement[] = [];
+  private drawn = false;
   private byFinger = false;
   private open: Modal | null = null;
 
@@ -78,8 +83,18 @@ export class HandView {
 
   update(m: HudModel): void {
     this.updateGoods(m);
+    // whatever was on its way has come by the next change
+    this.arrived(true);
     const now = specials(m);
+    const had = this.now;
     this.now = new Map(now.map((c) => [c.key, c]));
+    const gone = [...this.cards.children].flatMap((el) =>
+      el instanceof HTMLElement &&
+      had.has(el.dataset['key'] ?? '') &&
+      !this.now.has(el.dataset['key'] ?? '')
+        ? [letGo(el)]
+        : [],
+    );
     this.cards.hidden = now.length === 0;
     this.cards.style.setProperty('--n', String(now.length));
     this.cards.setAttribute(
@@ -102,6 +117,23 @@ export class HandView {
       },
     );
     if (!this.reader.hidden && !this.now.has(this.reader.dataset['of'] ?? '')) this.hide();
+    for (const go of gone) go();
+    if (this.drawn && motionMs('flip') > 0)
+      for (const el of this.cards.children)
+        if (el instanceof HTMLElement && !had.has(el.dataset['key'] ?? '')) {
+          el.classList.add('coming');
+          this.coming.push(el);
+        }
+    this.drawn = true;
+  }
+
+  /** A card reached the hand: the first one that was awaited turns over, or `all` of them. */
+  arrived(all = false): void {
+    for (const el of this.coming.splice(0, all ? this.coming.length : 1)) {
+      el.classList.remove('coming');
+      const face = el.firstElementChild;
+      if (face instanceof HTMLElement) turnOver(face);
+    }
   }
 
   close(): void {

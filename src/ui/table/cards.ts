@@ -7,6 +7,9 @@ import { card, emptyCard } from '../cards';
 import { button, h, keyed } from '../dom';
 import { t, trackName } from '../i18n';
 import { Modal } from '../modal';
+import { sound } from '../../render/sound';
+import { curve, motionMs } from '../motion';
+import { letGo, turnOver } from '../paper';
 import { explain, goods, goodsOf, guarded, seal, seatVars } from '../parts';
 import {
   BOON_LIMIT,
@@ -85,6 +88,25 @@ export function cardsDialog(seat: number, on: CardsHost): CardsDialog {
     b.append(goods(goodsOf(k)), h('span', { text: t('table.draw', { track: trackName(k) }) }));
     return b;
   });
+  /** Card elements on show; what joins them later was drawn just now, and turns over. */
+  const known = new Set<Element>();
+  /** Changes the cards and shows it: a new one turns over, one that leaves rises out of its place. */
+  const shift = (show: () => void) => {
+    const first = known.size === 0;
+    const before = [...grid.children].map((el) => ({ el, go: letGo(el as HTMLElement) }));
+    show();
+    for (const { el, go } of before)
+      if (!el.isConnected && !el.classList.contains('empty-card')) go();
+    for (const el of grid.children) {
+      if (!first && !known.has(el) && el.matches('[data-card]')) {
+        sound.play('card');
+        turnOver(el as HTMLElement);
+      }
+      known.add(el);
+    }
+    // an empty hand is known too
+    known.add(grid);
+  };
   const showBoons = () => {
     const { boons } = of();
     held.textContent = t('x.boonCount', { n: boons.length, max: BOON_LIMIT });
@@ -153,7 +175,10 @@ export function cardsDialog(seat: number, on: CardsHost): CardsDialog {
               : press('btn small', 'tb-use', () => on.set(toggleDev(on.table(), seat, i))),
         }),
       (el, { d, i }) => {
+        // the real card goes to the table; here only its picture leaves
+        const go = known.has(el) && d.used && !el.classList.contains('used') ? letGo(el) : null;
         el.classList.toggle('used', d.used);
+        go?.();
         const use = el.querySelector<HTMLElement>('[data-act="tb-use"]');
         if (!use) return;
         use.textContent = t(d.used ? 'table.undo' : 'table.use');
@@ -163,8 +188,12 @@ export function cardsDialog(seat: number, on: CardsHost): CardsDialog {
     );
   };
 
-  const update = secret ? showDevs : showBoons;
+  const update = () => {
+    if (grid.isConnected || !secret) shift(secret ? showDevs : showBoons);
+  };
+  const panel = modal.el.querySelector<HTMLElement>('.modal') as HTMLElement;
   const reveal = () => {
+    panel.classList.toggle('secret', secret);
     modal.body.replaceChildren(
       ...(secret
         ? [h('p', { cls: 'hint', text: t('table.devRules') }), buy, grid]
@@ -184,8 +213,25 @@ export function cardsDialog(seat: number, on: CardsHost): CardsDialog {
       button(
         t('table.reveal'),
         () => {
-          reveal();
-          modal.focusFirst();
+          const half = motionMs('flip') / 2;
+          const show = () => {
+            if (!modal.isOpen) return;
+            reveal();
+            modal.focusFirst();
+          };
+          if (half === 0) return show();
+          // the cover turns away; nothing of the other side exists before it stands on its edge
+          const away = panel.animate([{ rotate: 'y 0deg' }, { rotate: 'y 90deg' }], {
+            duration: half,
+            easing: curve('leave'),
+          });
+          away.onfinish = () => {
+            show();
+            panel.animate([{ rotate: 'y -90deg' }, { rotate: 'y 0deg' }], {
+              duration: half,
+              easing: curve('arrive'),
+            });
+          };
         },
         'btn primary big',
         { attrs: { 'data-act': 'tb-reveal' } },

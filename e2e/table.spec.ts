@@ -162,9 +162,8 @@ test('a change touches the page in place, so nothing loses focus or zoom', async
   await expect(act(page, 'tb-next')).not.toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('Enter');
   await expect(act(page, 'tb-roll')).toBeFocused();
-  // only the dice are new elements
-  const fresh = await page.locator('.tb *:not([data-old])').count();
-  expect(fresh).toBe(0);
+  // only the dice are new elements, and they go with the turn
+  await expect(page.locator('.tb *:not([data-old])')).toHaveCount(0);
   await act(page, 'whole-map').click();
   expect(await view()).toContain('scale(1)');
 });

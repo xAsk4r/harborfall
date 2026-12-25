@@ -9,11 +9,14 @@ import type { Page } from '@playwright/test';
 const STEP = 20;
 
 export interface Film {
-  /** Pictures at these shares of `ms`, after `start` has set things going. */
+  /**
+   * Pictures at these shares of `ms`, after `start` has set things going. A selector is pressed inside
+   * the page, so not a single moment passes before the first picture.
+   */
   shoot(
     name: string,
     ms: number,
-    start: () => Promise<unknown>,
+    start: string | (() => Promise<unknown>),
     shares?: readonly number[],
   ): Promise<void>;
   /** Lets the page run on by itself. */
@@ -49,12 +52,23 @@ export async function film(page: Page): Promise<Film> {
   return {
     async shoot(name, ms, start, shares = [0, 0.25, 0.5, 0.75, 1]) {
       await page.clock.pauseAt(await page.evaluate(() => Date.now() + 50));
-      await start();
-      // a transition between screens needs real frames to take its two pictures
-      await page.waitForTimeout(60);
-      await hold();
+      if (typeof start === 'string')
+        await page.evaluate((selector) => {
+          document.querySelector<HTMLElement>(selector)?.click();
+          for (const a of document.getAnimations()) {
+            a.pause();
+            a.currentTime = 0;
+          }
+        }, start);
+      else {
+        await start();
+        // a transition between screens needs real frames to take its two pictures
+        await page.waitForTimeout(60);
+        await hold();
+      }
       const shots: string[] = [];
       let at = 0;
+      // what a page only starts now is held as well
       for (const s of shares) {
         await forward(ms * s - at);
         at = ms * s;

@@ -1,6 +1,7 @@
 import { h } from './dom';
 import { t } from './i18n';
 import { motionMs } from './motion';
+import { picture } from './paper';
 import { iconButton } from './parts';
 
 import './dialogs.css';
@@ -15,15 +16,10 @@ let ghost: HTMLElement | null = null;
  */
 function fadeOut(el: HTMLElement): void {
   ghost?.remove();
-  const ms = motionMs('leave');
+  // what is for one pair of eyes is covered again before it goes (`.secret` in motion.css)
+  const ms = motionMs(el.querySelector('.modal.secret') ? 'flip' : 'leave');
   if (ms === 0) return;
-  const g = el.cloneNode(true) as HTMLElement;
-  for (const e of [g, ...g.querySelectorAll<HTMLElement>('*')])
-    for (const name of ['id', 'role', 'data-act', 'data-tab', 'data-res', 'aria-label', 'name'])
-      e.removeAttribute(name);
-  g.inert = true;
-  g.setAttribute('aria-hidden', 'true');
-  g.classList.add('leaving');
+  const g = picture(el);
   g.scrollTop = el.scrollTop;
   document.body.append(g);
   ghost = g;

@@ -56,6 +56,22 @@
   --tl: var(--paper-lo);
 }
 
+/* face down: the same back in every deck */
+.card-back {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--timber) url(../assets/art/ui-planks.webp) center / 700px;
+}
+.card-back::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  background: url(../assets/art/ui-rose.webp) center / auto 58% no-repeat;
+  border: 1.5px solid var(--brass);
+  border-radius: 4px;
+}
+
 /* in the hand: a picture, a word and a count */
 .rcard {
   inline-size: var(--card-w, 60px);

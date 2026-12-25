@@ -169,11 +169,23 @@
 .place .got[hidden] {
   display: none;
 }
-.place.current {
+/* the ring of the player on turn; between two turns it travels (`.ring`, motion.css) */
+.place::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
   box-shadow:
     0 0 0 4px var(--brass),
-    0 0 0 6px var(--ink),
-    var(--depth-3);
+    0 0 0 6px var(--ink);
+  opacity: 0;
+  pointer-events: none;
+}
+.place.current::before {
+  opacity: 1;
+}
+.place.current {
+  box-shadow: var(--depth-3);
   translate: 0 calc(-1 * var(--go-lift));
 }
 .place.picked {
@@ -198,8 +210,9 @@
   align-items: center;
   gap: var(--s12);
 }
-.tb .result[hidden] {
-  display: none;
+/* its room stays, so nothing beside it jumps when a turn ends */
+.tb .result.out {
+  visibility: hidden;
 }
 .tb .total,
 .tb .far {
@@ -217,6 +230,8 @@
 .tb .dice {
   --die: 50px;
   gap: 6px;
+  min-inline-size: calc(var(--n) * (var(--die) + 6px) - 6px);
+  min-block-size: var(--die);
 }
 .tb .btn.main {
   flex: none;
@@ -247,6 +262,21 @@
 }
 .tb .rolling .total {
   visibility: hidden;
+}
+/* a die on its way: the shadow keeps to the ground while the die is in the air (dice.ts) */
+.thrown {
+  position: relative;
+  display: block;
+}
+.thrown .spin {
+  position: relative;
+  display: block;
+}
+.thrown .shade {
+  position: absolute;
+  inset: 22% -8% -14%;
+  background: radial-gradient(closest-side, var(--ink), transparent);
+  opacity: 0;
 }
 
 /* sheets: beside the side buttons, over open sea */
@@ -410,6 +440,9 @@
 .modal.tb-cards:has(.lead) {
   inline-size: min(460px, 100%);
 }
+.tb-cards .modal-body {
+  position: relative;
+}
 .tb-cards .modal-head {
   --seal: 48px;
 }
@@ -427,8 +460,13 @@
   grid-template-columns: repeat(4, 1fr);
   gap: var(--s16);
 }
-.card-grid:empty {
-  display: none;
+/* the place where the first card will lie */
+.card-grid:empty::before {
+  content: '';
+  min-block-size: 260px;
+  background: var(--slot);
+  border: 2px dashed var(--paper-line);
+  border-radius: var(--r8);
 }
 .tb-cards .card .btn {
   align-self: stretch;
@@ -505,6 +543,10 @@
   inline-size: 168px;
   block-size: 60px;
   transform: rotate(180deg);
+}
+/* towards the board, as on the near side */
+.around .odd.current {
+  translate: 0 var(--go-lift);
 }
 .around .odd ~ .odd {
   right: auto;
