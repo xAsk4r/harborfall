@@ -1,9 +1,7 @@
 // The prototype pictures, with the acceptance checks a person cannot judge by eye.
 import { readFileSync } from 'node:fs';
 import { expect, test as base, type BrowserContext } from '@playwright/test';
-import { BOONS } from '../../../src/engine';
-import { newTable } from '../../../src/ui/table/model';
-import { BOON_LINKS, DEV_LINKS } from '../prototypes/links';
+import { checkLinks } from './links-check';
 
 // one browser context per worker: the paintings are fetched once and then come from its cache
 const test = base.extend<object, { readonly shared: BrowserContext }>({
@@ -44,26 +42,10 @@ test('every colour token exists and none points at itself', () => {
   }
 });
 
-test('the pack draft gives every deck exactly its own cards', () => {
-  for (const b of BOONS)
-    expect(
-      BOON_LINKS[b.id].reduce((n, [, copies]) => n + copies, 0),
-      b.id,
-    ).toBe(b.count);
-  // one face of one colour stands for one card only, and a pack holds a single 0 of each colour
-  for (const deck of ['commerce', 'council', 'academy']) {
-    const faces = BOONS.filter((b) => b.deck === deck).flatMap((b) => BOON_LINKS[b.id]);
-    expect(new Set(faces.map(([f]) => f)).size, deck).toBe(faces.length);
-    expect(faces.every(([f, n]) => f !== '0' || n === 1)).toBe(true);
-  }
-  const red = Object.values(DEV_LINKS).flat();
-  expect(new Set(red.map(([f]) => f)).size).toBe(red.length);
-  const dev = newTable(['', ''], 'base', () => 0.5).devDeck;
-  for (const [id, faces] of Object.entries(DEV_LINKS))
-    expect(
-      faces.reduce((n, [, c]) => n + c, 0),
-      id,
-    ).toBe(dev.filter((d) => d === id).length);
+test('every card of the game has its real cards, each face standing for one card only', () => {
+  const { problems, totals } = checkLinks();
+  expect(problems).toEqual([]);
+  expect(totals).toEqual({ green: 18, blue: 18, yellow: 18, red: 25 });
 });
 
 const DESK = { name: '1366x768', width: 1366, height: 768 } as const;
