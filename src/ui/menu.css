@@ -7,7 +7,10 @@
 .menu .hero {
   position: absolute;
   inset-block: 20px;
-  inset-inline: 590px 20px;
+  inset-inline: calc(590px * var(--k)) 20px;
+}
+.menu :is(.menu-side, .util) {
+  zoom: var(--k);
 }
 .menu .hero .island {
   inline-size: 100%;
@@ -97,6 +100,12 @@
 }
 .menu .choices {
   grid-template-columns: 1fr 1fr;
+}
+/* short answers stand in one row, so the names of six players fit below */
+.menu :is([data-group^='lvl'], [data-group='tb-count']) .choices {
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-template-columns: none;
 }
 /* the two ways to play need no heading for the eye */
 .menu [data-group='play'] legend {
