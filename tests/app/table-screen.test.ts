@@ -9,6 +9,7 @@ import {
 } from '../../src/engine';
 import { fixSpots, type FixState } from '../../src/app/tableFix';
 import { lastThrow, lived, paymentOf, resultsOf, seatView } from '../../src/app/tableModel';
+import { countRolls } from '../../src/app/stats';
 
 const step = (t: TableSession, a: Action): TableSession => {
   const r = stepTable(t, a);
@@ -52,6 +53,21 @@ describe('what the table screen tells', () => {
       t = step(t, { type: 'end_turn', player: 0 });
       expect(lastThrow(t.state, lived(t.log))).toMatchObject({ dice: [a, b], by: 0, now: false });
     }
+  });
+
+  it('counts every throw for the closing screen', () => {
+    let t = played(4);
+    const thrown: number[] = [];
+    while (thrown.length < 12) {
+      const { phase, current, lastRoll } = t.state;
+      if (phase === 'main') thrown.push((lastRoll?.[0] ?? 0) + (lastRoll?.[1] ?? 0));
+      const type = phase === 'main' ? 'end_turn' : phase === 'roll' ? 'roll_dice' : null;
+      t = step(t, type ? { type, player: current } : (legal(t)[0] as Action));
+    }
+    const rolls = countRolls(lived(t.log).flatMap((e) => e.events));
+    expect(rolls).toEqual(
+      Array.from({ length: 11 }, (_, i) => thrown.filter((n) => n === i + 2).length),
+    );
   });
 
   it('reminds of the cards to pay until the piece is taken back', () => {

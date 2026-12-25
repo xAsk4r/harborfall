@@ -763,17 +763,29 @@ export function victoryDialog(m: VictoryModel, cb: { again(): void; menu(): void
       }),
     ),
   );
-  const max = Math.max(1, ...m.rolls);
-  const chart = h(
+  modal.body.append(table, h('h3', { text: t('victory.rolls') }), rollChart(m.rolls));
+  const seat = DEFAULT_THEME.players[m.winner];
+  if (seat) confetti(modal.el, [seat.color, seat.light], m.youWon ? 150 : 70);
+  modal.footer.append(
+    button(t('victory.again'), cb.again, 'btn primary', { attrs: { 'data-act': 'victory-again' } }),
+    button(t('victory.menu'), cb.menu, 'btn', { attrs: { 'data-act': 'victory-menu' } }),
+  );
+  return modal;
+}
+
+/** How often each total from 2 to 12 came. */
+export function rollChart(rolls: readonly number[]): HTMLElement {
+  const max = Math.max(1, ...rolls);
+  return h(
     'div',
     {
       cls: 'rolls',
       attrs: {
         role: 'img',
-        'aria-label': `${t('victory.rolls')}: ${m.rolls.map((n, i) => `${i + 2}: ${n}`).join(t('log.sep'))}`,
+        'aria-label': `${t('victory.rolls')}: ${rolls.map((n, i) => `${i + 2}: ${n}`).join(t('log.sep'))}`,
       },
     },
-    ...m.rolls.map((n, i) =>
+    ...rolls.map((n, i) =>
       h(
         'div',
         { cls: 'bar', style: { '--h': `${(n / max) * 100}%` }, attrs: { 'aria-hidden': 'true' } },
@@ -782,14 +794,6 @@ export function victoryDialog(m: VictoryModel, cb: { again(): void; menu(): void
       ),
     ),
   );
-  modal.body.append(table, h('h3', { text: t('victory.rolls') }), chart);
-  const seat = DEFAULT_THEME.players[m.winner];
-  if (seat) confetti(modal.el, [seat.color, seat.light], m.youWon ? 150 : 70);
-  modal.footer.append(
-    button(t('victory.again'), cb.again, 'btn primary', { attrs: { 'data-act': 'victory-again' } }),
-    button(t('victory.menu'), cb.menu, 'btn', { attrs: { 'data-act': 'victory-menu' } }),
-  );
-  return modal;
 }
 
 // ---------- guides & settings ----------

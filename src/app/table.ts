@@ -73,6 +73,7 @@ import {
   saveTableNotes,
   saveTableSession,
 } from './save';
+import { countRolls } from './stats';
 import { cardStep, cardsOf, pickOf, type CardPlay } from './tableCards';
 import { fixSpots, fixTools, type FixState } from './tableFix';
 import {
@@ -617,8 +618,9 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
       return;
     }
     if (closing || busy()) return;
+    const played = lived(table.log).flatMap((e) => e.events);
     closing = open(
-      closingDialog(model([]), winner, winner !== null && hud.across(winner), {
+      closingDialog(model([]), winner, countRolls(played), winner !== null && hud.across(winner), {
         back: () => {
           closing?.close();
           closing = null;

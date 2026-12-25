@@ -1,7 +1,7 @@
 /** The closing screen, from the points on the map and those the players added. */
 import { DEFAULT_THEME } from '../../render/theme';
 import { confetti } from '../confetti';
-import { standings } from '../dialogs';
+import { rollChart, standings } from '../dialogs';
 import { button, h } from '../dom';
 import { t } from '../i18n';
 import { Modal } from '../modal';
@@ -23,6 +23,8 @@ const tally = (s: SeatView): HTMLElement =>
 export function closingDialog(
   m: TableModel,
   winner: number | null,
+  /** How often each total from 2 to 12 was thrown. */
+  rolls: readonly number[],
   far: boolean,
   on: { back(): void; fresh(): void; menu(): void },
 ): Modal {
@@ -45,6 +47,7 @@ export function closingDialog(
         extra: tally(s),
       })),
     ),
+    ...(rolls.some((n) => n > 0) ? [h('h3', { text: t('victory.rolls') }), rollChart(rolls)] : []),
   );
   const seat = winner === null ? undefined : DEFAULT_THEME.players[winner];
   if (seat) confetti(modal.el, [seat.color, seat.light], 150);
