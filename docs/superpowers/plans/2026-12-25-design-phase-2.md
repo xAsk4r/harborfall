@@ -50,17 +50,17 @@
 
 **Produces:** `Theme.ui` (colour roles as CSS strings), `Theme.players` (6: `color, light, dark, cloth, on, pattern, emblem, name`), `Theme.type`, `Theme.space`, `Theme.corner`, `Theme.depth`; `themeVars(theme): Record<string, string>`; `themeCss(theme): string`; `GAME_SEATS = 4`.
 
-- [ ] Failing test: `themeVars(DEFAULT_THEME)` has every token of DESIGN section 3 with its exact value; six seats with six different patterns and emblems; seats 1 to 4 keep `0x3b6ea5, 0xe0a82e, 0x4c8c3b, 0xc4453b`; contrast of each `on` over its `cloth` is at least 4.5.
-- [ ] Failing test: every `var(--x)` in `src/**/*.css` and `.ts` is a theme variable, or is set somewhere in `src` (`'--x':` or `--x:`).
-- [ ] Failing test: colour literals exist only in `theme.ts`, the art files and the listed exceptions.
-- [ ] Implement, load the fonts, commit.
+- [x] Failing test: `themeVars(DEFAULT_THEME)` has every token of DESIGN section 3 with its exact value; six seats with six different patterns and emblems; seats 1 to 4 keep `0x3b6ea5, 0xe0a82e, 0x4c8c3b, 0xc4453b`; contrast of each `on` over its `cloth` is at least 4.5.
+- [x] Failing test: every `var(--x)` in `src/**/*.css` and `.ts` is a theme variable, or is set somewhere in `src` (`'--x':` or `--x:`).
+- [x] Failing test: colour literals exist only in `theme.ts`, the art files and the listed exceptions.
+- [x] Implement, load the fonts, commit.
 
 ### Task 2: Materials through the art pipeline
 
 **Files:** modify `scripts/art/build.mjs`; create `scripts/art/materials.js`; generated `src/assets/art/ui-*.webp` and `src/render/artManifest.ts`.
 
-- [ ] Port `docs/design/tools/kit.ts` into the pipeline as `ui-sea, ui-paper, ui-planks, ui-ship-red, ui-ship-blue, ui-ship-yellow, ui-beam, ui-crates, ui-rose, ui-track-*`. The prefix keeps `sea.webp` (the atlas) apart.
-- [ ] Check that no existing atlas, frame or file changed (`git diff --stat`). Commit.
+- [x] Port `docs/design/tools/kit.ts` into the pipeline as `ui-sea, ui-paper, ui-planks, ui-ship-red, ui-ship-blue, ui-ship-yellow, ui-beam, ui-crates, ui-rose, ui-track-*`. The prefix keeps `sea.webp` (the atlas) apart.
+- [x] Check that no existing atlas, frame or file changed (`git diff --stat`). Commit.
 
 ### Task 3: Shared parts
 
@@ -68,7 +68,7 @@
 
 **Produces:** `icon(id: IconId): SVGElement`, `iconButton(id, label, onClick, extra?)`, `seal(seat)`, `price(need, have?)`, `levels(n, track)`, `die(n, red?)`, `eventDie(face)`, `raidScene(pos)`, `raidSteps(pos)`, `stepper({label, value, min, max, onChange})`, `options({name, legend, items, value, onChange, kind: 'choice' | 'segment'})`, `explain(button, reason | null)` (sets `aria-disabled`, keeps focus, says why on press).
 
-- [ ] Tests, implementation, commit. Unicode glyphs (`⚔ ★ ⚙ ▲ ▼ ✕ …`) disappear from `src/ui`; a test greps for them.
+- [x] Tests, implementation, commit. Unicode glyphs (`⚔ ★ ⚙ ▲ ▼ ✕ …`) disappear from `src/ui`; a test greps for them.
 
 ### Task 4: One card component
 
@@ -76,8 +76,8 @@
 
 **Produces:** `CardFace {id, kind: 'goods' | 'dev' | 'boon', title(), text(), icon, art, tone, physical?}`; `faceOf(id): CardFace`; `card(id, {count?, size: 'hand' | 'full', foot?, press?, off?, label?})`.
 
-- [ ] Test: the registry has the 5 resources, 3 commodities, 5 development cards and every id of `BOONS`; each title and text is not empty; no face sets `physical`.
-- [ ] Implement, commit.
+- [x] Test: the registry has the 5 resources, 3 commodities, 5 development cards and every id of `BOONS`; each title and text is not empty; no face sets `physical`.
+- [x] Implement, commit.
 
 ### Task 5: One panel configuration
 
@@ -85,15 +85,15 @@
 
 **Produces:** `type Size = 'desktop' | 'tablet' | 'phone'`; `sizeOf(width): Size` (at most 700 phone, at most 1100 tablet); `PANELS: Record<PanelId, {mode, slot: Record<Size, Slot>, open: Record<Size, boolean>}>`; `place(el, id)` writes `data-slot` and follows the window size. CSS owns the coordinates of each slot.
 
-- [ ] Tests, implementation, commit. Ask the advisor before the screens.
+- [x] Tests, implementation, commit. Ask the advisor before the screens.
 
 ### Task 6: Table mode updates in place
 
 **Files:** split `src/ui/table/screen.ts` into `screen.ts` (mount once, then patch), `setup.ts`, `sheets.ts`, `closing.ts`; modify `art.ts`, `zoom.ts`, `model.ts`.
 
-- [ ] Failing test for the model: `closing?: {winner: number | null}` and `around?: boolean` are optional; a v1 save without them parses; `endTable`, `resumeTable`, `standings(table)` (ties share a place).
-- [ ] The board SVG is built once per board; `lightHexes(svg, total)` only changes classes. A 7 lights and dims nothing.
-- [ ] Commit.
+- [x] Failing test for the model: `closing?: {winner: number | null}` and `around?: boolean` are optional; a v1 save without them parses; `endTable`, `resumeTable`, `standings(table)` (ties share a place).
+- [x] The board SVG is built once per board; `lightHexes(svg, total)` only changes classes. A 7 lights and dims nothing.
+- [x] Commit.
 
 ### Task 7 (6a): Menu and setup, loading, errors
 

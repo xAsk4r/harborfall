@@ -182,19 +182,15 @@ Every pressable thing has these states:
 
 ## 9. Actions in the bot game
 
-The code can show 13 action buttons. The bottom row groups them into at most seven places:
+The old screen could show 13 action buttons. The bottom row now holds only the tiles of the game being played, in this order:
 
-| Place | Base game        | With cities and knights                        | With the sea                            |
-| ----- | ---------------- | ---------------------------------------------- | --------------------------------------- |
-| 1     | Road             | Road                                           | Road, or ship where the coast allows it |
-| 2     | Settlement       | Settlement                                     | Settlement                              |
-| 3     | City             | City                                           | City                                    |
-| 4     | Development card | Knights                                        | the same                                |
-| 5     | none             | Rampart                                        | the same                                |
-| 6     | Trade            | Trade, with commodity exchange as a tab inside | the same                                |
-| 7     | none             | none                                           | Move ship                               |
+| Game               | Tiles                                                                   |
+| ------------------ | ----------------------------------------------------------------------- |
+| Base               | Road, settlement, city, development card, trade                         |
+| Cities and knights | Road, settlement, city, knights, rampart, trade                         |
+| With the sea       | The same, with the ship after the road and "move ship" before the trade |
 
-"Discard a progress card" moves to the card itself. The primary place holds "roll", then "end turn".
+Road and ship stay two buttons, so the pressed button already says which one is meant (SPEC 17.3). The commodity exchange is a tab inside the trade dialog. "Discard a special card" is no tile: it stands beside the warning over the hand and appears only when the hand is over its limit, as the rules allow. The primary place holds "roll", then "end turn".
 
 ## 10. Layout by screen size
 
@@ -252,3 +248,16 @@ The special cards are called **«البطاقات الخارقة»** everywhere,
 | Table, costs sheet            | «عند الرمي»                                        | Heading over the reminders for 7 and the raid                 |
 | Table, costs sheet            | «كل مستوى يكلّف سلعًا بقدر رقمه»                     | Says the improvement costs in one line                        |
 | Table, settings               | «ترتيب اللاعبين»: «في جهة واحدة» or «حول الطاولة»  | The two arrangements                                          |
+
+Phase 2 needed a few more. The owner has not seen these yet; each is one line in `src/ui/i18n/ar.ts`:
+
+| Place                             | Text                                                                                                        |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Menu, first question              | «طريقة اللعب»: «ضد الخصوم» or «لعب على الطاولة»                                                             |
+| Table, the current player's cards | «أعلن الفوز», then «هل بلغ {name} نقاط الفوز في دوره؟ ستظهر شاشة الختام للجميع، ويمكن الرجوع منها.»         |
+| Table, while the dice roll        | «النرد يتدحرج…»                                                                                             |
+| Table, a player who drew a card   | «وصلته بطاقة»                                                                                               |
+| Why a button is off               | «في دورك فقط», «نفدت البطاقات», «تحتاج إلى مدينة متاحة»                                                     |
+| Table, event gate                 | «حدث {track}: ومن استحق بطاقة خارقة أُضيفت إلى بطاقاته» (it said «في شاشته»)                                 |
+| Setup of a table                  | The introduction lost its second sentence, because the things of a player no longer lie on a private screen |
+| Guide to table mode               | Four steps, `guide.table.*`                                                                                 |
