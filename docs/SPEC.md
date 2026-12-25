@@ -715,17 +715,18 @@ Friends around one screen. The device holds the map, every piece and the dice; t
 
 The device never knows a hand, so it never asks for one, never waits for one and never refuses because of one. These events exist only at a table:
 
-| Event                                        | Says                                                                                                                 |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `payment_due`                                | The price of what was just built, bought, woken or strengthened. A free road has none                                |
-| `resources_produced`, `commodities_produced` | (also in bot games) What each seat takes. No bank shortage: the piles cannot be seen                                 |
-| `land_blocked`                               | For the rolled land under the robber: who lost which cards or gold picks                                             |
-| `gold_due`, `academy_due`                    | Cards of the player's choice: per gold building, and for academy level 3 with no income                              |
-| `discard_limits`                             | After a 7: 7 cards for each seat, plus 2 per rampart                                                                 |
-| `rob_due`                                    | Whom to draw a card from after the robber or pirate moved; with `each`, one from everyone named (Tax Collector)      |
-| `raid_shares`, `boon_due`                    | Knight strength per seat when the raiders land; who takes a progress card, of which colour (any, for tied defenders) |
-| `card_by_hand`                               | A card for the hands was played, with what the map can count: how many cards, whose points qualify                   |
-| `win_ready`                                  | The seat on turn has reached the target                                                                              |
+| Event                                        | Says                                                                                                                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `payment_due`                                | The price of what was just built, bought, woken or strengthened. A free road has none                                                                     |
+| `resources_produced`, `commodities_produced` | (also in bot games) What each seat takes. No bank shortage: the piles cannot be seen                                                                      |
+| `land_blocked`                               | For the rolled land under the robber: who lost which cards or gold picks                                                                                  |
+| `gold_due`, `academy_due`                    | Cards of the player's choice: per gold building, and for academy level 3 with no income                                                                   |
+| `discard_limits`                             | After a 7: 7 cards for each seat, plus 2 per rampart                                                                                                      |
+| `rob_due`                                    | Whom to draw a card from after the robber or pirate moved; with `each`, one from everyone named (Tax Collector)                                           |
+| `raid_shares`, `boon_due`                    | Knight strength per seat when the raiders land; who takes a progress card, of which colour (any, for tied defenders)                                      |
+| `card_by_hand`                               | A card for the hands was played, with what the map can count: how many cards, whose points qualify                                                        |
+| `win_ready`                                  | The seat on turn has reached the target                                                                                                                   |
+| `capital_due`                                | A capital nobody was given: which of several cities, or which of two seats was first, only the table knows. `capitalsDue(state)` lists what is still open |
 
 So a table never enters the phases `discard`, `steal` and `gold`, and `exp_choice` only for `pillage`, `relocate`, `surrender` and `capital`. Buying and trading cards are refused with `CARDS_OUTSIDE`.
 
@@ -734,7 +735,7 @@ So a table never enters the phases `discard`, `steal` and `gold`, and `exp_choic
 - **Cards.** Any card may be played by the seat on turn at its usual time; the device cannot know who holds it. One development card a turn is enforced, "not on the turn it was bought" is not. `guideCard(state, player, card, picks)` answers with the next choice on the map and its options, or with the action to play; what follows is a normal phase (`move_robber`, `road_building`, `exp_choice`). Cards for the hands only use `play_by_hand`.
 - **Points and the end.** Points on the map are counted as in 1.5 and 11.1. `add_points` adds those of real cards for any seat at any time, never below zero in total. Nothing ends by itself: `declare_win` does, for the seat on turn, with 10 points (13 in cities and knights; 12 and 15 with islands).
 - **Special building**, five and six seats: between "end turn" and the roll, from the second turn on, everyone but the player who just finished may build and buy pieces and development levels. No moves and no cards. What was bought then may act in the coming turn.
-- **Corrections.** `correct { player, fix }` in any phase before the end: add or remove a road, ship, building, rampart or knight; move the robber, pirate, caravan or a capital; set a number token, level, medals, knights played or the raiders' step; give a tied award. Reach, price and turn are not asked. The device then repairs what depends on it: pieces left, both awards (the army can go down too), ramparts, capitals, island points, a pending question. Refused are only maps no table could show: two pieces on one spot, the distance rule, more pieces than the box holds, or a game that could not go on.
+- **Corrections.** `correct { player, fix }` in any phase before the end: add or remove a road, ship, building, rampart or knight; move the robber, pirate, caravan or a capital; set a number token, level, medals, knights played or the raiders' step; give a tied award. Reach, price and turn are not asked. The device then repairs what depends on it: pieces left, both awards (the army can go down too), ramparts, capitals, island points, a pending question. A capital follows its level: it goes to the only seat at the highest level when that seat has one city for it, and otherwise `capital_due` asks. An award may be taken away only while it is tied. Refused are only maps no table could show: two pieces on one spot, the distance rule, more pieces than the box holds, a merchant on land without a card, knights during setup, or a game that could not go on.
 - `getLegalActions` lists the moves of the game. `correct` and `add_points` are possible everywhere and are left out: `applyAction` judges them.
 
 ### 19.4 Session: undo, log, save
