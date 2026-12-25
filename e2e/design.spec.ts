@@ -198,6 +198,18 @@ test('the options of six players are seen without scrolling', async ({ page }) =
   }
 });
 
+test('the closing screen of six players needs no scrolling on a laptop', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await seat(page, played({ seats: 6, mode: 'expansion' }, 50));
+  await share(page);
+  await act(page, 'settings').click();
+  await act(page, 'tb-end').click();
+  const hidden = await page
+    .locator('.victory .modal-body')
+    .evaluate((e) => e.scrollHeight - e.clientHeight);
+  expect(hidden).toBeLessThanOrEqual(1);
+});
+
 // table mode is played on laptops with a browser bar, big screens and tablets held either way
 for (const [width, height, share65] of [
   [1366, 650, true],

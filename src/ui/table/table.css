@@ -982,6 +982,15 @@
   block-size: 92px;
 }
 
+@media (max-height: 700px) and (min-width: 701px) {
+  .standings:has(> :nth-child(5)) > li {
+    padding-block: 1px;
+  }
+  .standings:has(> :nth-child(5)) ~ .rolls {
+    block-size: 70px;
+  }
+}
+
 /* ---------- the notebook ---------- */
 .tb .sheet-book {
   grid-template: minmax(0, 1fr) / 158px minmax(0, 1fr);
