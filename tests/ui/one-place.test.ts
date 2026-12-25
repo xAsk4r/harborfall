@@ -8,6 +8,7 @@ import { SOUNDS } from '../../src/render/sounds';
 import { DEFAULT_THEME, themeVars, type Theme } from '../../src/render/theme';
 import { CARD_FACES } from '../../src/ui/cards';
 import { PANELS } from '../../src/ui/panels';
+import type * as Links from '../../src/ui/table/links';
 
 function* walk(dir: string): Generator<string> {
   for (const name of readdirSync(dir)) {
@@ -66,7 +67,7 @@ describe('one place for each kind of change', () => {
   it('a card link: src/ui/table/links.ts', async () => {
     vi.resetModules();
     vi.doMock('../../src/ui/table/links', async (load) => {
-      const real = await load<typeof import('../../src/ui/table/links')>();
+      const real = await load<typeof Links>();
       const cards = {
         ...real.BOON_CARDS,
         star_chart: { ...real.BOON_CARDS.star_chart, links: [{ face: '7', copies: 2 }] },

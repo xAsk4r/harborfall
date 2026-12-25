@@ -858,12 +858,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.all-seats .levels,
-.all-levels .levels {
+.all-seats .levels {
   gap: 2px;
 }
-.all-seats .levels i,
-.all-levels .levels i {
+.all-seats .levels i {
   inline-size: 9px;
   block-size: 9px;
   border-width: 1.3px;

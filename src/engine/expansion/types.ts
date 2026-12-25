@@ -136,7 +136,6 @@ export const CAPITAL_BONUS = 2;
 export const CARAVAN_VP = 1;
 export const KNIGHTS_PER_LEVEL = 2;
 export const MAX_RAMPARTS = 3;
-export const EXPANSION_WIN_VP = 13;
 export const HAND_LIMIT = 7;
 export const RAMPART_BONUS = 2;
 

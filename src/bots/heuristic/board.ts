@@ -104,10 +104,6 @@ export function robberScore(view: PlayerView, hex: number, w: Weights): number {
   return s;
 }
 
-export const myVp = (view: PlayerView): number =>
-  publicVp(view, view.viewer) +
-  view.me.devCards.concat(view.me.newDevCards).filter((c) => c === 'victory_point').length;
-
 /** Bank ratio the viewer gets when giving `give`. */
 export function ratioFor(view: PlayerView, give: Resource): number {
   let ratio = 4;

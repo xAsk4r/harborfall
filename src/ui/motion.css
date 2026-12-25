@@ -125,7 +125,7 @@
   pointer-events: none;
 }
 /* the interface stays away, and takes no taps, until the island lies there (openings.ts) */
-.bare > :not(.tb-board, .hud-room) {
+.bare > :not(.hud-room) {
   visibility: hidden;
 }
 

@@ -43,12 +43,6 @@ export function iconButton(
   );
 }
 
-/** A button with an icon in front of its words. */
-export function labelled(id: IconId, b: HTMLButtonElement): HTMLButtonElement {
-  b.prepend(icon(id));
-  return b;
-}
-
 /**
  * Greys an action out without killing it: it keeps its place in the tab order, its tooltip says why
  * it is off, and `guarded` says the same when it is pressed.

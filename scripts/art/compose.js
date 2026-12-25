@@ -267,33 +267,6 @@ window.build = async (crops, seats) => {
     atlases[name] = frames;
   }
 
-  // improvement columns: five equal cells, level 5 on top, painted side icons left out
-  for (const track of ['commerce', 'council', 'academy']) {
-    const cell = { w: 256, h: 134 };
-    const o = canvas(cell.w, cell.h * 5);
-    [5, 4, 3, 2, 1].forEach((level, row) => {
-      const img = get(`improve.${track}.${level}`);
-      // the background colour fills the margin of crops narrower than the cell
-      const d = ctx(img).getImageData(1, Math.floor(img.height / 2), 1, 1).data;
-      ctx(o).fillStyle = `rgb(${d[0]},${d[1]},${d[2]})`;
-      ctx(o).fillRect(0, row * cell.h, cell.w, cell.h);
-      ctx(o).drawImage(img, (cell.w - img.width) / 2, row * cell.h + cell.h - img.height);
-      // cover the painted goods in the side arches: they are not the game's costs
-      const g = ctx(o);
-      const niche = g.getImageData(cell.w / 2, row * cell.h + 62, 1, 1).data;
-      g.fillStyle = `rgb(${niche[0]},${niche[1]},${niche[2]})`;
-      for (const [x, w] of [
-        [42, 42],
-        [172, 46],
-      ]) {
-        g.beginPath();
-        g.roundRect(x, row * cell.h + 45, w, 53, [w / 2, w / 2, 3, 3]);
-        g.fill();
-      }
-    });
-    files[`improve-${track}.webp`] = o.toDataURL('image/webp', 0.85);
-  }
-
   // raider sea: the longship is masked by hand, then the water behind it is repainted
   const scene = sheets['ui-barbarian-track'];
   const SHIP = [
@@ -385,29 +358,5 @@ window.build = async (crops, seats) => {
   const small = canvas(896, 504);
   ctx(small).drawImage(clean, 0, 0, 896, 504);
   files['track-scene.webp'] = small.toDataURL('image/webp', 0.82);
-
-  // sea panel: a 9-slice frame made of the four corners and a clean run of rope per side
-  const p = sheets['ui-sea-panel'];
-  const [W, H, C] = [p.width, p.height, 100];
-  const f = canvas(3 * C, 3 * C);
-  const put = (sx, sy, dx, dy) => ctx(f).drawImage(p, sx, sy, C, C, dx, dy, C, C);
-  put(0, 0, 0, 0);
-  put(W - C, 0, 2 * C, 0);
-  put(0, H - C, 0, 2 * C);
-  put(W - C, H - C, 2 * C, 2 * C);
-  ctx(f).fillStyle = '#f3e8cc';
-  ctx(f).fillRect(C, 0, C, 3 * C);
-  ctx(f).fillRect(0, C, 3 * C, C);
-  // only the outer rope band of each side: further in, the panel has medallions and waves
-  const B = 44;
-  ctx(f).drawImage(p, 170, 0, C, B, C, 0, C, B);
-  ctx(f).drawImage(p, 170, H - B, C, B, C, 3 * C - B, C, B);
-  ctx(f).drawImage(p, 0, 330, B, C, 0, C, B, C);
-  ctx(f).drawImage(p, W - B, 330, B, C, 3 * C - B, C, B, C);
-  files['panel-frame.webp'] = f.toDataURL('image/webp', 0.9);
-  for (const k of ['explore', 'trade'])
-    files[`card-${k}.webp`] = get(`panel.card-${k}`).toDataURL('image/webp', 0.85);
-  for (const k of ['anchor', 'compass-rose', 'compass', 'crates'])
-    files[`icon-${k}.webp`] = halo(get(`icon.${k}`), 1).toDataURL('image/webp', 0.9);
   return { files, atlases };
 };

@@ -3,18 +3,8 @@ import core from '../assets/art/core.webp?url';
 import expansion from '../assets/art/expansion.webp?url';
 import sea from '../assets/art/sea.webp?url';
 import guests from '../assets/art/guests.webp?url';
-import improveCommerce from '../assets/art/improve-commerce.webp?url';
-import improveCouncil from '../assets/art/improve-council.webp?url';
-import improveAcademy from '../assets/art/improve-academy.webp?url';
 import longship from '../assets/art/longship.webp?url';
 import trackScene from '../assets/art/track-scene.webp?url';
-import panelFrame from '../assets/art/panel-frame.webp?url';
-import cardExplore from '../assets/art/card-explore.webp?url';
-import cardTrade from '../assets/art/card-trade.webp?url';
-import iconAnchor from '../assets/art/icon-anchor.webp?url';
-import iconCompassRose from '../assets/art/icon-compass-rose.webp?url';
-import iconCompass from '../assets/art/icon-compass.webp?url';
-import iconCrates from '../assets/art/icon-crates.webp?url';
 import uiSea from '../assets/art/ui-sea.webp?url';
 import uiPaper from '../assets/art/ui-paper.webp?url';
 import uiPlanks from '../assets/art/ui-planks.webp?url';
@@ -777,18 +767,8 @@ export const ART_ATLASES = {
 
 /** Whole-image art used by the HTML HUD; each is requested only when its element is shown. */
 export const ART_IMAGES = {
-  'improve-commerce': improveCommerce,
-  'improve-council': improveCouncil,
-  'improve-academy': improveAcademy,
   longship: longship,
   'track-scene': trackScene,
-  'panel-frame': panelFrame,
-  'card-explore': cardExplore,
-  'card-trade': cardTrade,
-  'icon-anchor': iconAnchor,
-  'icon-compass-rose': iconCompassRose,
-  'icon-compass': iconCompass,
-  'icon-crates': iconCrates,
   'ui-sea': uiSea,
   'ui-paper': uiPaper,
   'ui-planks': uiPlanks,

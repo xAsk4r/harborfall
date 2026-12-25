@@ -224,11 +224,6 @@
 .card.used .name {
   opacity: 0.55;
 }
-.empty-card {
-  background: var(--slot);
-  border: 2px dashed var(--paper-line);
-  box-shadow: none;
-}
 
 /* ---------- the real cards of a table (table/faces.ts); a place gives them their --card-w ---------- */
 /* a coloured card: our own drawing of a colour with a number or a sign */
