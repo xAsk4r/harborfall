@@ -210,7 +210,7 @@ More rules:
 - Nothing important depends on scrolling. The primary button is visible at every size.
 - A tablet on a table: names at least 19 px (14 with six players), total 58 px, targets at least 44 px, no information that needs a pointer to rest on it.
 - Table mode has a setting with two arrangements. **One side** is the default: all places in the bottom row. **Around the table**: every second place sits at the top edge, upside down, for people who sit opposite.
-- Folded table mode keeps the players' points, the current player, the dice and the next step. The side buttons shrink to one that brings everything back.
+- Folded table mode keeps the players' points, the current player, the dice and the next step. The side buttons shrink to one that brings everything back. The island grows on a desktop and a tablet; on a phone its width is the limit, so only the tools go away.
 - Between 701 and 1100 px the tablet rules apply; at 700 px and below, the phone rules.
 - In portrait on a tablet, use the phone order with desktop sizes.
 
@@ -231,17 +231,18 @@ More rules:
 
 Existing strings stay. Proposed new ones, to be approved before Phase 2:
 
-| Place                          | Proposed text                                      | Why                                                |
-| ------------------------------ | -------------------------------------------------- | -------------------------------------------------- |
-| Private screen, primary button | «أخفِ أغراضي» instead of «إغلاق»                    | It answers «اعرض أغراضي» and says what happens     |
-| Table mode, close the session  | «أنهوا اللعبة»                                     | Opens the closing screen, if it is approved        |
-| Saved table cannot be read     | «تعذّرت قراءة الطاولة المحفوظة، ابدؤوا طاولة جديدة» | Today it disappears without a word                 |
-| Failed load, button            | «أعد تحميل الصفحة»                                 | The message names the solution, the button does it |
-| Build tile, none left          | «نفدت القطع»                                       | Says why the button is off                         |
-| Table, side button             | «البطاقات»                                         | Short for the card reference                       |
-| Table, profile sheet           | «عدّل الاسم»                                        | Label of the pen                                   |
-| Table, develop sheet           | «اختر لاعبًا من الشريط»                             | Says how to change the player                      |
-| Table, folded                  | «أظهر الأدوات»                                     | The way back from «كبّر اللوحة»                     |
-| Table, costs sheet             | «عند الرمي»                                        | Heading over the reminders for 7 and the raid      |
-| Table, costs sheet             | «كل مستوى يكلّف سلعًا بقدر رقمه»                     | Says the improvement costs in one line             |
-| Table, settings                | «ترتيب اللاعبين»: «في جهة واحدة» or «حول الطاولة»  | The two arrangements                               |
+| Place                          | Proposed text                                      | Why                                                           |
+| ------------------------------ | -------------------------------------------------- | ------------------------------------------------------------- |
+| Private screen, primary button | «أخفِ أغراضي» instead of «إغلاق»                    | It answers «اعرض أغراضي» and says what happens                |
+| Table mode, close the session  | «أنهوا اللعبة»                                     | Opens the closing screen, if it is approved                   |
+| Saved table cannot be read     | «تعذّرت قراءة الطاولة المحفوظة، ابدؤوا طاولة جديدة» | Today it disappears without a word                            |
+| Failed load, button            | «أعد تحميل الصفحة»                                 | The message names the solution, the button does it            |
+| Build tile, none left          | «نفدت القطع»                                       | Says why the button is off                                    |
+| Table, side button             | «البطاقات»                                         | Short for the card reference                                  |
+| Table, profile sheet           | «عدّل الاسم»                                        | Label of the pen                                              |
+| Table, develop sheet           | «اختر لاعبًا من الشريط»                             | Says how to change the player                                 |
+| Table, folded                  | «أظهر الأدوات»                                     | The way back from «كبّر اللوحة»                                |
+| Table on a phone, fold button  | «أخفِ الأدوات»                                      | The board does not grow there, so «كبّر اللوحة» would be wrong |
+| Table, costs sheet             | «عند الرمي»                                        | Heading over the reminders for 7 and the raid                 |
+| Table, costs sheet             | «كل مستوى يكلّف سلعًا بقدر رقمه»                     | Says the improvement costs in one line                        |
+| Table, settings                | «ترتيب اللاعبين»: «في جهة واحدة» or «حول الطاولة»  | The two arrangements                                          |
