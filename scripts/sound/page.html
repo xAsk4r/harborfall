@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>أصوات Harborfall</title>
+  <style>
+    /*theme*/
+    :root {
+      --sheet: #f0e2bf;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 24px clamp(16px, 4vw, 56px) 56px;
+      font:
+        500 17px/1.6 Tajawal,
+        'Segoe UI',
+        Tahoma,
+        sans-serif;
+      color: var(--ink);
+      background: var(--sheet);
+    }
+    h1 {
+      margin: 0;
+      font-size: 30px;
+    }
+    h2 {
+      margin: 0 0 8px;
+      font-size: 19px;
+    }
+    p {
+      max-inline-size: 70ch;
+      margin: 4px 0 0;
+    }
+    .bar {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 28px;
+      align-items: center;
+      padding: 12px 0;
+      margin-block: 12px 20px;
+      background: var(--sheet);
+      border-block: 2px solid var(--ink);
+    }
+    .bar label {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      min-block-size: 44px;
+      cursor: pointer;
+    }
+    .bar input {
+      accent-color: var(--ink);
+    }
+    .bar input[type='checkbox'] {
+      inline-size: 22px;
+      block-size: 22px;
+    }
+    button {
+      min-block-size: 44px;
+      padding: 6px 14px;
+      font: inherit;
+      color: var(--ink);
+      text-align: start;
+      cursor: pointer;
+      background: var(--paper-hi);
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+    }
+    button:hover {
+      background: var(--brass);
+    }
+    button:active {
+      transform: translateY(1px);
+    }
+    button:focus-visible,
+    input:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+    #scenes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-block: 8px 28px;
+    }
+    .scene {
+      padding-inline: 26px;
+      font-weight: 700;
+      background: var(--brass);
+    }
+    #sounds {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 28px 32px;
+      align-items: start;
+    }
+    .row {
+      display: flex;
+      gap: 6px;
+      margin-block-end: 6px;
+    }
+    .row .play {
+      display: flex;
+      flex: 1;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .row small {
+      opacity: 0.75;
+    }
+    .no {
+      background: none;
+      border-style: dashed;
+    }
+    .no[aria-pressed='true'] {
+      color: var(--cream);
+      background: var(--ink);
+      border-style: solid;
+    }
+    #notes {
+      padding-block-start: 12px;
+      margin-block-start: 28px;
+      border-block-start: 2px solid var(--ink);
+    }
+  </style>
+  <h1>أصوات Harborfall</h1>
+  <p>هذا مشغّل اللعبة نفسه بملفاتها نفسها. اضغط أي صوت لتسمعه، واضغط «غيّره» بجانب ما لا يعجبك.</p>
+  <div class="bar">
+    <label>مستوى الصوت <input id="volume" type="range" min="0" max="100" value="70" /></label>
+    <label><input id="sea" type="checkbox" checked /> البحر</label>
+    <label><input id="quiet" type="checkbox" /> كأن الخصم يلعب</label>
+    <label><input id="fast" type="checkbox" /> حركة مستعجلة</label>
+  </div>
+  <h2>تسلسلات بتوقيت اللعبة</h2>
+  <div id="scenes"></div>
+  <p>يُسمع الآن: <b id="now">لا شيء</b></p>
+  <br />
+  <div id="sounds"></div>
+  <div id="notes">
+    <h2>أصوات تريد تغييرها</h2>
+    <p id="doubts">لا شيء بعد</p>
+  </div>
+  <script>
+    /*script*/
+  </script>
+</html>
