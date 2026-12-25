@@ -178,6 +178,26 @@ test('the island of the menu starts below the title', async ({ page }) => {
   expect.soft(await gap(), 'a long title').toBeGreaterThanOrEqual(0);
 });
 
+test('the options of six players are seen without scrolling', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#tb-count-6').check();
+  await page.locator('#mode-expansion').check();
+  for (const [width, height] of [
+    [1366, 768],
+    [1366, 650],
+    [1920, 950],
+    [2560, 1300],
+    [1024, 768],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const hidden = await page
+      .locator('.menu .sheet')
+      .evaluate((e) => e.scrollHeight - e.clientHeight);
+    expect.soft(hidden, `${width}x${height}`).toBeLessThanOrEqual(1);
+  }
+});
+
 // table mode is played on laptops with a browser bar, big screens and tablets held either way
 for (const [width, height, share65] of [
   [1366, 650, true],
