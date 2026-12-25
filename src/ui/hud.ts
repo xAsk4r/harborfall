@@ -325,7 +325,7 @@ export class Hud {
         this.moments.pop(this.hand.goods);
         this.hand.arrived();
       }
-    } else {
+    } else if (m.kind === 'route' || m.kind === 'army') {
       const army = m.kind === 'army';
       const title = t(army ? 'hud.largest' : this.sea ? 'hud.longestRoute' : 'hud.longest');
       const who = t('fx.award', { name: playerName(m.player) });

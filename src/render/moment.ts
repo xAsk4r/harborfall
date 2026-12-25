@@ -8,6 +8,8 @@ export type Moment =
   /** Dice are in the air: the HUD must not show the result yet. */
   | { readonly kind: 'roll' }
   | { readonly kind: 'landed' }
+  /** At a table: everybody has read the dice, which stay on the map. */
+  | { readonly kind: 'read' }
   | { readonly kind: 'turn'; readonly player: PlayerId }
   | { readonly kind: 'route'; readonly player: PlayerId }
   | { readonly kind: 'army'; readonly player: PlayerId }

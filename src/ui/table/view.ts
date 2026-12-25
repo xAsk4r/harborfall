@@ -1,5 +1,5 @@
 /** What the screen of a table shows. The app works it out of the session; no part here knows a rule. */
-import type { Card, CardCounts, PlayerId, Track } from '../../engine';
+import type { Card, CardCounts, PlayerId, Terrain, Track } from '../../engine';
 import type { ChoiceModel } from '../expansion';
 import type { ScorePart } from '../model';
 
@@ -170,6 +170,8 @@ export interface Results {
   readonly none: readonly PlayerId[];
   /** What the robber kept from whom. */
   readonly blocked: readonly Gain[];
+  /** The land he stands on, when it would have paid. */
+  readonly held: Terrain | null;
   /** After a seven: the most cards each seat may keep. */
   readonly limits: readonly number[] | null;
   /** After a seven: whether the robber moves, or still waits for the first raid. */
@@ -187,6 +189,8 @@ export interface TableHandlers {
   improve(track: Track): void;
   choose(key: string): void;
   done(): void;
+  /** The window about the throw was closed. */
+  told(): void;
   cancel(): void;
   confirmSpot(): void;
   wholeMap(): void;

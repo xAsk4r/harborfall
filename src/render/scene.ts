@@ -110,6 +110,8 @@ export interface RendererOptions {
    * way to the place where they stay: 0 is here, 1 is there. Null when they have no such place.
    */
   readonly carryDice?: (from: readonly RestingDie[]) => ((k: number) => void) | null;
+  /** Where on the canvas the dice come to rest; the middle when left out. */
+  readonly diceSpot?: () => Point;
 }
 
 export interface RestingDie extends Point {
@@ -169,6 +171,8 @@ export class BoardRenderer {
   /** The last roll on the land itself: what paid is lit, the rest steps back. */
   private readonly rolled = new Graphics();
   private rolledSum = 0;
+  /** Takes the dice off the map, where they lie until someone says so. */
+  private lying: (() => Promise<void>) | null = null;
   private harborLayer!: Container;
   private waterSprite!: TilingSprite;
   private vignette = new Graphics();
@@ -241,7 +245,11 @@ export class BoardRenderer {
       underline: opts.round ?? false,
     });
     const r = new BoardRenderer(app, state, opts, tex);
-    r.onResize = () => r.fit();
+    r.onResize = () => {
+      // dice that lie on the canvas would stay behind
+      void r.sendDiceHome();
+      r.fit();
+    };
     window.addEventListener('resize', r.onResize);
     return r;
   }
@@ -918,6 +926,8 @@ export class BoardRenderer {
     if (this.tween.reduced) return;
     const w = this.app.screen.width;
     const h = this.app.screen.height;
+    // a throw made while the last dice still lie there picks them up
+    void this.sendDiceHome();
     const faces: BakedT[] = [...this.tex.dieFace];
     // in the expansion the first die is the red one that opens the city gates
     const first: BakedT[] = omen ? [...this.tex.dieRed] : faces;
@@ -945,7 +955,10 @@ export class BoardRenderer {
       pot.addChild(shadow, s);
       return { s, shadow, ...d, side: d.side, seed: artRng(d1 * 7 + d2 * 13 + i) };
     });
-    const size = Math.max(0.7, Math.min(1.2, Math.min(w, h) / 700));
+    const size = this.diceSize();
+    const spot = this.opts.diceSpot?.() ?? { x: w / 2, y: h / 2 };
+    // where they rest, as the pot sees it
+    const rest = turned ? { x: w - spot.x, y: h - spot.y } : spot;
     const { ms, ease, go } = this.theme.motion;
     let lastFace = 0;
     let hits = 0;
@@ -961,8 +974,8 @@ export class BoardRenderer {
         // flattens for a moment after each contact, stretches while it is fast
         const press = pose.hits > 0 ? Math.max(0, 1 - pose.height * 5) * (1 - k) * 0.5 : 0;
         for (const d of dice) {
-          const tx = w / 2 + d.side * (omen ? 40 : 46) * size;
-          const ty = h / 2;
+          const tx = rest.x + d.side * (omen ? 40 : 46) * size;
+          const ty = rest.y;
           const x = tx - (1 - run) * (w * 0.45);
           const spin = (1 - run) * 11 * (d.side < 0 ? -1 : 1);
           d.s.position.set(x, ty - lift);
@@ -1001,43 +1014,75 @@ export class BoardRenderer {
     }
     this.moment({ kind: 'landed' });
     const up = turned ? -1 : 1;
-    const total = this.diceTotal(d1 + d2, { x: w / 2, y: h / 2 - up * 78 * size }, size);
+    const total = this.diceTotal(d1 + d2, { x: spot.x, y: spot.y - up * 78 * size }, size);
     total.rotation = pot.rotation;
     await this.tween.run(
       ms.land,
       (k) => dice.forEach((d) => d.s.scale.set(size * (1.12 - 0.12 * k), size * (0.88 + 0.12 * k))),
       ease.settle,
     );
-    await this.tween.wait(carryDice ? ms.read - ms.home : ms.read);
-    const carry = carryDice?.(
-      dice.map((d) => ({
-        x: turned ? w - d.s.x : d.s.x,
-        y: turned ? h - d.s.y : d.s.y,
-        size: DIE_SIZE * size,
-      })),
-    );
-    // from here on they are drawn by the page, which lies over the board
-    if (carry) for (const d of dice) d.s.visible = false;
-    const home = carryDice ? this.tween.run(ms.home, carry ?? (() => undefined), ease.glide) : null;
-    // the dice leave while the board already answers, so the reveal costs no extra time
-    void this.tween
-      .run(ms.fade, (k) => {
-        for (const d of dice) {
-          d.s.alpha = 1 - k;
-          d.shadow.alpha = 1 - k;
-        }
-        total.alpha = 1 - k;
-        total.y -= up * k * 1.5;
-      })
-      .then(() => {
-        for (const d of dice) {
-          d.s.destroy();
-          d.shadow.destroy();
-        }
-        pot.destroy();
-        total.destroy({ children: true });
-      });
-    await home;
+    await this.tween.wait(carryDice ? ms.readTable : ms.read);
+    const leave = async (): Promise<void> => {
+      const carry = carryDice?.(
+        dice.map((d) => ({
+          x: turned ? w - d.s.x : d.s.x,
+          y: turned ? h - d.s.y : d.s.y,
+          size: DIE_SIZE * size,
+        })),
+      );
+      // from here on they are drawn by the page, which lies over the board
+      if (carry) for (const d of dice) d.s.visible = false;
+      const home = carryDice
+        ? this.tween.run(ms.home, carry ?? (() => undefined), ease.glide)
+        : null;
+      // the dice leave while the board already answers, so the reveal costs no extra time
+      void this.tween
+        .run(ms.fade, (k) => {
+          for (const d of dice) {
+            d.s.alpha = 1 - k;
+            d.shadow.alpha = 1 - k;
+          }
+          total.alpha = 1 - k;
+          total.y -= up * k * 1.5;
+        })
+        .then(() => {
+          for (const d of dice) {
+            d.s.destroy();
+            d.shadow.destroy();
+          }
+          pot.destroy();
+          total.destroy({ children: true });
+        });
+      await home;
+    };
+    if (carryDice) {
+      this.lying = leave;
+      this.moment({ kind: 'read' });
+    } else await leave();
+  }
+
+  /** Dice as large as the screen allows. */
+  private diceSize(): number {
+    const { width, height } = this.app.screen;
+    return Math.max(0.7, Math.min(1.2, Math.min(width, height) / 700));
+  }
+
+  /** What a throw takes on the canvas around its resting place, with the total above it. */
+  diceRoom(): { readonly above: number; readonly below: number } {
+    const size = this.diceSize();
+    return { above: 112 * size, below: 40 * size };
+  }
+
+  /** Dice of a throw at a table still lie on the map. */
+  get diceLie(): boolean {
+    return this.lying !== null;
+  }
+
+  /** The dice leave the map for their place by the total. */
+  async sendDiceHome(): Promise<void> {
+    const leave = this.lying;
+    this.lying = null;
+    await leave?.();
   }
 
   /** The sum pops up on a paper disc: red for a seven, which wakes the robber. */

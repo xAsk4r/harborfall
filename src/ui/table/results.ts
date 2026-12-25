@@ -1,9 +1,11 @@
 /** The window that says who takes which real cards after a throw, or after the setup. */
-import type { Track } from '../../engine';
+import type { Card, Track } from '../../engine';
 import { button, h } from '../dom';
-import { cardName, t, trackName } from '../i18n';
+import { t, trackName } from '../i18n';
 import { icon } from '../icons';
-import { die, eventDie, goods, raidTrack, seal } from '../parts';
+import { die, eventDie, goods, seal } from '../parts';
+import { amount, tinted } from './faces';
+import { DECK_COLOR } from './links';
 import { setNumber } from './numbers';
 import type { Gain, Results } from './view';
 
@@ -13,63 +15,74 @@ const who = (p: number, name: Name, ...more: readonly (Node | null)[]): HTMLElem
   h('span', { cls: 'who-tag' }, seal(p), h('b', { text: name(p) }), ...more);
 
 const cardsOf = (g: Gain): HTMLElement[] => [
-  ...Object.entries(g.cards).map(([card, n]) =>
-    h(
-      'span',
-      { cls: 'got-n' },
-      h('b', { text: String(n) }),
-      goods(card as keyof Gain['cards']),
-      h('small', { text: cardName(card as keyof Gain['cards']) }),
-    ),
-  ),
+  ...Object.entries(g.cards).map(([card, n]) => amount(card as Card, n, goods(card as Card))),
   ...(g.any > 0
     ? [h('span', { cls: 'any', text: g.any > 1 ? t('table.anyN', { n: g.any }) : t('table.any') })]
     : []),
 ];
 
-const row = (g: Gain, name: Name, label?: string): HTMLElement =>
+/** What the raid means for one player: their share of the defence, and what they win or lose. */
+function raidNotes(r: Results, p: number): { share: Node | null; note: Node | null } {
+  const { raid } = r;
+  if (!raid) return { share: null, note: null };
+  const [cls, text] = raid.lost.includes(p as 0)
+    ? (['loss', t('table.cityLost')] as const)
+    : raid.guardian === p
+      ? (['thanks', t('table.guardian')] as const)
+      : raid.tied.includes(p as 0)
+        ? (['thanks', t('table.tied')] as const)
+        : (['', null] as const);
+  return {
+    share: h(
+      'span',
+      { cls: 'share', attrs: { title: t('table.army') } },
+      icon('sword'),
+      h('b', { text: String(raid.shares[p] ?? 0) }),
+    ),
+    note: text === null ? null : h('small', { cls, text }),
+  };
+}
+
+/** Every player has a line, so nobody has to ask whether they were forgotten. */
+const playerRows = (r: Results, name: Name): HTMLElement =>
   h(
-    'li',
-    {},
-    label === undefined ? who(g.player, name) : h('span', { cls: 'none', text: label }),
-    ...cardsOf(g),
+    'ul',
+    { cls: 'gains' },
+    ...[...r.gains, ...r.none.map((player): Gain => ({ player, cards: {}, any: 0 }))].map((g) => {
+      const { share, note } = raidNotes(r, g.player);
+      const cards = cardsOf(g);
+      return h(
+        'li',
+        { cls: cards.length === 0 ? 'empty' : '' },
+        who(g.player, name, share),
+        ...(cards.length > 0 ? cards : [h('span', { text: t('table.nothing') })]),
+        note,
+      );
+    }),
   );
 
-/** The raiders came: both strengths, and what it means for whom. */
-function raidPart(r: NonNullable<Results['raid']>, name: Name): HTMLElement {
-  const track = raidTrack();
-  track.set(7);
-  const note = (p: number): string | null =>
-    r.lost.includes(p as 0) ? t('table.cityLost') : r.guardian === p ? t('table.guardian') : null;
-  return h(
+/** What the robber kept from people, named by the land he stands on. */
+const keptRows = (r: Results, name: Name): HTMLElement =>
+  h(
     'section',
-    { cls: `attack ${r.defended ? 'won' : 'lost'}` },
-    h('p', { cls: 'verdict', text: t(r.defended ? 'table.raidWon' : 'table.raidLost') }),
-    h('p', { cls: 'versus', text: t('table.raidEven', { s: r.strength, d: r.defense }) }),
+    { cls: 'kept' },
+    h('h3', { text: t('table.kept', { land: t(`land.${r.held ?? 'desert'}`) }) }),
     h(
       'ul',
-      { cls: 'names' },
-      ...r.shares.map((n, p) => {
-        const text = note(p);
-        return h(
-          'li',
-          { cls: r.lost.includes(p as 0) ? 'loss' : '' },
-          who(p, name, h('span', { cls: 'share' }, icon('sword'), h('b', { text: String(n) }))),
-          text === null ? null : h('small', { text }),
-        );
-      }),
+      { cls: 'gains' },
+      ...r.blocked.map((g) => h('li', {}, who(g.player, name), ...cardsOf(g))),
     ),
-    r.tied.length === 0
-      ? null
-      : h(
-          'p',
-          { cls: 'tied' },
-          h('b', { text: t('table.tied') }),
-          ...r.tied.map((p) => who(p, name)),
-        ),
-    h('p', { cls: 'hint', text: t('table.rest') }),
   );
-}
+
+/** The raiders came: who won. What it means for whom stands in the players' lines. */
+const raidPart = (r: NonNullable<Results['raid']>): HTMLElement =>
+  h(
+    'section',
+    { cls: `attack ${r.defended ? 'won' : 'lost'}` },
+    h('b', { cls: 'verdict', text: t(r.defended ? 'table.raidWon' : 'table.raidLost') }),
+    h('span', { text: t('table.raidEven', { s: r.strength, d: r.defense }) }),
+    h('small', { text: t('table.rest') }),
+  );
 
 /** A gate brought cards of its colour. */
 function gatePart(track: Track, players: readonly number[], name: Name): HTMLElement {
@@ -78,7 +91,7 @@ function gatePart(track: Track, players: readonly number[], name: Name): HTMLEle
   return h(
     'section',
     { cls: `gate-row ${track}` },
-    h('span', { cls: 'gate-card' }, icon('boon')),
+    tinted(DECK_COLOR[track], null),
     h(
       'p',
       {},
@@ -111,9 +124,28 @@ function sevenPart(r: Results, name: Name): HTMLElement {
   );
 }
 
+/** The throw itself, for whoever looks it up later or skips the movement. */
+function thrown(dice: readonly [number, number], omen: Results['omen']): HTMLElement {
+  const sum = h('b', { cls: 'sum' });
+  setNumber(sum, dice[0] + dice[1]);
+  return h(
+    'header',
+    {},
+    sum,
+    h(
+      'span',
+      { cls: 'dice' },
+      die(dice[0], omen !== null),
+      die(dice[1]),
+      omen === null ? null : eventDie(omen),
+    ),
+  );
+}
+
 export interface ResultsWindow {
   readonly el: HTMLElement;
-  show(r: Results): void;
+  /** `lying`: the dice are on the map beside it, so it need not repeat them. */
+  show(r: Results, lying: boolean): void;
   hide(): void;
 }
 
@@ -129,52 +161,34 @@ export function resultsWindow(name: Name, done: () => void): ResultsWindow {
     hide() {
       el.hidden = true;
     },
-    show(r) {
-      const sum = h('b', { cls: 'sum' });
-      if (r.dice) setNumber(sum, r.dice[0] + r.dice[1]);
+    show(r, lying) {
       el.setAttribute('aria-label', t(r.dice ? 'table.resultsTitle' : 'table.startCards'));
       const { limits } = r;
+      ok.textContent = t(limits === null ? 'table.shared' : 'choice.done');
+      const told = r.raid !== null || r.gains.length > 0;
+      const kept = limits === null && r.blocked.length > 0;
+      // a big table with more to say gets a second column, so that nobody has to scroll
+      el.classList.toggle('wide', r.gains.length + r.none.length > 4 && (kept || r.gate !== null));
       el.replaceChildren(
-        h(
-          'header',
-          {},
-          ...(r.dice
-            ? [
-                sum,
-                h(
-                  'span',
-                  { cls: 'dice' },
-                  die(r.dice[0], r.omen !== null),
-                  die(r.dice[1]),
-                  r.omen === null ? null : eventDie(r.omen),
-                ),
-              ]
-            : [h('h2', { text: t('table.startCards') })]),
-        ),
+        ...(r.dice === null
+          ? [h('header', {}, h('h2', { text: t('table.startCards') }))]
+          : lying
+            ? []
+            : [thrown(r.dice, r.omen)]),
         h(
           'div',
           { cls: 'window-body' },
-          r.raid ? raidPart(r.raid, name) : null,
+          r.raid ? raidPart(r.raid) : null,
           r.gate ? gatePart(r.gate.track, r.gate.players, name) : null,
           limits === null
-            ? h('h3', { text: t(r.gains.length > 0 ? 'table.take' : 'table.nobody') })
-            : sevenPart(r, name),
-          limits === null && r.gains.length > 0
-            ? h('ul', { cls: 'gains' }, ...r.gains.map((g) => row(g, name)))
-            : null,
-          limits === null && r.gains.length > 0 && r.none.length > 0
-            ? h('p', {
-                cls: 'none',
-                text: t('table.none', { names: r.none.map(name).join(t('log.sep')) }),
-              })
-            : null,
-          r.blocked.length > 0
             ? h(
-                'ul',
-                { cls: 'gains kept' },
-                ...r.blocked.map((g) => row(g, name, t('table.blocked', { name: name(g.player) }))),
+                'div',
+                { cls: 'cards' },
+                h('h3', { text: t(r.gains.length > 0 ? 'table.take' : 'table.nobody') }),
+                told ? playerRows(r, name) : null,
               )
-            : null,
+            : sevenPart(r, name),
+          kept ? keptRows(r, name) : null,
         ),
         ok,
       );

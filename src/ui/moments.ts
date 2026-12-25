@@ -1,5 +1,4 @@
 import type { PlayerId } from '../engine';
-import { ART_IMAGES } from '../render/artManifest';
 import type { CardId } from './cards';
 import { card } from './cards';
 import { h } from './dom';
@@ -23,8 +22,6 @@ export interface Ribbon {
   readonly wait?: Ms;
   /** Whoever should read it sits across the table. */
   readonly flip?: boolean;
-  /** The longship runs in from open water first, and lies there while people read. */
-  readonly landfall?: boolean;
 }
 
 /** Physical sides: every place here is a spot on the screen, the same in both writing directions. */
@@ -62,24 +59,7 @@ export class Moments {
       ),
     );
     const wait = o.wait === undefined ? 0 : motionMs(o.wait);
-    const ship = o.landfall
-      ? h('img', { cls: 'landfall', attrs: { src: ART_IMAGES['longship'], alt: '' } })
-      : null;
-    this.attend(h('div', { cls: o.flip ? 'view flip' : 'view' }, ship, el));
-    if (ship) {
-      const come = motionMs('raidShip') / (wait + ms);
-      this.run(
-        ship,
-        [
-          { opacity: 0, translate: '-60vw 0', rotate: '-6deg' },
-          { opacity: 1, translate: '-40vw 0', rotate: '-4deg', offset: come * 0.3 },
-          { opacity: 1, translate: '0 0', rotate: '0deg', offset: come },
-          { opacity: 1, translate: '0 0', rotate: '0deg', offset: 0.9 },
-          { opacity: 0, translate: `0 ${GO.sink}px`, rotate: '0deg' },
-        ],
-        wait + ms,
-      );
-    }
+    this.attend(h('div', { cls: o.flip ? 'view flip' : 'view' }, el));
     this.run(
       el,
       [

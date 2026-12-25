@@ -117,6 +117,7 @@ export function resultsOf(s: GameState, done: readonly Done[]): Results | null {
   const gate = due.find((e) => e.track !== null)?.track;
   const sorted = (players: readonly PlayerId[]) => order.filter((p) => players.includes(p));
   const limits = of(events, 'discard_limits')[0]?.limits ?? null;
+  const blocked = of(events, 'land_blocked');
   return {
     dice: roll?.dice ?? null,
     omen: of(events, 'omen_rolled')[0]?.face ?? null,
@@ -136,11 +137,8 @@ export function resultsOf(s: GameState, done: readonly Done[]): Results | null {
       ? { track: gate, players: sorted(due.filter((e) => e.track === gate).map((e) => e.player)) }
       : null,
     ...(limits === null ? gainsOf(events, order) : { gains: [], none: [] }),
-    blocked: of(events, 'land_blocked').map((e) => ({
-      player: e.player,
-      cards: e.cards,
-      any: e.gold,
-    })),
+    blocked: blocked.map((e) => ({ player: e.player, cards: e.cards, any: e.gold })),
+    held: s.board.hexes[blocked[0]?.hex ?? -1]?.terrain ?? null,
     limits,
     robber:
       limits === null

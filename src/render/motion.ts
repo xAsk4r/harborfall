@@ -62,7 +62,9 @@ const MS = {
   dice: 1000,
   land: 160,
   read: 430,
-  /** At a table the dice then go to their place by the total; this is the end of `read`. */
+  /** People around a table read it together: the window with what to take opens after this. */
+  readTable: 900,
+  /** The dice lie on the map as long as that window is open; then they go to their place. */
   home: 300,
 
   // ---- the board ----

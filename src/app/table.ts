@@ -50,6 +50,7 @@ import { confirmDialog, settingsDialog } from '../ui/dialogs';
 import { button, h } from '../ui/dom';
 import type { Modal } from '../ui/modal';
 import { options, toggle } from '../ui/parts';
+import { raidOverlay } from '../ui/raid';
 import { closingDialog } from '../ui/table/closing';
 import { TableHud } from '../ui/table/hud';
 import {
@@ -103,6 +104,7 @@ const BUILDS: Readonly<Partial<Record<TableTileId, Action['type']>>> = {
 
 export async function openTable(o: TableOptions): Promise<TableHandle> {
   const theme = DEFAULT_THEME;
+  const { ms } = theme.motion;
   let table = o.session;
   let settings = o.settings;
   let look: TableLook = loadTableLook();
@@ -120,6 +122,8 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
   let inflight = 0;
   /** The dice are on their way: the screen keeps telling the game as it was. */
   let aloft = false;
+  /** The window about the last step has been shown. */
+  let said = false;
   let pending: Promise<void> = Promise.resolve();
   let stopped = false;
   let room = '';
@@ -182,6 +186,7 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
     points: (p, by) => void commit({ type: 'add_points', player: p, amount: by }),
     win: () => askWin(),
     results: () => showResults(),
+    told: () => void renderer.sendDiceHome(),
     fix: (patch) => {
       if (fix) fix = { ...fix, ...patch };
       refresh();
@@ -207,19 +212,37 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
     round: true,
     turned: () => hud.across(table.state.current),
     carryDice: hud.carryDice,
+    diceSpot: () => hud.diceSpot(renderer.diceRoom()),
     anchorFor: hud.anchorFor,
     insets: hud.insets,
     reducedMotion: motion.matches || settings.skip,
     label: t(isSea ? 'board.labelSea' : 'board.label'),
     onArm: (p) => hud.setArmed(p !== null),
     onView: (moved) => hud.setMoved(moved),
-    onRaid: (raid) => hud.landfall(raid.strength, raid.defense),
+    onRaid: (raid) => {
+      const { choice } = table.state.exp ?? {};
+      return raidOverlay(
+        raid,
+        settings.skip
+          ? ms.raidSkip
+          : motion.matches || settings.speed === 'fast'
+            ? ms.raidFast
+            : ms.raid,
+        {
+          name,
+          flip: hud.across(table.state.current),
+          choosing: choice?.kind === 'pillage' ? choice.queue : [],
+        },
+      );
+    },
     onMoment: (m) => {
       if (m.kind === 'landed') {
         // the dice lie still: now the corner may tell what they show
         aloft = false;
         refresh();
       }
+      // a raid is seen before anyone hears what it means
+      if (m.kind === 'read' && !raided()) tell();
       hud.moment(m);
     },
     onFocus: (f) =>
@@ -253,7 +276,10 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
       .then(() => {
         inflight -= 1;
         aloft = false;
-        hud.diceHome();
+        if (renderer.diceLie) {
+          // with nothing to hand out, nobody has to press anything first
+          if (!hud.telling) void renderer.sendDiceHome();
+        } else hud.diceHome();
         if (inflight === 0) refresh();
       });
   }
@@ -268,6 +294,9 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
     table = r.session;
     save();
     mode = null;
+    said = false;
+    // whoever plays on has read the window
+    hud.closeResults();
     if (table.state.phase !== 'roll') builder = null;
     const { state } = table;
     aloft = !renderer.reducedMotion && r.events.some((e) => e.type === 'dice_rolled');
@@ -291,7 +320,7 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
       (setupOver ||
         last.action.type === 'pillage_city' ||
         events.some((e) => e.type === 'dice_rolled'));
-    if (told && !look.hidden.includes('results')) showResults();
+    if (told) tell();
     for (const e of events)
       if (e.type === 'capital_due')
         hud.toast(t('table.capitalDue', { track: trackName(e.track) }), 'info');
@@ -312,6 +341,20 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
     refresh();
   }
 
+  /** The raiders came with the last throw: their scene goes before the window. */
+  const raided = (): boolean =>
+    lived(table.log)
+      .at(-1)
+      ?.events.some((e) => e.type === 'raiders_attack') ?? false;
+
+  /** The window opens by itself once for a step, as soon as there is something to say. */
+  function tell(): void {
+    if (said || look.hidden.includes('results')) return;
+    if (resultsOf(table.state, lived(table.log)) === null) return;
+    said = true;
+    showResults();
+  }
+
   function showResults(): void {
     if (aloft) return;
     const r = resultsOf(table.state, lived(table.log));
@@ -322,7 +365,7 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
       r.gains.length + r.blocked.length + (r.gate?.players.length ?? 0) === 0;
     // a window that only says "nothing" would cost everybody a tap
     if (quiet) hud.toast(t('table.nobody'), 'info');
-    else hud.showResults(r);
+    else hud.showResults(r, renderer.diceLie ? renderer.diceRoom() : null);
   }
 
   // ---------- pressing ----------

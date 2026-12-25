@@ -11,7 +11,6 @@ import { choiceStrip } from '../expansion';
 import { t, trackName } from '../i18n';
 import { icon, type IconId } from '../icons';
 import { Moments } from '../moments';
-import { motionMs } from '../motion';
 import { PanelSet, type PanelId } from '../panels';
 import { die, eventDie, explain, guarded, price, seal, seatVars, toaster, tools } from '../parts';
 import { fixPanel } from './fix';
@@ -36,6 +35,8 @@ import './table.css';
 
 /** From this step of seven on, the raiders are close enough to warn of them. */
 const NEAR = 4;
+/** Page pixels the window needs below the dice; with less it lies over them. */
+const LEAST_WINDOW = 260;
 
 const sideButton = (id: IconId, label: string, act: string): HTMLButtonElement =>
   h(
@@ -83,6 +84,8 @@ export class TableHud {
   private readonly total = h('b', { cls: 'total' });
   private readonly dice = h('span', { cls: 'dice' });
   private readonly by = h('small', { cls: 'by' });
+  /** The emblem of whoever threw, once the turn is over. */
+  private readonly thrower = h('span', { cls: 'thrower' });
   private readonly result: HTMLButtonElement;
   private readonly main: HTMLButtonElement;
   // ---- the sides ----
@@ -99,6 +102,7 @@ export class TableHud {
   private look: TableLook;
   private folded = false;
   private thrown = '';
+  private faces = '';
   private paid = '';
   /** Whom the open window speaks to. */
   private reader: PlayerId = 0;
@@ -151,6 +155,7 @@ export class TableHud {
       },
       this.total,
       this.dice,
+      this.thrower,
       this.by,
     );
     this.main = h('button', {
@@ -311,6 +316,19 @@ export class TableHud {
     this.dice.classList.add('rolling');
   }
 
+  /**
+   * Where the dice come to rest: in the upper half of the free sea as the reader sees it, so that the
+   * window about them opens below and hides neither the dice nor the total over them.
+   */
+  diceSpot(room: { readonly above: number; readonly below: number }): { x: number; y: number } {
+    const r = this.room.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = this.across(this.model?.current ?? 0)
+      ? Math.max(r.top + r.height / 2, r.bottom - room.above)
+      : Math.min(r.top + r.height / 2, r.top + room.above);
+    return { x, y };
+  }
+
   /** The dice lie at their place, however the last throw ended. */
   diceHome(): void {
     this.dice.classList.remove('rolling');
@@ -390,36 +408,32 @@ export class TableHud {
     }
   }
 
-  /** The longship runs in; the window tells the rest. Resolves when people have seen it. */
-  landfall(strength: number, defense: number): Promise<void> {
-    const seat = this.model?.current ?? 0;
-    this.moments.banner({
-      seat,
-      sign: 'swords',
-      title: t('table.landed'),
-      sub: t('table.raidEven', { s: strength, d: defense }),
-      wait: 'raidForces',
-      landfall: true,
-      flip: this.across(seat),
-    });
-    return new Promise((r) => setTimeout(r, motionMs('raidShip') + motionMs('raidForces')));
-  }
-
   // ---------- the window ----------
-  showResults(r: Results): void {
+  /** `dice` is the height the dice take on the map while they lie there. */
+  showResults(r: Results, dice: { readonly above: number; readonly below: number } | null): void {
+    const far = this.across(r.by);
     this.panels.close();
     this.moments.quiet();
     this.reader = r.by;
-    this.window.show(r);
-    this.window.el.classList.toggle('flip', this.across(r.by));
+    // the dice and their total keep their place on the map; a low screen has none to spare
+    const free = this.room.getBoundingClientRect();
+    const taken = dice ? dice.above + dice.below : 0;
+    const beside = dice !== null && free.height - taken > LEAST_WINDOW;
+    this.window.show(r, beside);
+    const { style } = this.window.el;
+    const edge = far ? window.innerHeight - free.bottom : free.top;
+    style.setProperty('--dice-room', beside ? `${taken + edge}px` : '');
+    this.window.el.classList.toggle('flip', far);
     this.root.classList.add('telling');
   }
 
   closeResults(): void {
+    if (!this.telling) return;
     const had = this.window.el.contains(document.activeElement);
     this.window.hide();
     this.root.classList.remove('telling');
     if (had) this.main.focus({ preventScroll: true });
+    this.on.told();
   }
 
   get telling(): boolean {
@@ -571,13 +585,19 @@ export class TableHud {
     const [a, b] = r.dice;
     const who = t('table.lastRoll', { name: m.seats[r.by]?.name ?? '' });
     setNumber(this.total, a + b);
-    this.dice.replaceChildren(
-      die(a, this.kind.expansion),
-      die(b),
-      ...(r.omen === null ? [] : [eventDie(r.omen)]),
-    );
+    const faces = [a, b, r.omen].join();
+    // dice on their way home are not swapped for others that show the same
+    if (faces !== this.faces) {
+      this.faces = faces;
+      this.dice.replaceChildren(
+        die(a, this.kind.expansion),
+        die(b),
+        ...(r.omen === null ? [] : [eventDie(r.omen)]),
+      );
+    }
     this.result.classList.toggle('old', !r.now);
     this.by.textContent = r.now ? '' : who;
+    this.thrower.replaceChildren(...(r.now ? [] : [seal(r.by)]));
     this.result.setAttribute(
       'aria-label',
       [

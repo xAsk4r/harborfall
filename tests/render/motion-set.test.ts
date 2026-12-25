@@ -59,8 +59,9 @@ describe('the motion set', () => {
     expect(ms.open).toBeLessThanOrEqual(1600);
     // both modes throw the same dice; a throw never takes longer than in Phase 1
     expect(ms.dice + ms.land + ms.read).toBeLessThanOrEqual(1590);
-    // the way home at a table is part of the time to read, so it costs nobody a wait
-    expect(ms.home).toBeLessThan(ms.read);
+    // around a table everybody gets time to read them, before the window opens
+    expect([ms.dice, ms.readTable]).toEqual([1000, 900]);
+    expect(ms.home).toBeLessThan(ms.readTable);
   });
 
   it('is the only place with such numbers', () => {

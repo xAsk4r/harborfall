@@ -427,7 +427,13 @@
   --die: 43px;
   gap: 5px;
 }
-/* the throw of the turn before: still there to look up, and clearly over */
+/* the throw of the turn before: still there to look up, clearly over, with whoever threw it */
+.tb .result .thrower {
+  --seal: 27px;
+  position: absolute;
+  inset-block-start: -9px;
+  inset-inline-start: -9px;
+}
 .tb .result.old :is(.total, .dice) {
   opacity: 0.55;
 }
@@ -454,20 +460,40 @@
 }
 
 /* ---------- the window with what to hand out ---------- */
+/* in the middle of the sea left for the map; while the dice lie there, below them */
 .tb .window {
+  --head: calc(var(--dice-room, 0px) / var(--k) + 8px);
+  --foot: calc(var(--dock-b) + var(--dock-h) + 22px);
   position: absolute;
-  inset: 8px 0 calc(var(--dock-b) + var(--dock-h) + 26px);
+  inset: var(--head) var(--after) var(--foot) var(--before);
   z-index: 4;
   display: grid;
-  gap: 9px;
+  gap: 8px;
   align-content: start;
-  inline-size: 560px;
-  max-inline-size: calc(100% - 20px);
+  inline-size: 520px;
+  max-inline-size: calc(100% - var(--before) - var(--after));
   block-size: fit-content;
-  max-block-size: calc(100% - var(--dock-b) - var(--dock-h) - 34px);
+  max-block-size: calc(100% - var(--head) - var(--foot));
   margin: auto;
-  padding: 14px 20px 16px;
+  padding: 11px 18px 13px;
   overflow: auto;
+}
+.tb .window.wide {
+  inline-size: 780px;
+}
+.window.wide .window-body {
+  grid-template-columns: 1fr 1fr;
+  gap: 9px 18px;
+  align-items: start;
+}
+.window.wide .cards {
+  grid-column: 2;
+  grid-row: 1 / 9;
+}
+/* read from the other side of the table: the dice lie at the other end */
+.around .window.flip {
+  inset-block: calc(var(--dock-h) + 22px) var(--head);
+  max-block-size: calc(100% - var(--head) - var(--dock-h) - 22px);
 }
 .window header {
   display: flex;
@@ -479,10 +505,10 @@
   font: 400 32px/1.3 var(--display);
 }
 .window .dice {
-  --die: 50px;
+  --die: 42px;
 }
 .window .sum {
-  font: 400 62px/1 var(--display);
+  font: 400 54px/1 var(--display);
 }
 .window-body {
   display: grid;
@@ -494,13 +520,17 @@
 .gains li {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 18px;
+  gap: 2px 16px;
   align-items: center;
-  min-block-size: 45px;
+  min-block-size: 41px;
   border-block-start: 1px solid var(--paper-lo);
 }
 .gains li:first-child {
   border: 0;
+}
+.gains .empty {
+  min-block-size: 33px;
+  color: var(--ink-soft);
 }
 .who-tag {
   --seal: 28px;
@@ -512,9 +542,29 @@
   min-inline-size: 106px;
   font-size: 18px;
 }
+/* the playing cards to take: any of these ranks */
+.ranks {
+  display: inline-flex;
+  gap: 2px;
+}
+.rank {
+  display: grid;
+  place-items: center;
+  min-inline-size: 21px;
+  block-size: 28px;
+  padding-inline: 2px;
+  font: 800 14px/1 var(--text);
+  color: var(--ink);
+  background: var(--paper-hi);
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+}
+.gains .who-tag:has(.share) {
+  min-inline-size: 136px;
+}
 .got-n {
   display: inline-flex;
-  gap: 5px;
+  gap: 4px;
   align-items: center;
 }
 .got-n b {
@@ -527,23 +577,35 @@
 .window :is(small, .none, .hint) {
   font-size: 14px;
 }
-.window :is(.any, .tied b) {
+.window .any {
   font-weight: 700;
 }
 /* what the robber kept: smaller, below what counts */
 .kept {
-  padding-block-start: 4px;
+  margin-block-start: 5px;
+  padding-block-start: 5px;
   border-block-start: 2px dashed var(--paper-line);
 }
-.kept li {
+.window .kept h3 {
+  font-size: 14.5px;
+}
+.kept .gains li {
   min-block-size: 30px;
+}
+.kept .got-n {
+  opacity: 0.75;
 }
 .kept .got-n b {
   font-size: 20px;
 }
-.kept .goods {
+.kept .got-n .goods {
   inline-size: 22px;
   block-size: 22px;
+}
+.kept .rank {
+  min-inline-size: 18px;
+  block-size: 22px;
+  font-size: 12.5px;
 }
 .window .names {
   display: flex;
@@ -568,18 +630,44 @@
   font-size: 17px;
   line-height: 1.4;
 }
-.gate-card {
-  display: grid;
+/* a coloured card: our own drawing of a colour with a number or a sign */
+.tinted {
+  display: inline-grid;
   place-items: center;
-  inline-size: 34px;
-  block-size: 46px;
-  font-size: 20px;
-  color: var(--mark);
-  background: var(--t);
-  border: 2px solid var(--ink);
+  flex: none;
+  inline-size: var(--card-w, 35px);
+  block-size: calc(var(--card-w, 35px) * 1.46);
+  font: 400 calc(var(--card-w, 35px) * 0.74) / 1 var(--display);
+  color: var(--cream);
+  border: 3px solid var(--paper-hi);
   border-radius: 6px;
+  box-shadow: 0 0 0 1.5px var(--ink);
 }
-.attack,
+.tinted b {
+  font-weight: 400;
+}
+.tinted :is(.sign, .ico) {
+  inline-size: 68%;
+  block-size: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tinted.green {
+  background: var(--academy);
+}
+.tinted.blue {
+  background: var(--council);
+}
+.tinted.yellow {
+  color: var(--ink);
+  background: var(--commerce);
+}
+.tinted.red {
+  background: var(--die-red);
+}
 .seven {
   display: grid;
   gap: 8px;
@@ -587,21 +675,34 @@
   background: var(--slot);
   border-radius: 9px;
 }
-.verdict {
-  font: 400 27px/1.2 var(--display);
-  text-align: center;
-}
-.attack.lost .verdict {
-  color: var(--bad);
-}
-.window .versus {
-  font-weight: 700;
-  text-align: center;
-}
-.attack .names,
 .seven .names {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+}
+/* the result of a raid in one line; each player's part stands in their own */
+.attack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  align-items: baseline;
+  padding: 3px 12px;
+  background: var(--slot);
+  border-radius: 9px;
+}
+.verdict {
+  font: 400 24px/1.4 var(--display);
+}
+.attack.lost .verdict,
+.gains .loss {
+  color: var(--bad);
+}
+.attack.won .verdict,
+.gains .thanks {
+  color: var(--good);
+}
+.gains :is(.loss, .thanks) {
+  margin-inline-start: auto;
+  font-weight: 700;
 }
 .share {
   display: inline-flex;
@@ -609,23 +710,11 @@
   align-items: center;
   margin-inline-start: 5px;
 }
-.attack small {
-  display: block;
-  font-weight: 700;
-}
-.loss small {
-  color: var(--bad);
-}
-.tied {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px 14px;
-}
 .tb .window > .primary {
   justify-self: center;
   inline-size: 190px;
-  min-block-size: 54px;
-  font-size: 27px;
+  min-block-size: 50px;
+  font-size: 26px;
 }
 
 /* ---------- sheets: beside the side buttons, over open sea ---------- */
@@ -1209,12 +1298,21 @@
     /* the buttons at the top stay free, so one sheet can follow another */
     max-block-size: calc(100% - var(--dock-b) - var(--dock-h) - 90px);
   }
-  .tb .window {
+  .tb .window,
+  .tb .window.wide,
+  .around .window.flip {
     inset: auto 10px calc(var(--dock-b) + var(--dock-h) + 16px);
     inline-size: auto;
     max-inline-size: 640px;
-    max-block-size: calc(100% - var(--dock-b) - var(--dock-h) - 26px);
+    max-block-size: calc(100% - var(--head) - var(--foot));
     padding: 12px 14px 14px;
+  }
+  .window.wide .window-body {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .window.wide .cards {
+    grid-area: auto;
   }
   .tb .sheet-growth {
     inline-size: auto;
@@ -1224,10 +1322,6 @@
   }
   .gate-row .names {
     grid-column: 1 / 3;
-  }
-  .attack .names,
-  .seven .names {
-    grid-template-columns: repeat(2, 1fr);
   }
   .gains li {
     gap: 2px 12px;
