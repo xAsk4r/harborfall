@@ -39,7 +39,7 @@ test('setup, roll, secret cards, next turn, declared win, reload', async ({ page
   const { dice } = await stored(page);
   const total = (dice?.a ?? 0) + (dice?.b ?? 0);
   await expect(page.locator('.total')).toHaveText(String(total));
-  if (total !== 7) await expect(page.locator('.glow.on').first()).toBeAttached();
+  if (total !== 7) await expect(page.locator('.glows.on .glow.on').first()).toBeAttached();
 
   // a development card: its name is only behind the cover
   await act(page, 'tb-seat-0').click();
@@ -57,7 +57,7 @@ test('setup, roll, secret cards, next turn, declared win, reload', async ({ page
 
   await act(page, 'tb-next').click();
   await expect(page.locator('.place.current')).toContainText('فهد');
-  await expect(page.locator('.glow.on')).toHaveCount(0);
+  await expect(page.locator('.glows.on')).toHaveCount(0);
 
   // points are entered by hand; the strip shows them at once
   await act(page, 'tb-develop').click();

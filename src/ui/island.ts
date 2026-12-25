@@ -274,8 +274,10 @@ export function island(
   const tiles = land.map((h) => {
     const dim = s('path', { class: 'dim', d: hexPath(h, R * 0.985) });
     dims.set(h, dim);
-    return s('g', { class: 'tile', style: rank(h) }, tile(h), dim);
+    return s('g', { class: 'tile', style: rank(h) }, tile(h));
   });
+  // each fades as one: a fade per tile would paint the whole map again for every frame
+  const shade = s('g', { class: 'dims' }, ...dims.values());
   const rims = land
     .filter((h) => h.token > 0)
     .map((h) => {
@@ -290,6 +292,7 @@ export function island(
       glows.set(h, g);
       return g;
     });
+  const shine = s('g', { class: 'glows' }, ...rims);
   const svg = s(
     'svg',
     {
@@ -313,9 +316,10 @@ export function island(
       : []),
     coast(land),
     ...tiles,
+    shade,
     s('path', { class: 'hex-edge', d: land.map((h) => hexPath(h, R * 0.985)).join('') }),
     ...signs.map(({ h, at }) => harbor(h, at)),
-    ...rims,
+    shine,
     ...land
       .filter((h) => h.token > 0)
       .map((h) => {
@@ -329,11 +333,15 @@ export function island(
   return {
     svg,
     light(total) {
+      const on = total > 0;
+      for (const layer of [shade, shine]) layer.classList.toggle('on', on);
       for (const h of land) {
-        const won = total > 0 && h.token === total;
-        dims.get(h)?.classList.toggle('on', total > 0 && !won);
-        glows.get(h)?.classList.toggle('on', won);
+        const won = on && h.token === total;
         discs.get(h)?.classList.toggle('on', won);
+        // going out, the layers fade with what they last showed
+        if (!on) continue;
+        dims.get(h)?.classList.toggle('on', !won);
+        glows.get(h)?.classList.toggle('on', won);
       }
     },
   };

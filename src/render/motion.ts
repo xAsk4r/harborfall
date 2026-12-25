@@ -115,6 +115,8 @@ const MS = {
   swell: 2400,
   /** The sea drifts by `go.drift` across and half of it down. */
   drift: 213_000,
+  /** A layer as large as the screen moves this often: every frame of it repaints everything. */
+  driftStep: 33,
   glint: 1100,
   /** Between glints: at least, and at most this much more. */
   glintWait: 260,
@@ -197,6 +199,7 @@ export function motionVars(m: Motion): [string, string][] {
     ...Object.entries(m.ms).map(([k, n]): [string, string] => [`--ms-${k}`, `${n}ms`]),
     ...Object.entries(m.go).map(([k, n]): [string, string] => [`--go-${k}`, `${n}px`]),
     ...Object.entries(m.ease).map(([k, f]): [string, string] => [`--ease-${k}`, cssEase(f)]),
+    ['--ease-drift', `steps(${Math.round(m.ms.drift / m.ms.driftStep)})`],
     ['--mo-fast', String(m.fast)],
   ];
 }

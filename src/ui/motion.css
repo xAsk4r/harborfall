@@ -164,7 +164,7 @@
   :root:is([data-motion='full'], [data-motion='fast']) {
     /* the sea: it drifts under everything, and gulls beat their wings while they cross */
     .sea .water {
-      animation: fx-drift var(--ms-drift) linear infinite;
+      animation: fx-drift var(--ms-drift) var(--ease-drift) infinite;
     }
     .flock.up svg {
       animation: fx-wings var(--ms-wings) var(--ease-glide) infinite alternate;
@@ -277,11 +277,14 @@
     }
 
     /* the roll on the land: what pays lights up and its number hops, the rest steps back */
-    .dim,
-    .glow {
-      transition:
-        opacity calc(var(--ms-fade) * var(--mo)) var(--ease-arrive),
-        visibility calc(var(--ms-fade) * var(--mo));
+    .dims,
+    .glows {
+      transition: opacity calc(var(--ms-fade) * var(--mo)) var(--ease-arrive);
+      will-change: opacity;
+    }
+    /* painted once and then only moved; a map that is zoomed in is painted sharp instead */
+    .tb-board:not(.zoomed) .island {
+      will-change: transform;
     }
     .token.on {
       animation: fx-hop calc(var(--ms-pulse) * var(--mo)) var(--ease-glide);
