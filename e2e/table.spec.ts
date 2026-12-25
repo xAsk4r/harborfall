@@ -125,6 +125,48 @@ test('a win is asked, declared, and taken back; parts of the screen can be hidde
   await expect(page.locator('.opposite .place')).toHaveCount(1);
 });
 
+test('the screen stays on while a table is open, also after the page was away', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const seen = { asked: 0, held: 0 };
+    const request = () => {
+      seen.asked += 1;
+      seen.held += 1;
+      const lock = {
+        released: false,
+        release: () => {
+          if (!lock.released) seen.held -= 1;
+          lock.released = true;
+          return Promise.resolve();
+        },
+      };
+      Object.assign(window, { __lock: lock });
+      return Promise.resolve(lock);
+    };
+    Object.assign(window, { __awake: seen });
+    Object.defineProperty(navigator, 'wakeLock', { value: { request } });
+  });
+  const awake = () =>
+    page.evaluate(
+      () => (window as unknown as { __awake: { asked: number; held: number } }).__awake,
+    );
+  await resume(page, played({ seats: 3 }, 4), '/?dev=1&still=1');
+  expect(await awake()).toEqual({ asked: 1, held: 1 });
+  // the browser takes it back from a hidden page
+  await page.evaluate(async () => {
+    await (window as unknown as { __lock: { release(): Promise<void> } }).__lock.release();
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(await awake()).toEqual({ asked: 2, held: 1 });
+  await settle(page, false);
+  await act(page, 'home').click();
+  const leave = page.locator('[aria-modal="true"] .btn.primary');
+  if (await leave.isVisible()) await leave.click();
+  await expect(page.locator('.menu')).toBeVisible();
+  expect((await awake()).held).toBe(0);
+});
+
 test('an old or damaged table offers a new one and stops nothing', async ({ page }) => {
   for (const [key, value] of [
     ['harborfall.table.v1', '{"seats":[]}'],

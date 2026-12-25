@@ -74,6 +74,7 @@ import {
   saveTableSession,
 } from './save';
 import { countRolls } from './stats';
+import { stayAwake } from './awake';
 import { cardStep, cardsOf, pickOf, type CardPlay } from './tableCards';
 import { fixSpots, fixTools, type FixState } from './tableFix';
 import {
@@ -989,9 +990,11 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
       },
     });
 
+  const sleep = stayAwake();
   return {
     destroy() {
       stopped = true;
+      sleep();
       motion.removeEventListener('change', applySettings);
       for (const m of dialogs) m.close();
       renderer.destroy();
