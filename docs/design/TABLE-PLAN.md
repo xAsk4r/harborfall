@@ -74,7 +74,7 @@ What the spike did **not** prove, so Phase 2 must not assume it:
 
 It opens when the dice lie still **and** the third die is fully settled, because a raid can turn a city into a settlement before anyone is paid. In this order, and only the lines that apply:
 
-1. The dice and the total, large.
+1. The dice and the total, large: they stay on the map above the window and go to their corner when it closes.
 2. Raid: strength against defence, each player's share, who loses which city, who becomes guardian. On a tie for the strongest, each of them draws one Uno card of a colour they choose.
 3. The gate: «اسحبوا ورقة صفراء» and the names, in turn order from the player on turn, with the reminder of four cards at most.
 4. What each player receives: seal, name, goods with their number. Players who receive nothing share one last line.
@@ -116,7 +116,7 @@ It is the catalogue of the game inside the game.
 - Links to review carry a small «للمراجعة» mark, and one filter shows only those. Today: caravan (yellow 3, 5, 6), harvest claim (yellow 4, 7), all red cards, and the third blue skip of the informant, with a note beside it that a classic box has two blue skips and a blue 9 can replace the third.
 - **A test fails** if a card has no link, if two cards share a colour and symbol, or if the copies differ from the game's own counts. It is `tests/ui/table-links.test.ts`.
 - The cards drawn here are our own: a coloured card, a number or a plain symbol. No logo and no look of the real product.
-- Two card texts say «خام» while the card itself is called «حديد». Phase 4 makes them one word.
+- The goods word is «حديد» everywhere since Phase 4; two card texts said «خام».
 
 ## 7. Standing rules for the later phases
 
@@ -141,7 +141,7 @@ It is the catalogue of the game inside the game.
 | 4     | Notebook, link data moved and tested, before you play, «لعبت بطاقة»; removal of the decks, the private screen and the cover                                                                                                                           | Every card can be looked up, and every card that touches the map can be played    |
 | 5     | Islands, ships and pirate on screen; motion check in table mode; seats across the table; phone and tablet; table mode first in the menu; full run of all tests                                                                                        | The whole table works at every size with islands                                  |
 
-Between phases, two things are unfinished on purpose. Until Phase 4 the special and development cards are played by hand only: the notebook that says which real card is which, and «لعبت بطاقة», are not there yet. As built in Phase 3, the device deals no cards any more, and islands, seats across the table and table mode first in the menu, planned for Phase 5, are done (the owner's second brief of 2026-12-25). For that reason we advise publishing only after Phase 5, or after Phase 4 if the islands may wait; the owner decides.
+Since Phase 4 the notebook and «لعبت بطاقة» are there; until then the special and development cards were played by hand only. As built in Phase 3, the device deals no cards any more, and islands, seats across the table and table mode first in the menu, planned for Phase 5, are done (the owner's second brief of 2026-12-25). For that reason we advise publishing only after Phase 5, or after Phase 4 if the islands may wait; the owner decides.
 
 Sentences that become wrong, to change in the same commit as the code: `docs/SPEC.md` "Trade manners and tabletop mode"; `docs/design/DESIGN.md` sections 7 (no robber in table mode), 10 and 12 (cover); the table column of `docs/ANIMATIONS.md`; `docs/design/screens.md` "Not in table mode, because the pieces are physical" and "Facts the device never shows in table mode"; `docs/design/ART-REQUESTS.md` "Not requested" (violet and ivory pieces); the header of `src/ui/table/model.ts`. `table-notes.md` stays as the record of the earlier round.
 

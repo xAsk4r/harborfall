@@ -155,29 +155,31 @@ Every pressable thing has these states:
 | Disabled       | Grey timber, no shadow. It stays focusable and says why: missing goods are hollow with a red number |
 | Waiting        | The label stays, and a small rope ring turns at its side                                            |
 
-| Component                | Contents and special states                                                                                                                                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Primary button           | Brass, at most one on a screen. Roll before the dice, then end turn, in the same place. On the menu, a saved game makes "continue" the brass button and "new game" becomes timber    |
-| Build tile               | Piece, name, cost on a parchment strip. Normal, missing goods, selected, no pieces left («نفدت القطع», proposed)                                                                     |
-| Player panel             | Seal, name, points, cards, progress cards, knights, levels. Waiting, current turn (brass ring), thinking, award holder (ribbon at the seal)                                          |
-| Player place, table mode | Seat colour, seal, name, points in a badge. Current (raised, brass ring), sheet open (light ring), received a card (scroll mark). Pressing it opens the profile                      |
-| Side button, table mode  | Icon over a short word; the raider button also carries the count. Open: brass. On a phone the word is only read aloud                                                                |
-| Sheet, table mode        | One at a time: raiders, log, costs, develop, a player. Beside the side buttons; from the bottom on a phone. Closes with its button, by pressing the same side button, or with Escape |
-| Card reference           | A tab for each track; card name, count, text.                                                                                                                                        |
-| Goods card               | Painted window, icon, count, name. Normal, raised, selected, just arrived                                                                                                            |
-| Progress card            | Track colour, picture, name; full text when open. Playable, not now, over the limit (red edge)                                                                                       |
-| Dialog                   | Parchment, heading, close button, buttons at the bottom. Opens from the thing that caused it. Escape closes it when closing is allowed                                               |
-| Choice strip             | A parchment strip above the bottom row: the question, options, back, cancel. The board keeps its size and stays in use                                                               |
-| Stepper                  | Minus, number, plus, each at least 44 px. Ends disabled                                                                                                                              |
-| Switch and segments      | Sun-bleached track, ink knob; the selected segment is brass                                                                                                                          |
-| Text field               | Light parchment, ink edge, seal of the seat beside it, aligned to the right. Error: red edge and a sentence below                                                                    |
-| Raider track             | Painted scene, seven steps with the ship, attack against defence (bot mode only). Safe, in danger (red step pulses once), arrived                                                    |
-| Dice                     | Ivory and red dice, an event die with the ship or a gate. Table mode: always in the bottom left corner beside the total. Hidden, landed, faded after the turn                        |
-| Status line              | One parchment tag above the primary button                                                                                                                                           |
-| Toast                    | Parchment tag at the top centre for 3.5 s. Information in ink, error with a red edge and icon                                                                                        |
-| Notice                   | A line at the top of a sheet for failed loading or a damaged save, with the action that solves it                                                                                    |
-| Empty                    | A dashed card outline, and a sentence if nothing else is there                                                                                                                       |
-| Loading                  | Sea and title at once; a small ship crosses the shallow water below                                                                                                                  |
+| Component                | Contents and special states                                                                                                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Primary button           | Brass, at most one on a screen. Roll before the dice, then end turn, in the same place. On the menu, a saved game makes "continue" the brass button and "new game" becomes timber |
+| Build tile               | Piece, name, cost on a parchment strip. Normal, missing goods, selected, no pieces left («نفدت القطع», proposed)                                                                  |
+| Player panel             | Seal, name, points, cards, progress cards, knights, levels. Waiting, current turn (brass ring), thinking, award holder (ribbon at the seal)                                       |
+| Player place, table mode | Seat colour, seal, name, points in a badge. Current (raised, brass ring), sheet open (light ring), received a card (scroll mark). Pressing it opens the profile                   |
+| Side button, table mode  | Icon over a short word; the raider button also carries the count. Open: brass. On a phone the word is only read aloud                                                             |
+| Sheet, table mode        | One at a time: raiders, log, develop, a player. Beside the side buttons; from the bottom on a phone. Closes with its button, by pressing the same side button, or with Escape     |
+| Notebook, table mode     | One large sheet from its side button: a tab for each page, live text and our own drawn cards. Remembers the last page. Closes with one tap                                        |
+| Card window, table mode  | The cards of this game by real colour and sign; then what one card does, and one brass button to play it on the map                                                               |
+| Card reference           | A tab for each track; card name, count, text.                                                                                                                                     |
+| Goods card               | Painted window, icon, count, name. Normal, raised, selected, just arrived                                                                                                         |
+| Progress card            | Track colour, picture, name; full text when open. Playable, not now, over the limit (red edge)                                                                                    |
+| Dialog                   | Parchment, heading, close button, buttons at the bottom. Opens from the thing that caused it. Escape closes it when closing is allowed                                            |
+| Choice strip             | A parchment strip above the bottom row: the question, options, back, cancel. The board keeps its size and stays in use                                                            |
+| Stepper                  | Minus, number, plus, each at least 44 px. Ends disabled                                                                                                                           |
+| Switch and segments      | Sun-bleached track, ink knob; the selected segment is brass                                                                                                                       |
+| Text field               | Light parchment, ink edge, seal of the seat beside it, aligned to the right. Error: red edge and a sentence below                                                                 |
+| Raider track             | Painted scene, seven steps with the ship, attack against defence (bot mode only). Safe, in danger (red step pulses once), arrived                                                 |
+| Dice                     | Ivory and red dice, an event die with the ship or a gate. Table mode: always in the bottom left corner beside the total. Hidden, landed, faded after the turn                     |
+| Status line              | One parchment tag above the primary button                                                                                                                                        |
+| Toast                    | Parchment tag at the top centre for 3.5 s. Information in ink, error with a red edge and icon                                                                                     |
+| Notice                   | A line at the top of a sheet for failed loading or a damaged save, with the action that solves it                                                                                 |
+| Empty                    | A dashed card outline, and a sentence if nothing else is there                                                                                                                    |
+| Loading                  | Sea and title at once; a small ship crosses the shallow water below                                                                                                               |
 
 ## 9. Actions in the bot game
 
@@ -247,8 +249,8 @@ The special cards are called **«البطاقات الخارقة»** everywhere,
 | Table, develop sheet          | «اختر لاعبًا من الشريط»                             | Says how to change the player                                 |
 | Table, folded                 | «أظهر الأدوات»                                     | The way back from «كبّر اللوحة»                                |
 | Table on a phone, fold button | «أخفِ الأدوات»                                      | The board does not grow there, so «كبّر اللوحة» would be wrong |
-| Table, costs sheet            | «عند الرمي»                                        | Heading over the reminders for 7 and the raid                 |
-| Table, costs sheet            | «كل مستوى يكلّف سلعًا بقدر رقمه»                     | Says the improvement costs in one line                        |
+| Table, notebook, costs        | «عند الرمي»                                        | Heading over the reminders for 7 and the raid                 |
+| Table, notebook, costs        | «كل مستوى يكلّف سلعًا بقدر رقمه»                     | Says the improvement costs in one line                        |
 | Table, settings               | «ترتيب اللاعبين»: «في جهة واحدة» or «حول الطاولة»  | The two arrangements                                          |
 
 Phase 2 needed a few more. The owner approved these on 2026-12-25 too; each is one line in `src/ui/i18n/ar.ts`:
@@ -270,3 +272,5 @@ Phase 3 added two, approved by the owner on the same day:
 | ------------------------------- | ------------------------------- |
 | Table, ribbon when a raid lands | «وصل الغزاة!»                   |
 | Under it                        | «قارنوا قوة الفرسان بعدد المدن» |
+
+Table phase 4 (notebook, «لعبت بطاقة», the window after a roll) added more. They wait for the owner's reading; all are `table.*` in `src/ui/i18n/ar.ts`, and the pictures are in `docs/handoffs/table-4/`.

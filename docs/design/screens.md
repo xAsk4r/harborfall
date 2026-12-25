@@ -118,19 +118,21 @@ Table mode has no settings, help, results or error state. A saved session that c
 
 Pictures of every row at the four sizes: `e2e/design.spec.ts` writes them to `docs/screenshots/design/`.
 
-| ID  | Screen or state                                                                  | Picture                         |
-| --- | -------------------------------------------------------------------------------- | ------------------------------- |
-| L1  | Setup: whose turn, what to place, lit spots                                      | `table-1-setup`                 |
-| L2  | Before the roll; the last roll is pale                                           | `table-sea-2-before-roll`       |
-| L3  | The window after a roll: takes, blocked, gold, hand limits, raid                 | `table-2-window`                |
-| L4  | Building: tiles, lit spots, what to pay, undo                                    | `table-3-early`, `table-4-late` |
-| L5  | Sheets: raiders, log, costs, development, a player with pieces, tracks and rates | `table-5-*`                     |
-| L6  | Folded                                                                           | `table-6-fold`                  |
-| L7  | Settings: arrangement, what to show, correction, end, new table                  | `table-7-settings`              |
-| L8  | Correction mode                                                                  | `table-8-fix`                   |
-| L9  | Around the table                                                                 | `table-9-around`                |
-| L10 | Questions on the map: raider or pirate, knight to give up, capital               | none                            |
-| L11 | Closing screen                                                                   | `table-end`                     |
+| ID  | Screen or state                                                           | Picture                         |
+| --- | ------------------------------------------------------------------------- | ------------------------------- |
+| L1  | Setup: whose turn, what to place, lit spots                               | `table-1-setup`                 |
+| L2  | Before the roll; the last roll is pale                                    | `table-sea-2-before-roll`       |
+| L3  | The window after a roll: takes, blocked, gold, hand limits, raid          | `table-2-window`                |
+| L4  | Building: tiles, lit spots, what to pay, undo                             | `table-3-early`, `table-4-late` |
+| L5  | Sheets: raiders, log, development, a player with pieces, tracks and rates | `table-5-*`                     |
+| L6  | Folded                                                                    | `table-6-fold`                  |
+| L7  | Settings: arrangement, what to show, correction, end, new table           | `table-7-settings`              |
+| L8  | Correction mode                                                           | `table-8-fix`                   |
+| L9  | Around the table                                                          | `table-9-around`                |
+| L10 | Questions on the map: raider or pirate, knight to give up, capital        | none                            |
+| L11 | Closing screen, with where the points come from                           | `table-end`                     |
+| L12 | Notebook: eleven pages                                                    | `table-book-*`                  |
+| L13 | «لعبت بطاقة»: the list, then one card                                     | `table-card-1`, `table-card-2`  |
 
 ### Planned for table mode (Phase 2)
 
@@ -139,7 +141,7 @@ Not in the code yet. They come from the owner's notes; see `table-notes.md`. Pic
 | ID  | Screen or state                                                                                             | Picture                                |
 | --- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | N1  | Raider sheet: painted map, steps, count                                                                     | `a-table-raid`                         |
-| N2  | Costs sheet: building, city levels, reminders                                                               | `a-table-costs`                        |
+| N2  | Costs sheet, now a page of the notebook (L12)                                                               | `a-table-costs`                        |
 | N3  | Card reference: three tabs                                                                                  | `a-table-cards`                        |
 | N4  | Profile of a player: points and levels, name, way to the cards                                              | `a-table-player`                       |
 | N5  | Develop: change points and levels of the chosen player                                                      | `a-table-develop`                      |
