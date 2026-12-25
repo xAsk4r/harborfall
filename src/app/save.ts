@@ -2,11 +2,14 @@ import {
   applyAction,
   createGame,
   hashState,
+  parseTableSession,
   SEA_MAPS,
+  tableSessionToText,
   type Action,
   type GameEvent,
   type GameMode,
   type GameState,
+  type TableSession,
 } from '../engine';
 // type-only: the bot code itself loads with the game, not with the menu
 import type { Difficulty } from '../bots';
@@ -18,6 +21,7 @@ const SETTINGS_KEY = 'harborfall.settings.v1';
 const TUTORIAL_KEY = 'harborfall.tutorial.v1';
 const MENU_KEY = 'harborfall.menu.v1';
 const TABLE_KEY = 'harborfall.table.v1';
+const TABLE_SESSION_KEY = 'harborfall.table.v2';
 const X_TUTORIAL_KEY = 'harborfall.tutorial.expansion.v1';
 const SEA_TUTORIAL_KEY = 'harborfall.tutorial.sea.v1';
 
@@ -115,6 +119,24 @@ export function saveTable(table: Table | null): void {
     /* nothing to clear */
   }
 }
+
+/**
+ * The rules-based table session, for the screen that will replace the one above. `problem` says
+ * what is stored cannot be opened: the person is offered a new table.
+ */
+export function loadTableSession(): {
+  readonly session: TableSession | null;
+  readonly problem: 'old' | 'damaged' | null;
+} {
+  const raw = read(TABLE_SESSION_KEY);
+  if (raw === null) return { session: null, problem: read(TABLE_KEY) === null ? null : 'old' };
+  const r = parseTableSession(raw);
+  return r.ok ? { session: r.session, problem: null } : { session: null, problem: r.reason };
+}
+
+/** False when the device could not store it. */
+export const saveTableSession = (t: TableSession): boolean =>
+  write(TABLE_SESSION_KEY, tableSessionToText(t));
 
 /** Accepts only a well-formed config; anything else (old saves, edits) falls back to Normal. */
 function parseConfig(raw: unknown): GameConfig {
