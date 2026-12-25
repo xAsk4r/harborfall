@@ -1,0 +1,14 @@
+/* Rakkas, SIL Open Font License: src/assets/fonts/OFL-rakkas.txt. Title, large numbers and tokens. */
+@font-face {
+  font-family: Rakkas;
+  font-display: block;
+  src: url(../assets/fonts/rakkas-arabic-400-normal.woff2) format('woff2');
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE80-FEFC;
+}
+@font-face {
+  font-family: Rakkas;
+  font-display: block;
+  src: url(../assets/fonts/rakkas-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF;
+}

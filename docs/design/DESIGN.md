@@ -18,16 +18,18 @@ There is no bar and no frame around the screen. Things float on the sea, each wi
 
 ## 2. Where each thing is changed
 
-The team is still discussing the interface, so each kind of change has one home. The prototypes already work this way, and Phase 2 keeps it:
+The team is still discussing the interface, so each kind of change has one home:
 
-| To change                  | Edit only                 | In the prototype       |
-| -------------------------- | ------------------------- | ---------------------- |
-| Colours, type, materials   | tokens and materials file | `a/look.css`           |
-| Places and sizes of panels | layout file               | `a/layout.css`         |
-| Faces of cards             | card file                 | `a/cards.css`          |
-| What a component contains  | component functions       | `parts.ts`, `table.ts` |
+| To change                        | Edit only                                      | In the prototype |
+| -------------------------------- | ---------------------------------------------- | ---------------- |
+| Colours, type, spacing, depth    | `src/render/theme.ts`                          | `a/look.css`     |
+| Painted materials                | `scripts/art/materials.js`, then run the build | `tools/kit.ts`   |
+| Which panels exist, start open   | `src/ui/panels.ts`                             | `a/layout.css`   |
+| Places and sizes of panels       | `src/ui/hud.css`, `src/ui/table/table.css`     | `a/layout.css`   |
+| Faces of cards                   | `src/ui/cards.ts`, `src/ui/cards.css`          | `a/cards.css`    |
+| What a shared component contains | `src/ui/parts.ts`, `src/ui/parts.css`          | `parts.ts`       |
 
-Both prototype directions use the same markup and differ only in these three CSS files. TypeScript never contains a colour or a panel position. `look.css` is the only file with colour values; a check in `tools/prototypes.spec.ts` fails when another file has one. The board renderer reads its colours from the same tokens, so seats are defined once.
+`theme.ts` is the only file with colour values, apart from the three files that paint pictures in code when an image is missing (`textures.ts`, `expansionArt.ts`, `seaArt.ts`). Vite writes its values into the page as CSS variables before the first paint, and both board renderers read the same object, so a seat is defined once. `tests/ui/colours.test.ts` fails when another file has a colour or uses a variable that nobody defines.
 
 ## 3. Colour roles
 

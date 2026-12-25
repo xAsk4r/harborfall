@@ -5,18 +5,7 @@
   box-sizing: border-box;
 }
 :root {
-  --wood-dark: #3e2414;
-  --wood: #6b4428;
-  --paper: #f4ead2;
-  --ink: #2b2118;
-  --gold: #ffd34d;
-  --focus: #0b57d0;
-  --res-wood: #3f7a3a;
-  --res-brick: #c0643a;
-  --res-wool: #8fc75a;
-  --res-grain: #e3b745;
-  --res-ore: #8a8f99;
-  font-family: 'Tajawal', system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--text);
   color: var(--ink);
 }
 html,
@@ -27,7 +16,7 @@ body {
   background:
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 2px, transparent 2px 120px),
     repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, rgba(0, 0, 0, 0.05) 1px 3px),
-    var(--wood);
+    var(--timber);
 }
 #app {
   position: fixed;
@@ -94,7 +83,7 @@ canvas:focus-visible {
 }
 .btn.on,
 .tab.on {
-  outline: 3px solid var(--gold);
+  outline: 3px solid var(--lit);
 }
 .btn.big {
   font-size: 19px;

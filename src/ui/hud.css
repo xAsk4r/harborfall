@@ -31,7 +31,7 @@
 }
 .pcard.active,
 .hud-me.active {
-  outline: 3px solid var(--gold);
+  outline: 3px solid var(--lit);
 }
 .avatar {
   display: grid;
@@ -281,7 +281,7 @@
 .rcard.dev.playable {
   opacity: 1;
   cursor: pointer;
-  outline: 3px solid var(--gold);
+  outline: 3px solid var(--lit);
 }
 .rcard.dev .nm {
   font-size: 14px;
@@ -688,7 +688,7 @@
 }
 .track .cells li.on {
   background-color: var(--tc);
-  border-color: var(--gold);
+  border-color: var(--lit);
   filter: none;
 }
 /* one strip per track: level 5 is its top fifth, level 1 its bottom fifth */
@@ -776,7 +776,7 @@
 .rcard.boon.playable {
   opacity: 1;
   cursor: pointer;
-  outline: 3px solid var(--gold);
+  outline: 3px solid var(--lit);
 }
 .rcard.boon .nm {
   font-size: 13px;
@@ -1076,7 +1076,7 @@
   pointer-events: auto;
 }
 .arm-btn {
-  outline: 3px solid var(--gold);
+  outline: 3px solid var(--lit);
 }
 .pinfo .isl {
   color: #7a3f0a;

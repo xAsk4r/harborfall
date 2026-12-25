@@ -57,7 +57,7 @@
   transform: rotate(180deg);
 }
 .tb-seat.current {
-  box-shadow: 0 0 0 4px var(--gold);
+  box-shadow: 0 0 0 4px var(--lit);
 }
 .tb-seat-roll {
   min-inline-size: 2ch;
@@ -84,7 +84,7 @@
   touch-action: none;
   user-select: none;
   background: radial-gradient(circle at 50% 45%, #2f7ba6, #1c4f72 75%);
-  border: 6px solid var(--wood-dark);
+  border: 6px solid var(--timber-d);
   border-radius: 18px;
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.4);
 }
@@ -98,7 +98,7 @@
 }
 .tb-hot {
   fill: rgba(255, 221, 90, 0.22);
-  stroke: var(--gold);
+  stroke: var(--lit);
   stroke-width: 6;
   animation: tb-hot 0.9s ease-in-out 3;
 }
@@ -277,7 +277,7 @@
 .tb-card {
   margin-block: 8px;
   padding: 8px 10px;
-  border: 2px solid var(--wood);
+  border: 2px solid var(--timber);
   border-radius: 10px;
 }
 .tb-card p {

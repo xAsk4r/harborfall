@@ -244,7 +244,7 @@ export class SeaLayer {
         g.circle(x, 25, 9).fill(col.color).stroke({ width: 2, color: 0xfbf3dc });
         const e = new Text({
           text: '●▲■◆'[seat] ?? '',
-          style: { fontFamily: this.theme.fontSans, fontSize: 9, fill: 0xffffff },
+          style: { fontFamily: this.theme.type.reading, fontSize: 9, fill: 0xffffff },
         });
         e.resolution = 3;
         e.anchor.set(0.5);
@@ -271,7 +271,7 @@ export class SeaLayer {
     const label = new Text({
       text: `+${points}`,
       style: {
-        fontFamily: this.theme.fontSerif,
+        fontFamily: this.theme.type.display,
         fontSize: 64,
         fontWeight: 'bold',
         fill: this.theme.highlight.color,

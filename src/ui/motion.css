@@ -31,7 +31,7 @@
   color: #fff;
   background:
     linear-gradient(rgba(255, 255, 255, 0.24), transparent 45%, rgba(0, 0, 0, 0.2)), var(--pc);
-  border-block: 4px double var(--gold);
+  border-block: 4px double var(--lit);
   clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 50%, 100% 100%, 0 100%, 24px 50%);
   text-shadow: 0 2px 3px rgba(0, 0, 0, 0.75);
   will-change: transform, opacity;
@@ -63,7 +63,7 @@
   inline-size: 130px;
   block-size: 130px;
   border-radius: 50%;
-  border: 5px solid var(--gold);
+  border: 5px solid var(--lit);
   background: radial-gradient(rgba(255, 211, 77, 0.5), transparent 65%);
 }
 .gain {
@@ -72,7 +72,7 @@
   font-size: 34px;
   font-weight: 700;
   line-height: 1;
-  color: var(--gold);
+  color: var(--lit);
   text-shadow:
     0 0 3px #2b2118,
     0 0 3px #2b2118,
@@ -170,7 +170,7 @@
       position: absolute;
       inset: -4px;
       border-radius: 11px;
-      box-shadow: 0 0 14px 4px var(--gold);
+      box-shadow: 0 0 14px 4px var(--lit);
       opacity: 0;
       pointer-events: none;
       animation: fx-breathe 1.5s ease-in-out infinite alternate;

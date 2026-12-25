@@ -575,7 +575,7 @@ export class BoardRenderer {
     const label = new Text({
       text: type === 'generic' ? '3:1' : '2:1',
       style: {
-        fontFamily: theme.fontSerif,
+        fontFamily: theme.type.display,
         fontSize: 19,
         fontWeight: 'bold',
         fill: theme.harbor.ink,
@@ -991,7 +991,7 @@ export class BoardRenderer {
     const label = new Text({
       text: String(sum),
       style: {
-        fontFamily: theme.fontSerif,
+        fontFamily: theme.type.display,
         fontSize: 42,
         fontWeight: 'bold',
         fill: hot ? theme.token.hot : theme.token.ink,

@@ -10,7 +10,7 @@ import {
 } from 'pixi.js';
 import { RESOURCES, type Resource, type Terrain } from '../engine';
 import { artRng, createLayout } from './layout';
-import type { Theme } from './theme';
+import { GAME_SEATS, type Theme } from './theme';
 import { loadAtlas, loadIcon } from './art';
 import { buildExpansionTextures, type ExpansionTextures } from './expansionArt';
 import { buildSeaTextures, type SeaTextures } from './seaArt';
@@ -459,7 +459,7 @@ function tokenTexture(pk: Packer, theme: Theme, n: number): Baked {
   const ink = n === 6 || n === 8 ? t.hot : t.ink;
   const label = new Text({
     text: String(n),
-    style: { fontFamily: theme.fontSerif, fontSize: r * 1.05, fontWeight: 'bold', fill: ink },
+    style: { fontFamily: theme.type.display, fontSize: r * 1.05, fontWeight: 'bold', fill: ink },
   });
   label.anchor.set(0.5);
   label.y = -r * 0.14;
@@ -715,12 +715,11 @@ export async function buildTextures(
   await yieldTask();
   const card = {} as Record<Resource | 'dev', Baked>;
   for (const r of [...RESOURCES, 'dev'] as const) card[r] = cardTexture(pk, theme, r);
-  const settlement = theme.players.map(
+  const seats = theme.players.slice(0, GAME_SEATS);
+  const settlement = seats.map(
     (_, i) => core?.[`settlement.${i}`] ?? pieceTexture(pk, theme, i, 'settlement'),
   );
-  const city = theme.players.map(
-    (_, i) => core?.[`city.${i}`] ?? pieceTexture(pk, theme, i, 'city'),
-  );
+  const city = seats.map((_, i) => core?.[`city.${i}`] ?? pieceTexture(pk, theme, i, 'city'));
   await yieldTask();
   const robber = core?.['robber'] ?? robberTexture(pk, theme);
   const shadow = shadowTexture(pk, theme);
