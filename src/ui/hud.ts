@@ -101,9 +101,9 @@ export class Hud {
     cls: 'hud-opp',
     attrs: { role: 'group', 'aria-label': t('hud.playersLabel') },
   });
-  private readonly bank = h('div', { cls: 'hud-bank paper', text: t('hud.bank') });
-  private readonly status = h('div', { cls: 'hud-status paper', attrs: { role: 'status' } });
-  private readonly me = h('div', { cls: 'hud-me paper' });
+  private readonly bank = h('div', { cls: 'hud-bank panel', text: t('hud.bank') });
+  private readonly status = h('div', { cls: 'hud-status panel', attrs: { role: 'status' } });
+  private readonly me = h('div', { cls: 'hud-me panel' });
   private readonly hand = h('div', { cls: 'fan hand', attrs: { role: 'group' } });
   private readonly devFan = h('div', {
     cls: 'fan devs base-only',
@@ -112,19 +112,19 @@ export class Hud {
   private readonly diceBox = h('div', { cls: 'dice' });
   // ---- expansion parts (hidden in base games) ----
   private readonly meter = h('div', {
-    cls: 'hud-meter paper',
+    cls: 'hud-meter panel',
     attrs: { role: 'img', id: 'hud-meter' },
   });
   private readonly chart = h(
     'aside',
-    { cls: 'hud-chart paper', attrs: { 'aria-label': t('x.chart'), id: 'hud-chart' } },
+    { cls: 'hud-chart panel', attrs: { 'aria-label': t('x.chart'), id: 'hud-chart' } },
     h('h2', { text: t('x.chart') }),
   );
   private readonly comFan = h('div', { cls: 'fan coms', attrs: { role: 'group' } });
   private readonly boonFan = h('div', { cls: 'fan boons', attrs: { role: 'group' } });
   private readonly boonWarn = h('p', { cls: 'boon-warn', attrs: { role: 'status' } });
   private readonly choiceBox = h('section', {
-    cls: 'hud-choice paper',
+    cls: 'hud-choice panel',
     attrs: { role: 'group', id: 'hud-choice' },
   });
   private chartToggle: HTMLButtonElement | null = null;
@@ -134,13 +134,13 @@ export class Hud {
   private readonly logList = h('ol', { cls: 'log-list' });
   private readonly logBox = h(
     'aside',
-    { cls: 'hud-log paper', attrs: { 'aria-label': t('hud.logTitle'), id: 'hud-log' } },
+    { cls: 'hud-log panel', attrs: { 'aria-label': t('hud.logTitle'), id: 'hud-log' } },
     h('h2', { text: t('hud.logTitle') }),
     this.logList,
   );
   private readonly costsBox = h(
     'aside',
-    { cls: 'hud-costs paper', attrs: { 'aria-label': t('hud.costsTitle'), id: 'hud-costs' } },
+    { cls: 'hud-costs panel', attrs: { 'aria-label': t('hud.costsTitle'), id: 'hud-costs' } },
     h('h2', { text: t('hud.costsTitle') }),
     ...(['road', 'ship', 'settlement', 'city', 'dev'] as const).map((k) =>
       h(
@@ -383,7 +383,7 @@ export class Hud {
     return h(
       'section',
       {
-        cls: `pcard paper${p.active ? ' active' : ''}`,
+        cls: `pcard panel${p.active ? ' active' : ''}`,
         aria: t('hud.playerAria', {
           name,
           points: t('hud.points', { n: p.vp }),

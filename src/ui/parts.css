@@ -456,6 +456,9 @@ legend,
 .switch small {
   grid-column: 2;
 }
+.switch:not(:has(small)) .knob {
+  grid-row: 1;
+}
 .switch .knob {
   display: grid;
   grid-row: 1 / span 2;

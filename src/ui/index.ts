@@ -1,7 +1,7 @@
 export { Hud } from './hud';
-export { showMenu } from './menu';
+export { loadingScreen, showMenu } from './menu';
 export { showTable, type TableHost } from './table/screen';
-export { parseTable, type Table } from './table/model';
+export { newTable, parseTable, type Table } from './table/model';
 export type { Level, MenuModel, MenuPrefs, Mode } from './menu';
 export { Modal } from './modal';
 export { setMotion } from './motion';
@@ -16,7 +16,7 @@ export {
   tutorialDialog,
   victoryDialog,
 } from './dialogs';
-export type { TradeModel, VictoryModel } from './dialogs';
+export type { SwapModel, TradeModel, VictoryModel } from './dialogs';
 export { describeEvent } from './log';
 export {
   t,

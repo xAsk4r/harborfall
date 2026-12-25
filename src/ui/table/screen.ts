@@ -1,12 +1,11 @@
-import { PLAYER_IDS, type Track } from '../../engine';
+import type { Track } from '../../engine';
 import { button, clear, h } from '../dom';
 import { boonName, boonText, devDesc, devName, t, trackName } from '../i18n';
 import { Modal } from '../modal';
+import type { Settings } from '../model';
 import { boardSvg, diceRow, raiderTrack } from './art';
 import { zoomable, type View } from './zoom';
 import {
-  MAX_SEATS,
-  MIN_SEATS,
   RAID_AT,
   TRACKS,
   BOON_LIMIT,
@@ -17,7 +16,6 @@ import {
   toggleDev,
   drawBoon,
   dropBoon,
-  newTable,
   nextTurn,
   roll,
   setSeat,
@@ -25,110 +23,26 @@ import {
   type Rng,
   type Seat,
   type Table,
-  type TableMode,
 } from './model';
 import './table.css';
 
 export interface TableHost {
+  readonly table: Table;
   readonly rng: Rng;
-  load(): Table | null;
-  save(t: Table | null): void;
+  readonly settings: Settings;
+  save(t: Table): void;
+  changeSettings(next: Settings): void;
+  /** Back to the menu; the session stays saved. */
   exit(): void;
+  /** Forgets the session and goes to the setup of a new one. */
+  restart(): void;
 }
 
 const COLORS = ['#2f6fd0', '#e0a800', '#2e8b57', '#c63d3d', '#7b4fb5', '#e8e4da'];
-const defaultName = (i: number): string =>
-  i < PLAYER_IDS.length
-    ? t(`player.${PLAYER_IDS[i] as 0}`)
-    : t(`table.player${i}` as 'table.player4');
 
-function setup(host: TableHost, done: (table: Table) => void): HTMLElement {
-  let count = 4;
-  let mode: TableMode = 'base';
-  let islands = false;
-  const names = Array.from({ length: MAX_SEATS }, (_, i) => defaultName(i));
-  const root = h('main', { cls: 'tb-setup paper' });
-  const pick = <T extends string | number>(
-    label: string,
-    values: readonly T[],
-    current: T,
-    text: (v: T) => string,
-    set: (v: T) => void,
-  ) =>
-    h(
-      'div',
-      { cls: 'tb-row', attrs: { role: 'group', 'aria-label': label } },
-      h('b', { text: label }),
-      ...values.map((v) => {
-        const b = button(text(v), () => set(v), v === current ? 'btn on' : 'btn', {
-          attrs: { 'aria-pressed': String(v === current), 'data-act': `tb-pick-${v}` },
-        });
-        return b;
-      }),
-    );
-  const render = () => {
-    clear(root);
-    const counts = Array.from({ length: MAX_SEATS - MIN_SEATS + 1 }, (_, i) => i + MIN_SEATS);
-    root.append(
-      h('h1', { text: t('table.title') }),
-      h('p', { text: t('table.intro') }),
-      pick(t('table.players'), counts, count, String, (v) => {
-        count = v;
-        render();
-      }),
-      pick<TableMode>(
-        t('menu.mode'),
-        ['base', 'expansion'],
-        mode,
-        (v) => t(`mode.${v}`),
-        (v) => {
-          mode = v;
-          render();
-        },
-      ),
-      pick<'no' | 'yes'>(
-        t('menu.sea'),
-        ['no', 'yes'],
-        islands ? 'yes' : 'no',
-        (v) => t(v === 'yes' ? 'table.yes' : 'table.no'),
-        (v) => {
-          islands = v === 'yes';
-          render();
-        },
-      ),
-      ...Array.from({ length: count }, (_, i) =>
-        h('input', {
-          cls: 'field tb-name',
-          aria: t('table.nameOf', { n: i + 1 }),
-          attrs: { value: names[i] as string, maxlength: '16', autocomplete: 'off' },
-          style: { '--c': COLORS[i] as string },
-          on: { input: (e) => (names[i] = (e.target as HTMLInputElement).value) },
-        }),
-      ),
-      button(
-        t('table.start'),
-        () =>
-          done(
-            newTable(
-              names.slice(0, count).map((n, i) => n.trim() || defaultName(i)),
-              mode,
-              host.rng,
-              islands,
-            ),
-          ),
-        'btn primary big',
-        { attrs: { 'data-act': 'tb-start' } },
-      ),
-      button(t('table.back'), () => host.exit(), 'btn'),
-    );
-  };
-  render();
-  return root;
-}
-
-/** Tabletop mode: setup, then the shared board with one private screen per player. */
+/** Tabletop mode: the shared board with one private screen per player. */
 export function showTable(el: HTMLElement, host: TableHost): void {
-  let table = host.load();
+  let table = host.table;
   let drawer: Modal | null = null;
   let panelHidden = false;
   const zoom: { view: View } = { view: { k: 1, x: 0, y: 0 } };
@@ -151,7 +65,7 @@ export function showTable(el: HTMLElement, host: TableHost): void {
     });
     drawer = modal;
     const draw = () => {
-      const now = table as Table;
+      const now = table;
       const seat = now.seats[i] as Seat;
       modal.setTitle(seat.name);
       clear(modal.body);
@@ -174,7 +88,7 @@ export function showTable(el: HTMLElement, host: TableHost): void {
         set(next);
         draw();
       };
-      const patch = (p: Partial<Seat>) => update(setSeat(table as Table, i, p));
+      const patch = (p: Partial<Seat>) => update(setSeat(table, i, p));
       const step = (label: string, value: number, max: number, change: (n: number) => void) => {
         const b = (text: string, n: number, name: string) => {
           const x = h('button', {
@@ -200,7 +114,7 @@ export function showTable(el: HTMLElement, host: TableHost): void {
       if (now.mode === 'base') {
         const buy = button(
           t('table.buy', { n: now.devDeck.length }),
-          () => update(buyDev(table as Table, i)),
+          () => update(buyDev(table, i)),
           'btn primary',
           {
             attrs: { 'data-act': 'tb-buy' },
@@ -218,7 +132,7 @@ export function showTable(el: HTMLElement, host: TableHost): void {
               ? null
               : button(
                   t(d.used ? 'table.undo' : 'table.use'),
-                  () => update(toggleDev(table as Table, i, k)),
+                  () => update(toggleDev(table, i, k)),
                   'btn small',
                 );
           if (act) act.disabled = d.used ? d.played !== now.turn : !canPlayDev(now, i, k);
@@ -246,11 +160,7 @@ export function showTable(el: HTMLElement, host: TableHost): void {
       if (seat.boons.length > BOON_LIMIT)
         modal.body.append(h('p', { cls: 'error', text: t('table.tooMany') }));
       seat.boons.forEach((card, k) => {
-        const drop = button(
-          t('table.drop'),
-          () => update(dropBoon(table as Table, i, k)),
-          'btn small',
-        );
+        const drop = button(t('table.drop'), () => update(dropBoon(table, i, k)), 'btn small');
         drop.disabled = !canDropBoon(now, i);
         modal.body.append(
           h(
@@ -269,7 +179,7 @@ export function showTable(el: HTMLElement, host: TableHost): void {
           ...TRACKS.map((track: Track) => {
             const draw = button(
               t('table.draw', { track: trackName(track) }),
-              () => update(drawBoon(table as Table, i, track)),
+              () => update(drawBoon(table, i, track)),
               'btn small',
             );
             draw.disabled = seat.boons.length >= BOON_LIMIT;
@@ -308,10 +218,6 @@ export function showTable(el: HTMLElement, host: TableHost): void {
   function render(): void {
     clear(el);
     const now = table;
-    if (now === null) {
-      el.append(setup(host, set));
-      return;
-    }
     const d = now.dice;
     const total = d === null ? 0 : d.a + d.b;
     const tabs = now.seats.map((_, i) => seatTab(now, i));
@@ -337,14 +243,14 @@ export function showTable(el: HTMLElement, host: TableHost): void {
             t('table.roll'),
             () => {
               freshRoll = true;
-              set(roll(table as Table, host.rng));
+              set(roll(table, host.rng));
             },
             'btn primary big',
             {
               attrs: { 'data-act': 'tb-roll' },
             },
           )
-        : button(t('table.next'), () => set(nextTurn(table as Table)), 'btn primary big', {
+        : button(t('table.next'), () => set(nextTurn(table)), 'btn primary big', {
             attrs: { 'data-act': 'tb-next' },
           });
     if (d !== null && freshRoll) {
@@ -376,9 +282,7 @@ export function showTable(el: HTMLElement, host: TableHost): void {
             t('table.newGame'),
             () => {
               ask.close();
-              table = null;
-              host.save(null);
-              render();
+              host.restart();
             },
             'btn primary',
           ),
@@ -399,7 +303,7 @@ export function showTable(el: HTMLElement, host: TableHost): void {
           hide,
           h(
             'div',
-            { cls: panelHidden ? 'tb-dice paper mini' : 'tb-dice paper' },
+            { cls: panelHidden ? 'tb-dice panel mini' : 'tb-dice paper' },
             h('p', {
               cls: 'tb-turn',
               text: t('table.turn', { name: now.seats[now.current]?.name ?? '' }),

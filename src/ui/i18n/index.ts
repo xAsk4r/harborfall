@@ -23,6 +23,13 @@ export function t(key: Key, params: Params = {}): string {
   return dictionary[key].replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? ''));
 }
 
+/** The same text in pieces, for sentences that hold a picture where a word would stand. */
+export const tParts = <T>(key: Key, params: Readonly<Record<string, T>>): (string | T)[] =>
+  dictionary[key]
+    .split(/\{(\w+)\}/)
+    .map((part, i) => (i % 2 === 0 ? part : (params[part] ?? '')))
+    .filter((part) => part !== '');
+
 export const resName = (r: Resource): string => t(`res.${r}`);
 export const devName = (d: DevCard): string => t(`dev.${d}`);
 export const devDesc = (d: DevCard): string => t(`devDesc.${d}`);

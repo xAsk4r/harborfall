@@ -458,7 +458,7 @@ export function expansionTutorial(
   root.append(
     h(
       'div',
-      { cls: 'raid-box paper xtut-box' },
+      { cls: 'raid-box panel xtut-box' },
       h('h2', { text: t('xtut.title') }),
       h(
         'ul',

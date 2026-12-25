@@ -45,16 +45,15 @@ export async function startGame(page: Page, seed: number, o: StartOptions = {}):
   const settings = o.fast === false ? JSON.stringify({ speed: 'normal', skip: false }) : FAST;
   await page.addInitScript((s) => localStorage.setItem('harborfall.settings.v1', s), settings);
   await page.goto('/?dev=1');
+  // the seed and the level of each opponent are advanced options
+  await page.locator('details.bots > summary').click();
   await page.fill('#seed', String(seed));
   if (o.mode) await page.check(`#mode-${o.mode}`);
   if (o.map) {
     await page.check('#sea');
     await page.check(`#map-${o.map}`);
   }
-  if (o.levels) {
-    await page.locator('details.bots > summary').click();
-    for (const [i, l] of o.levels.entries()) await page.check(`#lvl${i + 1}-${l}`);
-  }
+  for (const [i, l] of (o.levels ?? []).entries()) await page.check(`#lvl${i + 1}-${l}`);
   await page.uncheck('#tut');
   await page.click('#btn-new');
   await page.waitForFunction(() => Boolean(window.__hf));

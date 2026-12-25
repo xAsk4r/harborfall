@@ -453,7 +453,7 @@
     padding: 10px 12px 2px;
     min-block-size: 70px;
   }
-  .btn {
+  .hud .btn {
     font-size: 13px;
     padding: 4px 9px;
     min-block-size: 38px;
@@ -732,13 +732,13 @@
   font-weight: 700;
   font-size: 11px;
 }
-.track .btn {
+.hud .track .btn {
   margin-block-start: auto;
   padding-inline: 2px;
   font-size: 11px;
   line-height: 1.25;
 }
-.btn.small {
+.hud .btn.small {
   font-size: 13px;
   padding: 3px 8px;
   min-block-size: 30px;
@@ -1184,4 +1184,34 @@
   align-self: flex-start;
   flex: none;
   margin-block-end: 6px;
+}
+
+/* cost squares of the old HUD, until it moves to `price` */
+.hud .pip {
+  display: inline-block;
+  inline-size: 14px;
+  block-size: 14px;
+  background: var(--rc);
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  vertical-align: middle;
+}
+.pips {
+  display: inline-flex;
+  gap: 3px;
+}
+.res-wood {
+  --rc: var(--res-wood);
+}
+.res-brick {
+  --rc: var(--res-brick);
+}
+.res-wool {
+  --rc: var(--res-wool);
+}
+.res-grain {
+  --rc: var(--res-grain);
+}
+.res-ore {
+  --rc: var(--res-ore);
 }

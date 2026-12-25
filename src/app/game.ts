@@ -29,6 +29,7 @@ import {
   redactEvent,
   viewFor,
   type Action,
+  type Card,
   type ActionError,
   type DevCard,
   type GameEvent,
@@ -78,6 +79,7 @@ import {
   type HudModel,
   type Modal,
   type Settings,
+  type SwapModel,
   type TradeModel,
   setMotion,
 } from '../ui';
@@ -273,6 +275,8 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   hud.setPlayDev((k) => playDev(k));
 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // the number discs are painted once, so their typeface has to be there first
+  await document.fonts.load('400 48px Rakkas', '0123456789:').catch(() => []);
   const renderer = await BoardRenderer.create(host, visible(), {
     theme,
     anchorFor: hud.anchorFor,
@@ -770,6 +774,19 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     } else closeAuto();
   }
 
+  /** Swaps that involve a commodity. The price of each kind comes from the engine's own answer. */
+  function exchangeModel(legal: readonly Action[]): SwapModel {
+    const swaps = legal.flatMap((a) => (a.type === 'exchange' ? [a] : []));
+    const ratio: Partial<Record<Card, number>> = {};
+    for (const a of swaps) {
+      if (ratio[a.give] !== undefined) continue;
+      const r = applyAction(state, a);
+      const done = r.ok ? r.events.find((e) => e.type === 'exchanged') : undefined;
+      if (done?.type === 'exchanged') ratio[a.give] = done.ratio;
+    }
+    return { options: swaps.map((a) => ({ give: a.give, receive: a.receive })), ratio };
+  }
+
   function tradeModel(legal: readonly Action[]): TradeModel {
     const me = state.players[viewer] as GameState['players'][number];
     const tr = state.trade;
@@ -785,6 +802,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         ),
         ratio,
       },
+      ...(isX ? { exchange: exchangeModel(legal) } : {}),
       offer:
         tr && tr.from === viewer
           ? {
@@ -815,6 +833,10 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
             tradeDlg?.modal.close();
             void run();
           }
+        },
+        exchange: (give, receive) => {
+          tradeDlg?.modal.close();
+          afterHuman(commit({ type: 'exchange', player: human, give, receive }));
         },
         propose: (give: Hand, want: Hand, giveCom: CommodityHand, wantCom: CommodityHand) => {
           // empty commodity parts stay out of the action, so base games are unchanged

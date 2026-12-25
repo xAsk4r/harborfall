@@ -1,6 +1,7 @@
 import {
   COMMODITIES,
   RESOURCES,
+  type Card,
   type CommodityHand,
   type Hand,
   type PlayerId,
@@ -9,9 +10,83 @@ import {
 import { DEFAULT_THEME } from '../render/theme';
 import { confetti } from './confetti';
 import { button, clear, h } from './dom';
-import { fmtHand, playerName, resName, t } from './i18n';
+import { cardName, playerName, t, tParts } from './i18n';
 import type { Settings } from './model';
-import { Modal, resChip, stepper, sumHand, zeroHand } from './modal';
+import { Modal } from './modal';
+import {
+  explain,
+  goods,
+  options,
+  price,
+  seal,
+  seatVars,
+  stepper,
+  toggle,
+  type Price,
+  type Stepper,
+} from './parts';
+
+const zeroHand = (): Hand => ({ wood: 0, brick: 0, wool: 0, grain: 0, ore: 0 });
+const zeroCom = (): CommodityHand => ({ fabric: 0, ingot: 0, scroll: 0 });
+const isRes = (c: Card): c is Resource => (RESOURCES as readonly Card[]).includes(c);
+
+/** Resource and commodity cards chosen together. */
+type Cards = Record<Card, number>;
+const noCards = (): Cards => ({ ...zeroHand(), ...zeroCom() });
+const split = (c: Cards): [Hand, CommodityHand] => [
+  { wood: c.wood, brick: c.brick, wool: c.wool, grain: c.grain, ore: c.ore },
+  { fabric: c.fabric, ingot: c.ingot, scroll: c.scroll },
+];
+const kindsOf = (withCommodities: boolean): readonly Card[] =>
+  withCommodities ? [...RESOURCES, ...COMMODITIES] : RESOURCES;
+
+/** `[−] n [+]` for one kind of card, with its picture and name in front. */
+const goodsStepper = (
+  id: Card,
+  value: number,
+  max: number,
+  onChange: (n: number) => void,
+): Stepper =>
+  stepper({
+    name: cardName(id),
+    value,
+    max,
+    less: t('dlg.dec', { res: cardName(id) }),
+    more: t('dlg.inc', { res: cardName(id) }),
+    onChange,
+    lead: [goods(id), h('span', { cls: 'sname', text: cardName(id) })],
+    attrs: { 'data-res': id },
+  });
+
+/** A button for one kind of card, for choices of a single kind. */
+function goodsButton(
+  id: Card,
+  o: {
+    readonly act: string;
+    readonly on: () => void;
+    readonly label?: string;
+    readonly note?: string;
+    readonly pressed?: boolean;
+  },
+): HTMLButtonElement {
+  return h(
+    'button',
+    {
+      cls: 'btn goods-btn',
+      aria: o.label ?? cardName(id),
+      attrs: {
+        type: 'button',
+        'data-res': id,
+        'data-act': o.act,
+        ...(o.pressed === undefined ? {} : { 'aria-pressed': String(o.pressed) }),
+      },
+      on: { click: o.on },
+    },
+    goods(id),
+    h('b', { text: cardName(id) }),
+    o.note ? h('small', { text: o.note }) : null,
+  );
+}
 
 // ---------- discard ----------
 export interface DiscardModel {
@@ -30,53 +105,39 @@ export interface DiscardModel {
 
 export function discardDialog(m: DiscardModel): Modal {
   const modal = new Modal(m.title ?? t('discard.title', { n: m.owed }));
-  let pick = zeroHand();
-  let com: CommodityHand = { fabric: 0, ingot: 0, scroll: 0 };
-  const total = () => sumHand(pick) + COMMODITIES.reduce((n, c) => n + com[c], 0);
-  const render = () => {
-    clear(modal.body);
-    clear(modal.footer);
-    modal.body.append(h('p', { text: m.help ?? t('discard.help') }));
-    for (const r of RESOURCES) {
-      if (m.hand[r] === 0) continue;
-      modal.body.append(
-        stepper(r, pick[r], m.hand[r], (n) => {
-          pick = { ...pick, [r]: n };
-          render();
-          modal.body.querySelector<HTMLElement>(`[data-res="${r}"] button:last-of-type`)?.focus();
-        }),
-      );
-    }
-    for (const c of COMMODITIES) {
-      const held = m.commodities?.[c] ?? 0;
-      if (held === 0) continue;
-      modal.body.append(
-        stepper(c, com[c], held, (n) => {
-          com = { ...com, [c]: n };
-          render();
-          modal.body.querySelector<HTMLElement>(`[data-res="${c}"] button:last-of-type`)?.focus();
-        }),
-      );
-    }
-    modal.body.append(
-      h('p', {
-        cls: 'count',
-        text: t('discard.count', { a: total(), b: m.owed }),
-        attrs: { role: 'status' },
-      }),
-    );
-    const ok = button(
-      m.confirm ?? t('discard.confirm'),
-      () => m.onConfirm(pick, com),
-      'btn primary',
-      {
-        attrs: { 'data-act': 'discard-confirm' },
-      },
-    );
-    ok.disabled = !m.isLegal(pick, com);
-    modal.footer.append(ok);
+  const pick = noCards();
+  const held: Partial<Cards> = { ...m.hand, ...m.commodities };
+  const count = h('p', { cls: 'count', attrs: { role: 'status' } });
+  const ok = button(
+    m.confirm ?? t('discard.confirm'),
+    () => m.isLegal(...split(pick)) && m.onConfirm(...split(pick)),
+    'btn primary',
+    { attrs: { 'data-act': 'discard-confirm' } },
+  );
+  const show = () => {
+    count.textContent = t('discard.count', {
+      a: Object.values(pick).reduce((a, b) => a + b, 0),
+      b: m.owed,
+    });
+    explain(ok, m.isLegal(...split(pick)) ? null : count.textContent);
   };
-  render();
+  const rows = kindsOf(true)
+    .filter((id) => (held[id] ?? 0) > 0)
+    .map((id) => {
+      const row = goodsStepper(id, 0, held[id] ?? 0, (n) => {
+        pick[id] = n;
+        row.set(n);
+        show();
+      });
+      return row.el;
+    });
+  modal.body.append(
+    h('p', { text: m.help ?? t('discard.help') }),
+    h('div', { cls: 'goods-rows' }, ...rows),
+    count,
+  );
+  modal.footer.append(ok);
+  show();
   return modal;
 }
 
@@ -89,14 +150,14 @@ export function stealDialog(
   const modal = new Modal(t('steal.title'));
   modal.body.append(h('p', { text: t(byPirate ? 'steal.helpPirate' : 'steal.help') }));
   for (const v of victims) {
-    modal.body.append(
-      button(
-        t('steal.victim', { name: playerName(v.id), n: v.cards }),
-        () => onPick(v.id),
-        'btn wide',
-        { attrs: { 'data-act': `steal-${v.id}` } },
-      ),
+    const b = button(
+      t('steal.victim', { name: playerName(v.id), n: v.cards }),
+      () => onPick(v.id),
+      'btn wide',
+      { attrs: { 'data-act': `steal-${v.id}` } },
     );
+    b.prepend(seal(v.id));
+    modal.body.append(b);
   }
   return modal;
 }
@@ -104,24 +165,14 @@ export function stealDialog(
 // ---------- monopoly / year of plenty ----------
 export function monopolyDialog(onPick: (r: Resource) => void, onClose: () => void): Modal {
   const modal = new Modal(t('monopoly.title'), { closable: true, onClose });
-  modal.body.append(h('p', { text: t('monopoly.help') }));
-  const row = h('div', { cls: 'res-row' });
-  for (const r of RESOURCES) {
-    row.append(
-      h(
-        'button',
-        {
-          cls: 'btn resbtn',
-          aria: resName(r),
-          attrs: { type: 'button', 'data-res': r, 'data-act': `monopoly-${r}` },
-          on: { click: () => onPick(r) },
-        },
-        resChip(r),
-        resName(r),
-      ),
-    );
-  }
-  modal.body.append(row);
+  modal.body.append(
+    h('p', { text: t('monopoly.help') }),
+    h(
+      'div',
+      { cls: 'goods-row' },
+      ...RESOURCES.map((r) => goodsButton(r, { act: `monopoly-${r}`, on: () => onPick(r) })),
+    ),
+  );
   return modal;
 }
 
@@ -132,60 +183,68 @@ export function plentyDialog(
 ): Modal {
   const modal = new Modal(t('plenty.title'), { closable: true, onClose });
   const picks: Resource[] = [];
-  const render = () => {
-    clear(modal.body);
-    clear(modal.footer);
-    modal.body.append(h('p', { text: t('plenty.help', { a: picks.length }) }));
-    const row = h('div', { cls: 'res-row' });
-    for (const r of RESOURCES) {
-      row.append(
-        h(
-          'button',
-          {
-            cls: 'btn resbtn',
-            aria: resName(r),
-            attrs: { type: 'button', 'data-res': r, 'data-act': `plenty-${r}` },
-            on: {
-              click: () => {
-                if (picks.length < 2) picks.push(r);
-                render();
-              },
-            },
-          },
-          resChip(r),
-          resName(r),
-        ),
-      );
-    }
-    modal.body.append(row, h('p', { cls: 'count', text: picks.map(resName).join(t('log.sep')) }));
-    const pair = picks.length === 2 ? ([picks[0], picks[1]] as [Resource, Resource]) : null;
-    const ok = button(t('plenty.confirm'), () => pair && onConfirm(pair), 'btn primary', {
-      attrs: { 'data-act': 'plenty-confirm' },
-    });
-    ok.disabled = pair === null || !isLegal(pair);
-    const reset = button(t('dlg.cancel'), () => {
-      picks.length = 0;
-      render();
-    });
-    modal.footer.append(ok, reset);
+  const pair = () => (picks.length === 2 ? ([picks[0], picks[1]] as [Resource, Resource]) : null);
+  const help = h('p');
+  const chosen = h('p', { cls: 'picks', attrs: { role: 'status' } });
+  const ok = button(
+    t('plenty.confirm'),
+    () => {
+      const p = pair();
+      if (p && isLegal(p)) onConfirm(p);
+    },
+    'btn primary',
+    { attrs: { 'data-act': 'plenty-confirm' } },
+  );
+  const show = () => {
+    help.textContent = t('plenty.help', { a: picks.length });
+    const need: Record<string, number> = {};
+    for (const r of picks) need[r] = (need[r] ?? 0) + 1;
+    chosen.replaceChildren(...(picks.length > 0 ? [price(need as Price)] : []));
+    const p = pair();
+    explain(ok, p === null ? help.textContent : isLegal(p) ? null : t('err.BANK_EMPTY'));
   };
-  render();
+  modal.body.append(
+    help,
+    h(
+      'div',
+      { cls: 'goods-row' },
+      ...RESOURCES.map((r) =>
+        goodsButton(r, {
+          act: `plenty-${r}`,
+          on: () => {
+            if (picks.length < 2) picks.push(r);
+            show();
+          },
+        }),
+      ),
+    ),
+    chosen,
+  );
+  modal.footer.append(
+    ok,
+    button(t('dlg.cancel'), () => {
+      picks.length = 0;
+      show();
+    }),
+  );
+  show();
   return modal;
 }
 
 // ---------- trade ----------
-const COMS = ['fabric', 'ingot', 'scroll'] as const;
-const zeroCom = (): CommodityHand => ({ fabric: 0, ingot: 0, scroll: 0 });
+/** Swaps with the bank that the engine lists as legal, with the price of each kind to give. */
+export interface SwapModel {
+  readonly options: readonly { readonly give: Card; readonly receive: Card }[];
+  readonly ratio: Readonly<Partial<Record<Card, number>>>;
+}
 
 export interface TradeModel {
   readonly hand: Hand;
   /** The viewer's commodity cards; absent in a base game. */
   readonly commodities?: CommodityHand;
-  /** Bank/harbor swaps the engine lists as legal, with the price for each give. */
-  readonly bank: {
-    readonly options: readonly { give: Resource; receive: Resource }[];
-    readonly ratio: Readonly<Record<Resource, number>>;
-  };
+  readonly bank: SwapModel;
+  /** Swaps that give a commodity; absent in a base game. */
+  readonly exchange?: SwapModel;
   /** Open offer made by the human, if any. */
   readonly offer: null | {
     readonly give: Hand;
@@ -200,22 +259,23 @@ export interface TradeModel {
 
 export interface TradeHandlers {
   bank(give: Resource, receive: Resource): void;
+  exchange(give: Card, receive: Card): void;
   /** Returns an Arabic error message when the engine refused the offer. */
   propose(give: Hand, want: Hand, giveCom: CommodityHand, wantCom: CommodityHand): string | null;
   confirm(partner: PlayerId): void;
   cancel(): void;
 }
 
+type TradeTab = 'bank' | 'exchange' | 'players';
+
 export class TradeDialog {
   readonly modal: Modal;
   private model: TradeModel;
-  private tab: 'bank' | 'players' = 'bank';
-  private bankGive: Resource | null = null;
-  private bankGet: Resource | null = null;
-  private give = zeroHand();
-  private want = zeroHand();
-  private giveCom = zeroCom();
-  private wantCom = zeroCom();
+  private tab: TradeTab = 'bank';
+  private swapGive: Card | null = null;
+  private swapGet: Card | null = null;
+  private readonly give = noCards();
+  private readonly want = noCards();
   private error = '';
 
   constructor(
@@ -235,199 +295,119 @@ export class TradeDialog {
 
   private render(): void {
     const { modal, model } = this;
-    const focus =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement.dataset['focusKey']
-        : undefined;
+    // the pressed button is drawn again, so the focus goes to its successor
+    const at = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const act = at && modal.el.contains(at) ? at.dataset['act'] : undefined;
     clear(modal.body);
     clear(modal.footer);
-    if (model.offer) {
-      this.renderOffer(model.offer);
-      return;
+    if (model.offer) this.renderOffer(model.offer);
+    else {
+      modal.body.append(this.tabs());
+      if (this.tab === 'players') this.renderPlayers();
+      else this.renderSwap();
+      if (this.error)
+        modal.body.append(h('p', { cls: 'error', text: this.error, attrs: { role: 'alert' } }));
     }
-    const tabs = h('div', { cls: 'tabs', attrs: { role: 'tablist' } });
-    for (const [id, label] of [
-      ['bank', t('trade.tabBank')],
-      ['players', t('trade.tabPlayers')],
-    ] as const) {
-      tabs.append(
-        h('button', {
-          cls: `tab${this.tab === id ? ' on' : ''}`,
-          text: label,
-          aria: label,
-          attrs: {
-            type: 'button',
-            role: 'tab',
-            'aria-selected': String(this.tab === id),
-            'data-tab': id,
-          },
-          on: {
-            click: () => {
-              this.tab = id;
-              this.error = '';
-              this.render();
-            },
-          },
-        }),
-      );
-    }
-    modal.body.append(tabs);
-    if (this.tab === 'bank') this.renderBank();
-    else this.renderPlayers();
-    if (this.error)
-      modal.body.append(h('p', { cls: 'error', text: this.error, attrs: { role: 'alert' } }));
-    if (focus) modal.el.querySelector<HTMLElement>(`[data-focus-key="${focus}"]`)?.focus();
+    if (act) modal.el.querySelector<HTMLElement>(`[data-act="${act}"]`)?.focus();
   }
 
-  private renderBank(): void {
+  private tabs(): HTMLElement {
+    const ids: readonly [TradeTab, string][] = [
+      ['bank', t('trade.tabBank')],
+      ...(this.model.exchange ? [['exchange', t('x.exchange')] as [TradeTab, string]] : []),
+      ['players', t('trade.tabPlayers')],
+    ];
+    return tabRow(ids, this.tab, (id) => {
+      this.tab = id;
+      this.error = '';
+      this.render();
+    });
+  }
+
+  private renderSwap(): void {
     const { modal, model } = this;
-    const gives = [...new Set(model.bank.options.map((o) => o.give))];
+    const own = this.tab === 'exchange' ? model.exchange : model.bank;
+    const list = own?.options ?? [];
+    const gives = kindsOf(true).filter((id) => list.some((o) => o.give === id));
     if (gives.length === 0) {
-      modal.body.append(h('p', { text: t('trade.bankNone') }));
+      modal.body.append(h('p', { cls: 'empty', text: t('trade.bankNone') }));
       return;
     }
-    if (this.bankGive === null || !gives.includes(this.bankGive))
-      this.bankGive = gives[0] as Resource;
-    const gets = model.bank.options.filter((o) => o.give === this.bankGive).map((o) => o.receive);
-    if (this.bankGet === null || !gets.includes(this.bankGet)) this.bankGet = gets[0] as Resource;
-    modal.body.append(h('p', { text: t('trade.bankHelp') }), h('h3', { text: t('trade.give') }));
-    const giveRow = h('div', {
-      cls: 'res-row',
-      attrs: { role: 'group', 'aria-label': t('trade.give') },
-    });
-    for (const r of gives) {
-      const n = model.bank.ratio[r];
-      const label = `${resName(r)} · ${t('trade.ratio', { n })} (${t(`trade.ratio${n}` as 'trade.ratio4')})`;
-      giveRow.append(
+    if (this.swapGive === null || !gives.includes(this.swapGive)) this.swapGive = gives[0] as Card;
+    const give = this.swapGive;
+    const gets = kindsOf(true).filter((id) =>
+      list.some((o) => o.give === give && o.receive === id),
+    );
+    if (this.swapGet === null || !gets.includes(this.swapGet)) this.swapGet = gets[0] as Card;
+    const get = this.swapGet;
+    const row = (label: string, ids: readonly Card[], make: (id: Card) => HTMLElement) =>
+      h(
+        'div',
+        {},
+        h('h3', { text: label }),
         h(
-          'button',
-          {
-            cls: `btn resbtn${this.bankGive === r ? ' on' : ''}`,
-            aria: label,
-            attrs: {
-              type: 'button',
-              'data-res': r,
-              'aria-pressed': String(this.bankGive === r),
-              'data-focus-key': `g-${r}`,
-              'data-act': `bank-give-${r}`,
-            },
-            on: {
-              click: () => {
-                this.bankGive = r;
-                this.render();
-              },
-            },
-          },
-          resChip(r),
-          label,
+          'div',
+          { cls: 'goods-row', attrs: { role: 'group', 'aria-label': label } },
+          ...ids.map(make),
         ),
       );
-    }
-    modal.body.append(giveRow, h('h3', { text: t('trade.get') }));
-    const getRow = h('div', {
-      cls: 'res-row',
-      attrs: { role: 'group', 'aria-label': t('trade.get') },
-    });
-    for (const r of gets) {
-      getRow.append(
-        h(
-          'button',
-          {
-            cls: `btn resbtn${this.bankGet === r ? ' on' : ''}`,
-            aria: resName(r),
-            attrs: {
-              type: 'button',
-              'data-res': r,
-              'aria-pressed': String(this.bankGet === r),
-              'data-focus-key': `r-${r}`,
-              'data-act': `bank-get-${r}`,
-            },
-            on: {
-              click: () => {
-                this.bankGet = r;
-                this.render();
-              },
-            },
+    modal.body.append(
+      h('p', { text: t('trade.bankHelp') }),
+      row(t('trade.give'), gives, (id) => {
+        const n = own?.ratio[id] ?? 4;
+        const rate = t('trade.ratio', { n });
+        return goodsButton(id, {
+          act: `bank-give-${id}`,
+          pressed: id === give,
+          note: rate,
+          label: `${cardName(id)} · ${rate}${isRes(id) ? ` (${t(`trade.ratio${n}` as 'trade.ratio4')})` : ''}`,
+          on: () => {
+            this.swapGive = id;
+            this.render();
           },
-          resChip(r),
-          resName(r),
-        ),
-      );
-    }
-    modal.body.append(getRow);
-    const give = this.bankGive;
-    const get = this.bankGet;
-    modal.footer.append(
-      button(t('trade.bankDo'), () => this.cb.bank(give, get), 'btn primary', {
-        attrs: { 'data-act': 'bank-do' },
+        });
       }),
+      row(t('trade.get'), gets, (id) =>
+        goodsButton(id, {
+          act: `bank-get-${id}`,
+          pressed: id === get,
+          on: () => {
+            this.swapGet = id;
+            this.render();
+          },
+        }),
+      ),
+    );
+    modal.footer.append(
+      button(
+        t('trade.bankDo'),
+        () => {
+          if (this.tab === 'exchange') this.cb.exchange(give, get);
+          else if (isRes(give) && isRes(get)) this.cb.bank(give, get);
+        },
+        'btn primary',
+        { attrs: { 'data-act': 'bank-do' } },
+      ),
     );
   }
 
   private renderPlayers(): void {
     const { modal, model } = this;
-    modal.body.append(h('p', { text: t('trade.playersHelp') }), h('h3', { text: t('trade.give') }));
-    for (const r of RESOURCES) {
-      modal.body.append(
-        h(
-          'div',
-          { cls: 'give' },
-          stepper(r, this.give[r], model.hand[r], (n) => {
-            this.give = { ...this.give, [r]: n };
-            if (n > 0) this.want = { ...this.want, [r]: 0 };
-            this.render();
-          }),
-        ),
-      );
-    }
-    const com = model.commodities;
-    if (com !== undefined) {
-      for (const c of COMS)
-        modal.body.append(
-          h(
-            'div',
-            { cls: 'give' },
-            stepper(c, this.giveCom[c], com[c], (n) => {
-              this.giveCom = { ...this.giveCom, [c]: n };
-              if (n > 0) this.wantCom = { ...this.wantCom, [c]: 0 };
-              this.render();
-            }),
-          ),
-        );
-    }
-    modal.body.append(h('h3', { text: t('trade.get') }));
-    if (com !== undefined) {
-      for (const c of COMS)
-        modal.body.append(
-          h(
-            'div',
-            { cls: 'want' },
-            stepper(c, this.wantCom[c], 9, (n) => {
-              this.wantCom = { ...this.wantCom, [c]: n };
-              if (n > 0) this.giveCom = { ...this.giveCom, [c]: 0 };
-              this.render();
-            }),
-          ),
-        );
-    }
-    for (const r of RESOURCES) {
-      modal.body.append(
-        h(
-          'div',
-          { cls: 'want' },
-          stepper(r, this.want[r], 9, (n) => {
-            this.want = { ...this.want, [r]: n };
-            if (n > 0) this.give = { ...this.give, [r]: 0 };
-            this.render();
-          }),
-        ),
-      );
-    }
+    modal.body.append(
+      h('p', { text: t('trade.playersHelp') }),
+      dealBuilder(
+        ['give', this.give, { ...model.hand, ...model.commodities }],
+        ['want', this.want, null],
+        model.commodities !== undefined,
+      ),
+    );
     modal.footer.append(
       button(
         t('trade.propose'),
         () => {
-          this.error = this.cb.propose(this.give, this.want, this.giveCom, this.wantCom) ?? '';
+          const [give, giveCom] = split(this.give);
+          const [want, wantCom] = split(this.want);
+          this.error = this.cb.propose(give, want, giveCom, wantCom) ?? '';
           if (this.error) this.render();
         },
         'btn primary',
@@ -439,35 +419,40 @@ export class TradeDialog {
   private renderOffer(o: NonNullable<TradeModel['offer']>): void {
     const { modal } = this;
     const counter = o.countered ? o.answers.find((a) => a.answer === 'accept') : undefined;
+    const terms = { give: cardsOf(o.give, o.giveCom), want: cardsOf(o.want, o.wantCom) };
     modal.body.append(
-      h('p', {
-        cls: 'offer',
-        text: counter
-          ? t('trade.counterTitle', {
+      h(
+        'p',
+        { cls: 'offer' },
+        ...(counter
+          ? tParts<Node | string>('trade.counterTitle', {
               name: playerName(counter.id),
-              give: fmtHand(o.give, o.giveCom),
-              want: fmtHand(o.want, o.wantCom),
+              ...terms,
             })
-          : t('trade.statusTitle', {
-              give: fmtHand(o.give, o.giveCom),
-              want: fmtHand(o.want, o.wantCom),
-            }),
-      }),
+          : tParts<Node | string>('trade.statusTitle', terms)),
+      ),
       h('h3', { text: t('trade.responses') }),
+      h(
+        'ul',
+        { cls: 'answers', attrs: { role: 'list' } },
+        ...o.answers.map((a) =>
+          h(
+            'li',
+            { cls: `ans ${a.answer ?? 'wait'}` },
+            seal(a.id),
+            h('span', {
+              text: `${playerName(a.id)}: ${t(
+                a.answer === 'accept'
+                  ? 'trade.accepted'
+                  : a.answer === 'reject'
+                    ? 'trade.rejected'
+                    : 'trade.pending',
+              )}`,
+            }),
+          ),
+        ),
+      ),
     );
-    const list = h('ul', { cls: 'answers', attrs: { role: 'list' } });
-    for (const a of o.answers) {
-      const label =
-        a.answer === 'accept'
-          ? t('trade.accepted')
-          : a.answer === 'reject'
-            ? t('trade.rejected')
-            : t('trade.pending');
-      list.append(
-        h('li', { cls: `ans ${a.answer ?? 'wait'}`, text: `${playerName(a.id)}: ${label}` }),
-      );
-    }
-    modal.body.append(list);
     for (const p of o.confirmable) {
       modal.footer.append(
         button(
@@ -484,6 +469,70 @@ export class TradeDialog {
       }),
     );
   }
+}
+
+/** The cards of one side of an offer, as pictures inside the sentence. */
+const cardsOf = (hand: Hand, com?: CommodityHand): HTMLElement => price({ ...hand, ...com });
+
+/** Tabs of one dialog or sheet. */
+export function tabRow<T extends string>(
+  ids: readonly (readonly [T, string])[],
+  current: T,
+  pick: (id: T) => void,
+): HTMLElement {
+  return h(
+    'div',
+    { cls: 'tabs', attrs: { role: 'tablist' } },
+    ...ids.map(([id, label]) =>
+      h('button', {
+        cls: `tab ${id}`,
+        text: label,
+        aria: label,
+        attrs: {
+          type: 'button',
+          role: 'tab',
+          'aria-selected': String(id === current),
+          'data-tab': id,
+          'data-act': `tab-${id}`,
+        },
+        on: { click: () => pick(id) },
+      }),
+    ),
+  );
+}
+
+/**
+ * Two columns of steppers, what I give and what I want. A kind of card is only ever on one side, so
+ * choosing it on one side takes it off the other. `cards` are changed in place.
+ */
+function dealBuilder(
+  mine: readonly [cls: string, cards: Cards, held: Partial<Cards>],
+  theirs: readonly [cls: string, cards: Cards, held: null],
+  withCommodities: boolean,
+): HTMLElement {
+  const rows: [Partial<Record<Card, Stepper>>, Partial<Record<Card, Stepper>>] = [{}, {}];
+  const side = (i: 0 | 1, label: string) => {
+    const [cls, cards, held] = i === 0 ? mine : theirs;
+    const other = (i === 0 ? theirs : mine)[1];
+    return h(
+      'div',
+      { cls: `deal-side ${cls}`, attrs: { role: 'group', 'aria-label': label } },
+      h('h3', { text: label }),
+      ...kindsOf(withCommodities).map((id) => {
+        const row = goodsStepper(id, cards[id], held ? (held[id] ?? 0) : 9, (n) => {
+          cards[id] = n;
+          row.set(n);
+          if (n > 0) {
+            other[id] = 0;
+            rows[i === 0 ? 1 : 0][id]?.set(0);
+          }
+        });
+        rows[i][id] = row;
+        return row.el;
+      }),
+    );
+  };
+  return h('div', { cls: 'deal' }, side(0, t('trade.give')), side(1, t('trade.get')));
 }
 
 export interface IncomingModel {
@@ -511,30 +560,34 @@ export function incomingTradeDialog(
 ): Modal {
   const modal = new Modal(t('trade.incomingTitle', { name: playerName(m.from) }));
   modal.body.append(
-    h('p', {
-      cls: 'offer',
-      text: t('trade.incoming', {
-        give: fmtHand(m.give, m.giveCom),
-        want: fmtHand(m.want, m.wantCom),
+    h(
+      'p',
+      { cls: 'offer' },
+      ...tParts('trade.incoming', {
+        give: cardsOf(m.give, m.giveCom),
+        want: cardsOf(m.want, m.wantCom),
       }),
-    }),
+    ),
   );
-  const ok = button(t('trade.accept'), () => cb.accept(), 'btn primary', {
+  const ok = button(t('trade.accept'), () => m.canAccept && cb.accept(), 'btn primary', {
     attrs: { 'data-act': 'accept' },
   });
-  ok.disabled = !m.canAccept;
-  if (!m.canAccept) ok.title = t('trade.cannotPay');
+  explain(ok, m.canAccept ? null : t('trade.cannotPay'));
+  if (!m.canAccept) modal.body.append(h('p', { cls: 'hint', text: t('trade.cannotPay') }));
   modal.footer.append(
     ok,
     button(t('trade.reject'), () => cb.reject(), 'btn', { attrs: { 'data-act': 'reject' } }),
   );
   m.counters.forEach((c, i) => {
     modal.body.append(
-      button(
-        t('trade.counter', { give: fmtHand(c.give), want: fmtHand(c.want) }),
-        () => cb.counter(i),
-        'btn wide',
-        { attrs: { 'data-act': `counter-${i}` } },
+      h(
+        'button',
+        {
+          cls: 'btn wide counter',
+          attrs: { type: 'button', 'data-act': `counter-${i}` },
+          on: { click: () => cb.counter(i) },
+        },
+        h('span', {}, ...tParts('trade.counter', { give: cardsOf(c.give), want: cardsOf(c.want) })),
       ),
     );
   });
@@ -547,69 +600,68 @@ function counterBuilder(
   own: NonNullable<IncomingModel['own']>,
   send: (give: Hand, want: Hand, giveCom: CommodityHand, wantCom: CommodityHand) => string | null,
 ): HTMLElement {
-  const mine = { res: zeroHand(), com: zeroCom() };
-  const theirs = { res: zeroHand(), com: zeroCom() };
-  const box = h('details', { cls: 'counter-own' });
-  const rows = h('div');
+  const mine = noCards();
+  const theirs = noCards();
   const error = h('p', { cls: 'error', attrs: { role: 'alert' } });
-  const side = (mineSide: boolean) => {
-    const to = mineSide ? mine : theirs;
-    const other = mineSide ? theirs : mine;
-    const res = RESOURCES.map((r) =>
-      stepper(r, to.res[r], mineSide ? own.hand[r] : 9, (n) => {
-        to.res = { ...to.res, [r]: n };
-        if (n > 0) other.res = { ...other.res, [r]: 0 };
-        render();
-      }),
-    );
-    const held = own.commodities;
-    const com =
-      held === undefined
-        ? []
-        : COMS.map((c) =>
-            stepper(c, to.com[c], mineSide ? held[c] : 9, (n) => {
-              to.com = { ...to.com, [c]: n };
-              if (n > 0) other.com = { ...other.com, [c]: 0 };
-              render();
-            }),
-          );
-    return h('div', { cls: mineSide ? 'want' : 'give' }, ...res, ...com);
-  };
-  const render = () => {
-    const focus =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement.dataset['focusKey']
-        : undefined;
-    clear(rows);
-    const mineEl = side(true);
-    const theirsEl = side(false);
-    rows.append(
-      h('h3', { text: t('trade.give') }),
-      mineEl,
-      h('h3', { text: t('trade.get') }),
-      theirsEl,
-    );
-    if (focus) rows.querySelector<HTMLElement>(`[data-focus-key="${focus}"]`)?.focus();
-  };
-  render();
-  box.append(
+  return h(
+    'details',
+    { cls: 'counter-own' },
     h('summary', { text: t('trade.ownCounter'), attrs: { 'data-act': 'own-counter' } }),
-    rows,
+    // the proposer gives what I ask for, and wants what I offer
+    dealBuilder(
+      ['want', mine, { ...own.hand, ...own.commodities }],
+      ['give', theirs, null],
+      own.commodities !== undefined,
+    ),
     error,
     button(
       t('trade.sendCounter'),
       () => {
-        // the proposer gives what I ask for, and wants what I offer
-        error.textContent = send(theirs.res, mine.res, theirs.com, mine.com) ?? '';
+        const [give, giveCom] = split(theirs);
+        const [want, wantCom] = split(mine);
+        error.textContent = send(give, want, giveCom, wantCom) ?? '';
       },
-      'btn primary',
+      'btn',
       { attrs: { 'data-act': 'send-counter' } },
     ),
   );
-  return box;
 }
 
-// ---------- victory ----------
+// ---------- results ----------
+export interface Standing {
+  readonly seat: number;
+  readonly name: string;
+  readonly points: number;
+  /** Equal points share a place in table mode; the bot game has one winner. */
+  readonly place: number;
+  /** Facts beside the name, such as city levels. */
+  readonly extra?: Node | null;
+}
+
+/** The players from the first place down, in both modes. */
+export const standings = (rows: readonly Standing[]): HTMLElement =>
+  h(
+    'ol',
+    { cls: 'standings', attrs: { role: 'list' } },
+    ...[...rows]
+      .sort((a, b) => a.place - b.place)
+      .map((r) =>
+        h(
+          'li',
+          { cls: r.place === 1 ? 'first' : '', style: seatVars(r.seat) },
+          h('b', { cls: 'place-n', text: String(r.place) }),
+          seal(r.seat),
+          h('span', { cls: 'who' }, h('b', { text: r.name }), r.extra ?? null),
+          h('b', {
+            cls: 'points',
+            text: String(r.points),
+            aria: t('hud.points', { n: r.points }),
+            attrs: { role: 'img' },
+          }),
+        ),
+      ),
+  );
+
 export interface VictoryModel {
   readonly winner: PlayerId;
   readonly youWon: boolean;
@@ -631,51 +683,77 @@ export interface VictoryModel {
   readonly rolls: readonly number[];
 }
 
+type Fact = readonly [label: string, of: (r: VictoryModel['rows'][number]) => number];
+const seaFacts: readonly Fact[] = [
+  [t('victory.ships'), (r) => r.ships ?? 0],
+  [t('victory.islands'), (r) => r.islands ?? 0],
+];
+
 export function victoryDialog(m: VictoryModel, cb: { again(): void; menu(): void }): Modal {
   const modal = new Modal(t('victory.title', { name: playerName(m.winner) }), {
     cls: 'wide victory',
   });
+  const ranked = [...m.rows].sort(
+    (a, b) => Number(b.id === m.winner) - Number(a.id === m.winner) || b.vp - a.vp,
+  );
   modal.body.append(
     h('p', { cls: 'lead', text: t(m.youWon ? 'victory.you' : 'victory.other') }),
+    standings(
+      ranked.map((r) => ({
+        seat: r.id,
+        name: playerName(r.id),
+        points: r.vp,
+        place: 1 + ranked.filter((o) => o.id !== r.id && (o.id === m.winner || o.vp > r.vp)).length,
+      })),
+    ),
     h('h3', { text: t('victory.stats') }),
-    h('p', { text: t('victory.turns', { n: m.turns }) }),
+    h('p', { cls: 'hint', text: t('victory.turns', { n: m.turns }) }),
   );
   const sea = m.rows.some((r) => r.ships !== undefined);
-  const head = [
-    t('victory.player'),
-    t('victory.points'),
-    t('victory.settlements'),
-    t('victory.cities'),
-    t('victory.roads'),
-    ...(sea ? [t('victory.ships'), t('victory.islands')] : []),
-    t(sea ? 'victory.longestRoute' : 'victory.longest'),
-    t('victory.knights'),
-    t('victory.produced'),
+  const facts: readonly Fact[] = [
+    [t('victory.settlements'), (r) => r.settlements],
+    [t('victory.cities'), (r) => r.cities],
+    [t('victory.roads'), (r) => r.roads],
+    ...(sea ? seaFacts : []),
+    [t(sea ? 'victory.longestRoute' : 'victory.longest'), (r) => r.longest],
+    [t('victory.knights'), (r) => r.knights],
+    [t('victory.produced'), (r) => r.produced],
   ];
+  // a column for each player, so the table fits a phone
   const table = h(
     'table',
     { cls: 'stats', aria: t('victory.table') },
-    h('thead', {}, h('tr', {}, ...head.map((x) => h('th', { text: x, attrs: { scope: 'col' } })))),
+    h(
+      'thead',
+      {},
+      h(
+        'tr',
+        {},
+        h('td'),
+        ...ranked.map((r) =>
+          h(
+            'th',
+            { cls: r.id === m.winner ? 'win' : '', attrs: { scope: 'col' } },
+            seal(r.id),
+            h('span', { text: playerName(r.id) }),
+          ),
+        ),
+      ),
+    ),
     h(
       'tbody',
       {},
-      ...m.rows.map((r) =>
-        h(
+      ...facts.map(([label, of]) => {
+        const best = Math.max(...ranked.map(of));
+        return h(
           'tr',
-          { cls: r.id === m.winner ? 'win' : '' },
-          h('th', { text: playerName(r.id), attrs: { scope: 'row' } }),
-          ...[
-            r.vp,
-            r.settlements,
-            r.cities,
-            r.roads,
-            ...(sea ? [r.ships ?? 0, r.islands ?? 0] : []),
-            r.longest,
-            r.knights,
-            r.produced,
-          ].map((v) => h('td', { text: String(v) })),
-        ),
-      ),
+          {},
+          h('th', { text: label, attrs: { scope: 'row' } }),
+          ...ranked.map((r) =>
+            h('td', { cls: best > 0 && of(r) === best ? 'best' : '', text: String(of(r)) }),
+          ),
+        );
+      }),
     ),
   );
   const max = Math.max(1, ...m.rolls);
@@ -707,7 +785,42 @@ export function victoryDialog(m: VictoryModel, cb: { again(): void; menu(): void
   return modal;
 }
 
-// ---------- tutorial & settings ----------
+// ---------- guides & settings ----------
+/** One page of a guide at a time, with "next" and "skip". */
+export function guideDialog(title: string, pages: readonly string[], onDone: () => void): Modal {
+  let i = 0;
+  const modal = new Modal(title, { cls: 'tutorial' });
+  const end = () => {
+    modal.close();
+    onDone();
+  };
+  const render = () => {
+    clear(modal.body);
+    clear(modal.footer);
+    modal.body.append(
+      h('p', { cls: 'lead', text: pages[i] ?? '' }),
+      h('p', { cls: 'step', text: t('tut.step', { i: i + 1, n: pages.length }) }),
+    );
+    modal.footer.append(
+      i < pages.length - 1
+        ? button(
+            t('tut.next'),
+            () => {
+              i += 1;
+              render();
+              modal.focusFirst();
+            },
+            'btn primary',
+            { attrs: { 'data-act': 'tut-next' } },
+          )
+        : button(t('tut.done'), end, 'btn primary', { attrs: { 'data-act': 'tut-done' } }),
+      button(t('tut.skip'), end, 'btn', { attrs: { 'data-act': 'tut-skip' } }),
+    );
+  };
+  render();
+  return modal;
+}
+
 export interface TutorialModel {
   readonly target: number;
   /** Seafaring pages: `only` shows them alone, after an expansion guide already seen. */
@@ -720,124 +833,99 @@ export function tutorialDialog(m: TutorialModel, onDone: () => void): Modal {
     ...([2, 3, 4, 5, 6] as const).map((k) => t(`tut.${k}`)),
   ];
   const sea = ([1, 2, 3, 4, 5] as const).map((k) => t(`tut.sea${k}`));
-  const pages = m.sea === 'only' ? sea : m.sea ? [...basics, ...sea] : basics;
-  let i = 1;
-  const N = pages.length;
-  const modal = new Modal(t(m.sea === 'only' ? 'tut.seaTitle' : 'tut.title'), { cls: 'tutorial' });
-  const render = () => {
-    clear(modal.body);
-    clear(modal.footer);
-    modal.body.append(
-      h('p', { cls: 'lead', text: pages[i - 1] ?? '' }),
-      h('p', { cls: 'step', text: t('tut.step', { i, n: N }) }),
-    );
-    modal.footer.append(
-      i < N
-        ? button(
-            t('tut.next'),
-            () => {
-              i += 1;
-              render();
-              modal.focusFirst();
-            },
-            'btn primary',
-            { attrs: { 'data-act': 'tut-next' } },
-          )
-        : button(
-            t('tut.done'),
-            () => {
-              modal.close();
-              onDone();
-            },
-            'btn primary',
-            { attrs: { 'data-act': 'tut-done' } },
-          ),
-      button(
-        t('tut.skip'),
-        () => {
-          modal.close();
-          onDone();
-        },
-        'btn',
-        { attrs: { 'data-act': 'tut-skip' } },
-      ),
-    );
+  return guideDialog(
+    t(m.sea === 'only' ? 'tut.seaTitle' : 'tut.title'),
+    m.sea === 'only' ? sea : m.sea ? [...basics, ...sea] : basics,
+    onDone,
+  );
+}
+
+/** The settings of both modes. Each screen says which buttons it needs. */
+export function settingsDialog(
+  s: Settings,
+  cb: { change(next: Settings): void; menu?(): void; help?(): void },
+  o: {
+    /** False on the table, where no opponent is played by the device. */
+    readonly speed?: boolean;
+    /** Settings of one screen only, above the shared ones. */
+    readonly more?: readonly Node[];
+    readonly buttons?: readonly Node[];
+  } = {},
+): Modal {
+  const modal = new Modal(t('settings.title'), { closable: true });
+  let cur = s;
+  const change = (p: Partial<Settings>) => {
+    cur = { ...cur, ...p };
+    cb.change(cur);
   };
-  render();
+  const leave = (to: () => void) => () => {
+    modal.close();
+    to();
+  };
+  modal.body.append(
+    ...(o.more ?? []),
+    ...(o.speed === false
+      ? []
+      : [
+          options({
+            name: 'speed',
+            legend: t('settings.speed'),
+            values: ['fast', 'normal'] as const,
+            value: cur.speed,
+            label: (v) => t(`speed.${v}`),
+            kind: 'segment',
+            onChange: (speed) => change({ speed }),
+          }).el,
+        ]),
+    toggle({
+      id: 'opt-skip',
+      label: t('settings.skip'),
+      on: cur.skip,
+      onChange: (skip) => change({ skip }),
+    }).el,
+  );
+  modal.footer.append(
+    ...(o.buttons ?? []),
+    ...(cb.help
+      ? [
+          button(t('settings.help'), leave(cb.help), 'btn', {
+            attrs: { 'data-act': 'settings-help' },
+          }),
+        ]
+      : []),
+    ...(cb.menu
+      ? [
+          button(t('settings.menu'), leave(cb.menu), 'btn', {
+            attrs: { 'data-act': 'settings-menu' },
+          }),
+        ]
+      : []),
+  );
   return modal;
 }
 
-export function settingsDialog(
-  s: Settings,
-  cb: { change(next: Settings): void; menu(): void; help(): void },
-): Modal {
-  const modal = new Modal(t('settings.title'), { closable: true });
-  const render = (cur: Settings) => {
-    clear(modal.body);
-    const speed = h('div', {
-      cls: 'res-row',
-      attrs: { role: 'radiogroup', 'aria-label': t('settings.speed') },
-    });
-    for (const v of ['fast', 'normal'] as const) {
-      const label = t(`speed.${v}`);
-      speed.append(
-        h('button', {
-          cls: `btn${cur.speed === v ? ' on' : ''}`,
-          text: label,
-          aria: label,
-          attrs: {
-            type: 'button',
-            role: 'radio',
-            'aria-checked': String(cur.speed === v),
-            'data-speed': v,
-          },
-          on: {
-            click: () => {
-              const n = { ...cur, speed: v };
-              cb.change(n);
-              render(n);
-            },
-          },
-        }),
-      );
-    }
-    const skip = h('input', {
-      attrs: { type: 'checkbox', id: 'opt-skip', ...(cur.skip ? { checked: '' } : {}) },
-      on: {
-        change: (e) => {
-          const n = { ...cur, skip: (e.target as HTMLInputElement).checked };
-          cb.change(n);
-          render(n);
-        },
-      },
-    });
-    modal.body.append(
-      h('h3', { text: t('settings.speed') }),
-      speed,
-      h(
-        'label',
-        { cls: 'check', attrs: { for: 'opt-skip' } },
-        skip,
-        h('span', { text: t('settings.skip') }),
-      ),
-    );
-    clear(modal.footer);
-    modal.footer.append(
-      button(t('settings.help'), () => {
+/** Asks before something that cannot be taken back. */
+export function confirmDialog(o: {
+  readonly title: string;
+  readonly text: string;
+  readonly yes: string;
+  readonly act: string;
+  readonly onYes: () => void;
+  readonly cls?: string;
+}): Modal {
+  const modal = new Modal(o.title, { closable: true, ...(o.cls ? { cls: o.cls } : {}) });
+  modal.body.append(h('p', { text: o.text }));
+  modal.footer.append(
+    button(
+      o.yes,
+      () => {
         modal.close();
-        cb.help();
-      }),
-      button(
-        t('settings.menu'),
-        () => {
-          modal.close();
-          cb.menu();
-        },
-        'btn',
-        { attrs: { 'data-act': 'settings-menu' } },
-      ),
-    );
-  };
-  render(s);
+        o.onYes();
+      },
+      'btn primary',
+      { attrs: { 'data-act': o.act } },
+    ),
+    button(t('dlg.cancel'), () => modal.close(), 'btn', { attrs: { 'data-act': 'confirm-no' } }),
+  );
   return modal;
 }

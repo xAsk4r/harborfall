@@ -13,10 +13,10 @@ import {
 } from '../engine';
 import { ART_IMAGES } from '../render/artManifest';
 import { DEFAULT_THEME } from '../render/theme';
-import { button, h } from './dom';
+import { h } from './dom';
 import { cardName, t } from './i18n';
 import { icon, type IconId } from './icons';
-import { drawing, s } from './svg';
+import { drawing } from './svg';
 
 import './parts.css';
 
@@ -54,9 +54,10 @@ export function labelled(id: IconId, b: HTMLButtonElement): HTMLButtonElement {
  */
 export function explain(b: HTMLElement, why: string | null): void {
   if (why === null) {
-    if (b.hasAttribute('aria-disabled')) b.removeAttribute('title');
+    if (b.hasAttribute('aria-disabled')) b.title = b.dataset['tip'] ?? '';
     b.removeAttribute('aria-disabled');
   } else {
+    if (!b.hasAttribute('aria-disabled')) b.dataset['tip'] = b.title;
     b.setAttribute('aria-disabled', 'true');
     b.title = why;
   }
@@ -341,6 +342,8 @@ export function stepper(o: {
 export interface Options<T extends string> {
   readonly el: HTMLElement;
   value(): T;
+  /** Changes the choice without calling `onChange`. */
+  set(v: T | null): void;
 }
 
 /**
@@ -351,7 +354,8 @@ export function options<T extends string>(o: {
   readonly name: string;
   readonly legend: string;
   readonly values: readonly T[];
-  readonly value: T;
+  /** Null when nothing is chosen yet. */
+  readonly value: T | null;
   readonly label: (v: T) => string;
   readonly text?: (v: T) => string;
   readonly kind?: 'card' | 'segment';
@@ -393,7 +397,8 @@ export function options<T extends string>(o: {
   );
   return {
     el,
-    value: () => (inputs.find((x) => x.checked)?.value ?? o.value) as T,
+    value: () => (inputs.find((x) => x.checked)?.value ?? o.value ?? o.values[0]) as T,
+    set: (v) => inputs.forEach((x) => (x.checked = x.value === v)),
   };
 }
 
@@ -443,5 +448,3 @@ export function tools(on: {
     iconButton('gear', t('hud.settings'), on.settings, { attrs: { 'data-act': 'settings' } }),
   );
 }
-
-export { button, s };

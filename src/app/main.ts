@@ -7,16 +7,31 @@ import '@fontsource/tajawal/latin-500.css';
 import '@fontsource/tajawal/latin-700.css';
 import '@fontsource/tajawal/latin-800.css';
 import '../ui/fonts.css';
+// the shared look first: screens refine it with rules of the same weight
 import '../ui/base.css';
+import '../ui/parts.css';
+import '../ui/cards.css';
 
 import { SEA_MAPS, victoryPoints } from '../engine';
-import { parseTable, setMotion, showMenu, showTable, t, type Table } from '../ui';
+import {
+  loadingScreen,
+  newTable,
+  setMotion,
+  showMenu,
+  showTable,
+  t,
+  type Settings,
+  type Table,
+} from '../ui';
 import type { GameHandle } from './game';
 import {
   loadGame,
   loadMenuPrefs,
   loadSettings,
+  loadTable,
   saveMenuPrefs,
+  saveSettings,
+  saveTable,
   tutorialSeen,
   type GameConfig,
   type Restored,
@@ -28,7 +43,9 @@ const params = new URLSearchParams(location.search);
 const root = document.getElementById('app') as HTMLElement;
 const dev = params.has('dev');
 let game: GameHandle | null = null;
-setMotion({ speed: 'normal', skip: params.has('still') || loadSettings().skip });
+const applyMotion = (s: Settings): void =>
+  setMotion({ speed: s.speed, skip: params.has('still') || s.skip });
+applyMotion(loadSettings());
 
 const randomSeed = (): number => Math.floor(Math.random() * 1_000_000_000);
 
@@ -51,12 +68,7 @@ async function begin(
     mode: restored?.state.mode ?? chosen.mode,
     ...(map === undefined ? {} : { map }),
   };
-  root.replaceChildren(
-    Object.assign(document.createElement('p'), {
-      className: 'loading',
-      textContent: t('menu.loading'),
-    }),
-  );
+  root.replaceChildren(loadingScreen());
   try {
     // the Pixi renderer and the bots load only now, so the menu paints without them
     const { startGame } = await import('./game');
@@ -72,52 +84,59 @@ async function begin(
       settings: params.has('still') ? { ...settings, skip: true } : settings,
       human: params.has('demo') ? null : 0,
       dev,
-      onMenu: showMainMenu,
+      onMenu: () => showMainMenu(),
       onAgain: () => void begin(randomSeed(), null, false, restored?.config ?? config, setup),
     });
   } catch (e) {
     console.error(e);
-    showMainMenu();
-    root.querySelector('.error')?.replaceChildren(t('menu.failed'));
+    showMainMenu(true);
   }
 }
 
-const TABLE_KEY = 'harborfall.table.v1';
-
-/** The tabletop session survives a reload; storage that refuses is not an error. */
-function openTable(): void {
+/** The tabletop session is saved after every change, so it survives a reload. */
+function openTable(table: Table): void {
   showTable(root, {
+    table,
     rng: Math.random,
-    load: () => {
-      try {
-        return parseTable(localStorage.getItem(TABLE_KEY) ?? '');
-      } catch {
-        return null;
-      }
+    settings: loadSettings(),
+    save: saveTable,
+    changeSettings,
+    exit: () => showMainMenu(),
+    restart: () => {
+      saveTable(null);
+      saveMenuPrefs({ ...loadMenuPrefs(), play: 'table' });
+      showMainMenu();
     },
-    save: (table: Table | null) => {
-      try {
-        if (table === null) localStorage.removeItem(TABLE_KEY);
-        else localStorage.setItem(TABLE_KEY, JSON.stringify(table));
-      } catch {
-        // private browsing: the session just does not persist
-      }
-    },
-    exit: showMainMenu,
   });
 }
 
-function showMainMenu(): void {
+const changeSettings = (next: Settings): void => {
+  saveSettings(next);
+  applyMotion(next);
+};
+
+function showMainMenu(failed = false): void {
   game?.destroy();
   game = null;
   const { restored, present } = loadGame();
+  const stored = loadTable();
   showMenu(root, {
     saved: restored
       ? { turn: restored.state.turnNumber, vp: victoryPoints(restored.state, 0) }
       : null,
     corrupt: present && restored === null,
+    failed,
+    table: stored.table
+      ? {
+          names: stored.table.seats.map((s) => s.name),
+          current: stored.table.seats[stored.table.current]?.name ?? '',
+        }
+      : stored.present
+        ? 'unreadable'
+        : 'none',
     showTutorial: !tutorialSeen(),
     prefs: loadMenuPrefs(),
+    settings: loadSettings(),
     onNew: (seed, tutorial, prefs) => {
       saveMenuPrefs(prefs);
       void begin(
@@ -129,7 +148,15 @@ function showMainMenu(): void {
       );
     },
     onContinue: () => restored && void begin(restored.seed, restored, false),
-    onTable: openTable,
+    onNewTable: (setup, prefs) => {
+      saveMenuPrefs(prefs);
+      const table = newTable(setup.names, setup.mode, Math.random, setup.islands);
+      saveTable(table);
+      openTable(table);
+    },
+    onContinueTable: () => stored.table && openTable(stored.table),
+    onSettings: changeSettings,
+    onReload: () => location.reload(),
   });
 }
 
