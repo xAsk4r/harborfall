@@ -14,7 +14,7 @@ Every screen floats on the same painted sea. The island is the largest thing on 
 | Brass       | The next step, or what is selected | One primary button on each screen, selected options, ring around the current seat | Decoration                             |
 | Seat colour | Who                                | Seal, panel edge, pieces, ribbon                                                  | Anything unrelated to a player         |
 
-There is one rail on every screen. It holds the actions, and the primary button always sits at its left end. In table mode the rail stands on the left short side, so it belongs to nobody at the table.
+There is one rail on every screen, and it holds the primary button. In the bot game the button sits at the left end, where a right-to-left line of actions finishes. On the menu it stands under the options sheet, on the private screen under the middle of the sheet, and on a phone it fills the free width. In table mode the rail stands on the left short side, so it belongs to nobody at the table.
 
 ## 2. Where each thing is changed
 
@@ -27,7 +27,7 @@ The team is still discussing the interface, so each kind of change has one home.
 | Faces of cards             | card file                 | `a/cards.css`    |
 | What a component contains  | component functions       | `parts.ts`       |
 
-Both prototype directions use the same markup and differ only in these three CSS files. TypeScript never contains a colour or a position. The board renderer reads its colours from the same tokens, so seats are defined once.
+Both prototype directions use the same markup and differ only in these three CSS files. TypeScript never contains a colour or a panel position. `look.css` is the only file with colour values; a check in `tools/prototypes.spec.ts` fails when another file has one. The board renderer reads its colours from the same tokens, so seats are defined once.
 
 ## 3. Colour roles
 
@@ -39,7 +39,7 @@ Both prototype directions use the same markup and differ only in these three CSS
 | Parchment, light: cards, cost strips | `--paper-hi`                         | `#fcf5e3`                       |
 | Parchment, line                      | `--paper-lo`                         | `#d9c496`                       |
 | Timber                               | `--timber`                           | `#7d5232`                       |
-| Timber, lit edge                     | `--timber-lit`                       | `#a06c42`                       |
+| Timber, lit edge                     | `--timber-edge`                      | `#c08a58`                       |
 | Timber, outline                      | `--timber-d`                         | `#3a210f`                       |
 | Text on timber and sea               | `--cream`                            | `#fff2d2`                       |
 | Brass, light, base, dark             | `--brass-hi`, `--brass`, `--brass-d` | `#ffe39a`, `#e3ab3d`, `#8a5a14` |
@@ -57,7 +57,7 @@ Contrast, computed from the flat colours (the textures vary a little around them
 | Ink on parchment                 | 13.2       | all text                                            |
 | Soft ink on parchment            | 7.5        | small text                                          |
 | Cream on timber                  | 6.0        | button text                                         |
-| Cream on lit timber              | 4.0        | large text only                                     |
+| Cream on the lit timber edge     | 2.7        | none: the edge is a 3 px line without text          |
 | Brass ink on brass, darkest part | 5.9        | primary button                                      |
 | Track text on light parchment    | 6.1 to 9.7 | track names                                         |
 | Bad on parchment                 | 5.2        | text allowed                                        |
@@ -86,19 +86,23 @@ Seats 1 to 4 keep the values of `src/render/theme.ts`. Seats 5 and 6 exist in ta
 | Rakkas 400            | Game title, large numbers, number tokens, primary button | A heavy Arabic display face, shaped like a painted sign. Its figures match its letters |
 | Tajawal 500, 700, 800 | Everything else, including names that players type       | Already in the project. Clear at 13 px                                                 |
 
-Rakkas is under the SIL Open Font License and is hosted with the game: Arabic and Latin files, with the licence beside them. Letter joining and vowel marks were checked in the screenshots («أنهِ الدور», «ابنِ وتاجر»).
+Rakkas is under the SIL Open Font License and is hosted with the game: Arabic and Latin files, with the licence beside them. Letter joining was checked in the screenshots. The kasra of «أنهِ الدور» was checked at 120 px: it is drawn in the right place, but as a thin stroke that is hard to see at button size. The word reads correctly without it. Text that needs its vowel marks is set in Tajawal, like «ابنِ وتاجر واستوطن الجزيرة».
 
 | Step    | Face and size            | Line height | Use                                                           |
 | ------- | ------------------------ | ----------- | ------------------------------------------------------------- |
 | Total   | Rakkas 92 (phone 62)     | 1           | Sum of the dice in table mode                                 |
-| Title   | Rakkas 60 (phone 40)     | 1.2         | Game title. Live text, any length, up to two lines            |
+| Title   | Rakkas 60 (phone 40)     | 1.2         | Game title. Live text; see the steps below                    |
 | Score   | Rakkas 38 to 42          | 1           | Victory points                                                |
 | Primary | Rakkas 31                | 1.15        | Primary button                                                |
 | Name    | Tajawal 800, 24 to 44    | 1.3         | Player name on the private screen, cut with "…" when too long |
 | Heading | Tajawal 800, 18          | 1.4         | Panel and dialog titles                                       |
 | Strong  | Tajawal 700, 16          | 1.4         | Status line, button text, names in panels                     |
 | Body    | Tajawal 500, 15          | 1.55        | Explanations, card text                                       |
-| Small   | Tajawal 500 or 700, 13.5 | 1.45        | Counts and labels. Nothing goes below 12.5                    |
+| Small   | Tajawal 500 or 700, 13.5 | 1.45        | Counts and labels. On a phone 12 at the least                 |
+
+A long title steps down instead of pushing the page: 60 px up to 28 characters, 42 px up to 60, 30 px beyond that (phone 40, 27, 22). The prototypes were tested with a title of twice the present length and with names of 16 characters, the longest that setup accepts: add `&stress=1` to an address. On the private screen a long name takes two lines. On a seat tab it ends in "…", while the turn line shows it whole.
+
+Harbor ratios are part of the board and shrink with it. On a phone the signs are drawn 28 % larger, so the ratio stays at about 12 px.
 
 Rules: no letter-spacing in Arabic. No Rakkas below 24 px, except the count badge on cards. Numbers with a colon or a sign are isolated left to right. No text inside images.
 
@@ -122,14 +126,15 @@ Rules: no letter-spacing in Arabic. No Rakkas below 24 px, except the count badg
 - Interface icons: 24-unit grid, a 2-unit line in the current text colour, round ends, no fill. The set is in `parts.ts` and replaces every Unicode glyph.
 - Goods: the existing SVG icons in `src/assets/art/svg`. They appear everywhere goods are named: costs, trades, cards, log.
 - Pieces: the painted pieces themselves are the pictures on the build buttons.
-- An icon without a word has a label for screen readers and a tooltip. Pressable areas are at least 44 px on phones and tablets.
+- An icon without a word has a label for screen readers and a tooltip. Pressable areas are at least 44 px high on phones and tablets, and 40 px with a mouse.
 
 ## 7. Board
 
 - Island with harbors: at least 65 % of the window height on a desktop. The prototype reaches 74 %.
 - Layers from below: sea, pale shallow water, foam line, beach, painted hexes, harbors, tokens, roads, pieces.
-- Token: cream disc, Rakkas numeral, dots below. 6 and 8 are red. In table mode 6 and 9 are underlined.
+- Token: cream disc, Rakkas numeral, dots below. 6 and 8 are red. In table mode 6 and 9 are underlined, on the tokens, in the large total and on the seat tabs.
 - Rolled hex: a yellow rim with an ink edge and a soft glow. The painting stays untouched. Other hexes are darkened by 34 %.
+- In table mode the board shows no robber. The device knows where it starts, on the desert, but not where the players move it.
 - The board is never mirrored, and panels never resize it. A panel may cover sea, but not a hex or a harbor.
 
 ## 8. Components and states
@@ -146,26 +151,26 @@ Every pressable thing has these states:
 | Disabled       | Grey timber, no shadow. It stays focusable and says why: missing goods are hollow with a red number |
 | Waiting        | The label stays, and a small rope ring turns at its side                                            |
 
-| Component            | Contents and special states                                                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Primary button       | Brass, at most one on a screen. Roll before the dice, then end turn, in the same place                                                      |
-| Build tile           | Piece, name, cost on a parchment strip. Normal, missing goods, selected, no pieces left («نفدت القطع», proposed)                            |
-| Player panel         | Seal, name, points, cards, progress cards, knights, levels. Waiting, current turn (brass ring), thinking, award holder (ribbon at the seal) |
-| Seat tab, table mode | Seal, name, last roll. Current, waiting, received a card (scroll mark), private screen open                                                 |
-| Goods card           | Painted window, icon, count, name. Normal, raised, selected, just arrived                                                                   |
-| Progress card        | Track colour, picture, name; full text when open. Playable, not now, over the limit (red edge)                                              |
-| Dialog               | Parchment, heading, close button, buttons at the bottom. Opens from the thing that caused it. Escape closes it when closing is allowed      |
-| Choice strip         | A parchment strip above the rail: the question, options, back, cancel. The board keeps its size and stays in use                            |
-| Stepper              | Minus, number, plus, each 48 px. Ends disabled                                                                                              |
-| Switch and segments  | Sun-bleached track, ink knob; the selected segment is brass                                                                                 |
-| Text field           | Light parchment, ink edge, seal of the seat beside it, aligned to the right. Error: red edge and a sentence below                           |
-| Raider track         | Painted scene, seven steps with the ship, attack against defence (bot mode only). Safe, in danger (red step pulses once), arrived           |
-| Dice                 | Ivory and red dice, an event die with the ship or a gate. Hidden, landed, faded after the turn                                              |
-| Status line          | One parchment tag above the primary button                                                                                                  |
-| Toast                | Parchment tag at the top centre for 3.5 s. Information in ink, error with a red edge and icon                                               |
-| Notice               | A line at the top of a sheet for failed loading or a damaged save, with the action that solves it                                           |
-| Empty                | A dashed card outline, and a sentence if nothing else is there                                                                              |
-| Loading              | Sea and title at once; a small ship crosses the shallow water below                                                                         |
+| Component            | Contents and special states                                                                                                                                                       |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Primary button       | Brass, at most one on a screen. Roll before the dice, then end turn, in the same place. On the menu, a saved game makes "continue" the brass button and "new game" becomes timber |
+| Build tile           | Piece, name, cost on a parchment strip. Normal, missing goods, selected, no pieces left («نفدت القطع», proposed)                                                                  |
+| Player panel         | Seal, name, points, cards, progress cards, knights, levels. Waiting, current turn (brass ring), thinking, award holder (ribbon at the seal)                                       |
+| Seat tab, table mode | Seal, name, last roll. Current, waiting, received a card (scroll mark), private screen open                                                                                       |
+| Goods card           | Painted window, icon, count, name. Normal, raised, selected, just arrived                                                                                                         |
+| Progress card        | Track colour, picture, name; full text when open. Playable, not now, over the limit (red edge)                                                                                    |
+| Dialog               | Parchment, heading, close button, buttons at the bottom. Opens from the thing that caused it. Escape closes it when closing is allowed                                            |
+| Choice strip         | A parchment strip above the rail: the question, options, back, cancel. The board keeps its size and stays in use                                                                  |
+| Stepper              | Minus, number, plus, each 48 px. Ends disabled                                                                                                                                    |
+| Switch and segments  | Sun-bleached track, ink knob; the selected segment is brass                                                                                                                       |
+| Text field           | Light parchment, ink edge, seal of the seat beside it, aligned to the right. Error: red edge and a sentence below                                                                 |
+| Raider track         | Painted scene, seven steps with the ship, attack against defence (bot mode only). Safe, in danger (red step pulses once), arrived                                                 |
+| Dice                 | Ivory and red dice, an event die with the ship or a gate. Hidden, landed, faded after the turn                                                                                    |
+| Status line          | One parchment tag above the primary button                                                                                                                                        |
+| Toast                | Parchment tag at the top centre for 3.5 s. Information in ink, error with a red edge and icon                                                                                     |
+| Notice               | A line at the top of a sheet for failed loading or a damaged save, with the action that solves it                                                                                 |
+| Empty                | A dashed card outline, and a sentence if nothing else is there                                                                                                                    |
+| Loading              | Sea and title at once; a small ship crosses the shallow water below                                                                                                               |
 
 ## 9. Actions in the bot game
 

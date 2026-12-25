@@ -46,17 +46,26 @@ Prompts, each after the shared style text:
 
 ### Card pictures
 
-- Files: `cards-commerce.jpg`, `cards-council.jpg`, `cards-academy.jpg`, `cards-development.jpg`. One sheet each, 2000 px wide, five pictures in a row, 400x400 each, on a flat background: gold `#d99f22`, blue `#2f63a5`, green `#2f7f4a`, dark red `#8f2f28`. No transparency.
-- Purpose: every card shows its own picture. The game has 25 progress cards and 5 development cards.
-- Stand-in: 12 emblems cut from `ui-improvements.jpg`. Several cards would share one.
-- Prompt for each picture: One single object centred on a flat [colour] background with a wide empty margin: [object].
+- Files: `cards-commerce.jpg`, `cards-council.jpg`, `cards-academy.jpg`, `cards-development.jpg`. One sheet each, 2000 px wide, five pictures in a row, 400x400 each, one or two rows, on a flat background: gold `#d99f22`, blue `#2f63a5`, green `#2f7f4a`, dark red `#8f2f28`. No transparency.
+- Purpose: every card shows its own picture. Each prompt below follows the shared style text. The game has 25 progress cards and 5 development cards.
+- Stand-in: 11 emblems cut from `ui-improvements.jpg`. Several cards would share one.
+  The order in each prompt is the order of the card ids, from left to right and then down. If a generator cannot hold the grid, ask for each object alone at 400x400 with the same words.
 
-| Sheet             | Card ids                                                                                                                                        | Objects                                                                                                                                                                                                                                                            |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Academy (2 rows)  | `fate_weaver`, `scaffold`, `mason_guild`, `star_chart`, `canal_works`, `healers_hall`, `deep_shaft`, `great_codex`, `paved_way`, `forge_master` | two dice on threads; wooden scaffold with a pulley; trowel on cut stone; star chart with a brass compass; canal gate with flowing water; mortar with herbs; mine entrance with a lantern; thick book with a clasp; paved road with a milestone; anvil with a sword |
-| Commerce (2 rows) | `dock_levy`, `grand_broker`, `caravan`, `trade_winds`, `harvest_claim`, `guild_claim`                                                           | mooring post with a coin purse; brass scales with sealed letters; loaded camel; sail filled by wind; full grain sack with a seal; roll of cloth with a guild badge                                                                                                 |
-| Council (2 rows)  | `tax_collector`, `royal_charter`, `turncoat`, `envoy`, `palace_plot`, `agitator`, `informant`, `rally`, `royal_feast`                           | iron money box; charter with a wax seal; shield half blue and half red; travelling hat with a staff; dagger behind a curtain; speaking horn; lantern with a half-closed shutter; war banner; table with a roast and goblets                                        |
-| Development       | `knight`, `road_building`, `year_of_plenty`, `monopoly`, `victory_point`                                                                        | helmet with a spear; surveyor's rod with a rope; basket of harvest goods; market stall; stone monument                                                                                                                                                             |
+**Academy**, `cards-academy.jpg`, 2000x800. Card ids: `fate_weaver`, `scaffold`, `mason_guild`, `star_chart`, `canal_works`, `healers_hall`, `deep_shaft`, `great_codex`, `paved_way`, `forge_master`.
+
+> A sheet of 10 separate small paintings on one flat green #2f7f4a background, arranged in two rows of five. Every painting shows one single object, centred in an equal square with a wide empty margin, all at the same scale, no frames, no lines between them. In order: two wooden dice hanging on golden threads; a wooden scaffold with a pulley; a trowel lying on a cut stone block; a star chart with a brass compass; a small canal gate with flowing water; a mortar with fresh herbs; a mine entrance with a lit lantern; a thick leather book with a brass clasp; a paved road with a milestone; an anvil with a sword across it.
+
+**Commerce**, `cards-commerce.jpg`, 2000x800. Card ids: `dock_levy`, `grand_broker`, `caravan`, `trade_winds`, `harvest_claim`, `guild_claim`.
+
+> A sheet of 6 separate small paintings on one flat gold #d99f22 background, arranged in two rows, five in the first and one at the left of the second, the rest empty. Every painting shows one single object, centred in an equal square with a wide empty margin, all at the same scale, no frames, no lines between them. In order: a mooring post with a coin purse tied to it; brass scales holding sealed letters; a loaded camel; a sail filled by the wind; a full grain sack with a wax seal; a roll of cloth with a guild badge.
+
+**Council**, `cards-council.jpg`, 2000x800. Card ids: `tax_collector`, `royal_charter`, `turncoat`, `envoy`, `palace_plot`, `agitator`, `informant`, `rally`, `royal_feast`.
+
+> A sheet of 9 separate small paintings on one flat blue #2f63a5 background, arranged in two rows, five in the first and four at the left of the second, the last place empty. Every painting shows one single object, centred in an equal square with a wide empty margin, all at the same scale, no frames, no lines between them. In order: an iron money box; a charter with a red wax seal; a shield painted half blue and half red; a travelling hat with a walking staff; a dagger behind a curtain; a speaking horn; a lantern with a half-closed shutter; a war banner on a pole; a small table with a roast and two goblets.
+
+**Development**, `cards-development.jpg`, 2000x400. Card ids: `knight`, `road_building`, `year_of_plenty`, `monopoly`, `victory_point`.
+
+> A sheet of 5 separate small paintings on one flat dark red #8f2f28 background, arranged in one row of five. Every painting shows one single object, centred in an equal square with a wide empty margin, all at the same scale, no frames, no lines between them. In order: a helmet with a spear; a surveyor's rod with a coil of rope; a basket of harvest goods; a market stall with a striped awning; a carved stone monument.
 
 ## Not requested
 
