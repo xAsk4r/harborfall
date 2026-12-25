@@ -1,6 +1,6 @@
 // Contact sheets of every movement: each row is one of them at 0, 25, 50, 75 and 100 %.
 import { test, type Page } from '@playwright/test';
-import { newTable, setSeat, type Table } from '../../../src/ui/table/model';
+import { newTable, setSeat, type Table } from './old-table';
 import { applyAction, topologyFor, type GameState } from '../../../src/engine';
 import { idle, loadState, startGame } from '../../../e2e/helpers';
 import { afterSetup, giveDev, giveHand, hand, inMain, onePointFromWin } from '../../../e2e/stage';

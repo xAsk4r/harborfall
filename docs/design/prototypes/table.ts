@@ -5,7 +5,7 @@ import { BOONS, BUILD_COSTS, type BoonId, type Track } from '../../../src/engine
 import { ACTIVATE_COST, KNIGHT_COST, RAMPART_COST } from '../../../src/engine/expansion/types';
 import { ART_IMAGES } from '../../../src/render/artManifest';
 import { boonName, boonText, t, trackName } from '../../../src/ui/i18n';
-import { buildBoard } from '../../../src/ui/table/model';
+import { buildBoard } from '../tools/old-table';
 import { boardSvg, fromTable } from './board';
 import fixture from './fixture.json';
 import {

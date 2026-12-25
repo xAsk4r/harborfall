@@ -90,7 +90,9 @@ would have played in `window.__sfx`.
   water, glints, gulls. `moment.ts`: which events the HUD answers; ids only.
 - `e2e/motion.spec.ts` and `e2e/table-motion.spec.ts` check rules 1, 3, 4 and 8, `e2e/perf-*.spec.ts`
   the frame times. `docs/design/tools/motion.spec.ts` stops the clock and writes the contact sheets
-  in `docs/design/motion/`: `npx playwright test -c docs/design/tools/film.config.ts -g "table roll"`.
+  in `docs/design/motion/`: `npx playwright test -c docs/design/tools/film.config.ts -g "game roll"`.
+  Its pictures of a table show the mode before the pieces moved to the device; to take them again, check
+  out `e54cfea`.
 
 ## Notes for changes
 

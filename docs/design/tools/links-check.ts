@@ -1,6 +1,6 @@
 // What must hold for the card links. Used by the generator of card-links.md and by the picture tests.
 import { BOONS, type DevCard } from '../../../src/engine';
-import { newTable } from '../../../src/ui/table/model';
+import { newTable } from './old-table';
 import {
   BOON_CARDS,
   COLORS,
