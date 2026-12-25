@@ -27,7 +27,12 @@ export interface Film {
 
 export async function film(page: Page): Promise<Film> {
   await page.clock.install();
-  const rows: { readonly name: string; readonly ms: number; readonly shots: string[] }[] = [];
+  const rows: {
+    readonly name: string;
+    readonly ms: number;
+    readonly shares: readonly number[];
+    readonly shots: string[];
+  }[] = [];
 
   const forward = async (ms: number): Promise<void> => {
     for (let left = ms; left > 0; left -= STEP) {
@@ -68,13 +73,12 @@ export async function film(page: Page): Promise<Film> {
       }
       const shots: string[] = [];
       let at = 0;
-      // what a page only starts now is held as well
       for (const s of shares) {
         await forward(ms * s - at);
         at = ms * s;
         shots.push((await page.screenshot({ type: 'jpeg', quality: 80 })).toString('base64'));
       }
-      rows.push({ name, ms, shots });
+      rows.push({ name, ms, shares, shots });
       await page.evaluate(() => {
         for (const a of document.getAnimations()) if (a.playState === 'paused') a.play();
       });
@@ -95,7 +99,7 @@ export async function film(page: Page): Promise<Film> {
                 `<div>${r.name} (${r.ms} ms)</div><div class="r">${r.shots
                   .map(
                     (s, i) =>
-                      `<figure><img src="data:image/jpeg;base64,${s}"><figcaption>${i}</figcaption></figure>`,
+                      `<figure><img src="data:image/jpeg;base64,${s}"><figcaption>${Math.round((r.shares[i] ?? 0) * 100)}%</figcaption></figure>`,
                   )
                   .join('')}</div>`,
             )

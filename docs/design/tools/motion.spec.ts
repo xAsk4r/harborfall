@@ -1,9 +1,9 @@
 // Contact sheets of every movement: each row is one of them at 0, 25, 50, 75 and 100 %.
 import { test, type Page } from '@playwright/test';
 import { newTable, setSeat, type Table } from '../../../src/ui/table/model';
-import { applyAction, type GameState } from '../../../src/engine';
+import { applyAction, topologyFor, type GameState } from '../../../src/engine';
 import { idle, loadState, startGame } from '../../../e2e/helpers';
-import { afterSetup, giveHand, hand, inMain, onePointFromWin } from '../../../e2e/stage';
+import { afterSetup, giveDev, giveHand, hand, inMain, onePointFromWin } from '../../../e2e/stage';
 import { raidReady, raidRoll, scan } from '../../../e2e/xstage';
 import { film } from './film';
 
@@ -147,15 +147,24 @@ test('game roll and drawing', async ({ page }) => {
   await f.sheet(`${OUT}/game-roll.jpg`, 1900);
 });
 test('game played card', async ({ page }) => {
+  await startGame(page, 7, { fast: false });
   const f = await film(page);
-  await page.goto('/?demo=1&seed=5&mode=base');
-  await page.waitForFunction(() => document.querySelector('.stage:not(.building)') !== null);
-  for (let i = 0; i < 1500 && (await page.locator('.played').count()) === 0; i++)
-    await page.waitForTimeout(40);
+  await page.mouse.click(683, 330);
+  // the robber sits on land of the player on turn, who holds a knight
+  await loadState(
+    page,
+    inMain(afterSetup(7), (m) => {
+      m.current = 1;
+      giveDev(m, 1, ['knight', 'knight']);
+      const own = m.vertices.findIndex((v) => v?.owner === 1);
+      const [hex] = topologyFor(m.board).vertexHexes[own] ?? [];
+      if (hex !== undefined) m.robber = hex;
+    }),
+  );
+  await page.locator('.played').waitFor({ state: 'attached', timeout: 20_000 });
   await f.shoot('an opponent lays a card', 1300, async () => undefined, [0, 0.12, 0.3, 0.7, 1]);
   await f.sheet(`${OUT}/game-played.jpg`, 1900);
 });
-
 test('game raid', async ({ page }) => {
   const ready = scan(
     7,
@@ -220,3 +229,21 @@ test('table won', async ({ page }) => {
   );
   await f.sheet(`${OUT}/table-won.jpg`, 1900);
 });
+for (const [name, viewport] of Object.entries({
+  screen: { width: 1920, height: 1080 },
+  ipad: { width: 1180, height: 820 },
+  upright: { width: 820, height: 1180 },
+  phone: { width: 390, height: 844 },
+}))
+  test(`table elsewhere: ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const f = await film(page);
+    let t = newTable(NAMES, 'expansion', seeded(4));
+    t = setSeat(t, 1, { levels: { commerce: 0, council: 0, academy: 3 }, vp: 3 });
+    await open(page, { ...t, raiders: 6, current: 1, around: name !== 'phone' });
+    await dice(page, 1, 5, 6);
+    await f.shoot('throw and home', 1600, on('tb-roll'), [0, 0.15, 0.36, 0.5, 1]);
+    await page.waitForTimeout(300);
+    await f.shoot('next turn', 900, on('tb-next'), [0, 0.12, 0.3, 0.5, 1]);
+    await f.sheet(`${OUT}/table-${name}.jpg`, 1900);
+  });
