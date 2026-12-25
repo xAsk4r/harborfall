@@ -1,6 +1,7 @@
 // Checks the card links and writes docs/design/card-links.md from them and the game's own texts.
 // Run: npx tsx docs/design/tools/card-links.ts
 import { writeFileSync } from 'node:fs';
+import { format, resolveConfig } from 'prettier';
 import { BOONS, type Card, type DevCard, type Track } from '../../../src/engine';
 import { boonName, cardName, devName, trackName } from '../../../src/ui/i18n';
 import {
@@ -71,9 +72,7 @@ const colours = (game: TableGame, players: number): string => {
     .join('\n');
 };
 
-writeFileSync(
-  'docs/design/card-links.md',
-  `# ربط بطاقات اللعبة بالورق الحقيقي
+const page = `# ربط بطاقات اللعبة بالورق الحقيقي
 
 يكتبه \`npx tsx docs/design/tools/card-links.ts\` من \`docs/design/prototypes/links.ts\` بعد فحصه. لا تعدّله بيدك.
 
@@ -124,11 +123,12 @@ ${(['academy', 'council', 'commerce'] as const).map(deck).join('\n\n')}
 ## اللعبة الأساسية: الأحمر
 
 مع 5 أو 6 لاعبين تصير البطاقات 34. الزيادة من علبة ثانية: ${(Object.keys(DEV_CARDS) as DevCard[])
-    .filter((d) => DEV_CARDS[d].more)
-    .map((d) => `${devName(d)} (${faces(DEV_CARDS[d].more ?? []).replaceAll(' «للمراجعة»', '')})`)
-    .join('، ')}.
+  .filter((d) => DEV_CARDS[d].more)
+  .map((d) => `${devName(d)} (${faces(DEV_CARDS[d].more ?? []).replaceAll(' «للمراجعة»', '')})`)
+  .join('، ')}.
 
 ${HEAD}
 ${(Object.keys(DEV_CARDS) as DevCard[]).map((d) => line(devName(d), DEV_CARDS[d])).join('\n')}
-`,
-);
+`;
+const out = 'docs/design/card-links.md';
+writeFileSync(out, await format(page, { ...(await resolveConfig(out)), filepath: out }));
