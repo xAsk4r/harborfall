@@ -1,6 +1,7 @@
-import { Graphics } from 'pixi.js';
+import { Graphics, Sprite, type Texture } from 'pixi.js';
+import { loadIcon } from './art';
 import type { Packer, Baked } from './textures';
-import { patternRect, yieldTask } from './textures';
+import { DIE_UNIT, blankDie, patternRect, yieldTask } from './textures';
 import type { Theme } from './theme';
 
 export type TrackKey = 'commerce' | 'council' | 'academy';
@@ -142,27 +143,38 @@ function disc(pk: Packer): Baked {
   return pk.add(g, 3, 1.3);
 }
 
-/** Event (omen) die faces: a ship, or a city gate in a track's color. */
-function omenFace(pk: Packer, theme: Theme, face: OmenKey): Baked {
-  const g = new Graphics();
-  const s = 28;
-  g.roundRect(-s, -s, 2 * s, 2 * s, 10).fill(0x2f3a45);
-  g.roundRect(-s + 2, -s + 2, 2 * s - 6, 2 * s - 6, 9).fill(0x46586a);
-  if (face === 'sail') {
+/** Event (omen) die faces: the raiders' ship, or a city gate in a track's color. */
+function omenFace(pk: Packer, theme: Theme, face: OmenKey, ship: Texture | null): Baked {
+  const u = DIE_UNIT;
+  const g = blankDie(theme, theme.dice);
+  if (face !== 'sail') {
+    // the gate of `eventDie` in src/ui/parts.ts, around the middle of the die
+    g.moveTo(-11 * u, 12 * u)
+      .lineTo(-11 * u, -2 * u)
+      .arc(0, -2 * u, 11 * u, Math.PI, 0)
+      .lineTo(11 * u, 12 * u)
+      .lineTo(5 * u, 12 * u)
+      .lineTo(5 * u, -1 * u)
+      .arc(0, -1 * u, 5 * u, 0, Math.PI, true)
+      .lineTo(-5 * u, 12 * u)
+      .closePath()
+      .fill(theme.tracks[face].color);
+  } else if (ship) {
+    const s = new Sprite(ship);
+    s.anchor.set(0.5);
+    s.scale.set(Math.min((33.6 * u) / ship.width, (32.6 * u) / ship.height));
+    s.position.set(0, -3.4 * u);
+    g.addChild(s);
+  } else {
+    const ink = theme.dice.pip;
     g.moveTo(-17, 4)
       .quadraticCurveTo(-14, 13, -7, 13)
       .lineTo(7, 13)
       .quadraticCurveTo(14, 13, 17, 4)
       .closePath()
-      .fill(0x0d0d0d);
-    g.moveTo(0, 6).lineTo(0, -16).stroke({ width: 2.2, color: 0x0d0d0d });
-    g.poly([-10, -14, 10, -14, 8, 2, -8, 2]).fill(0x0d0d0d);
-  } else {
-    const c = theme.tracks[face];
-    g.rect(-14, -6, 28, 20).fill(c.color).stroke({ width: 1.4, color: 0x1a120c });
-    for (const x of [-14, -6, 2, 10]) g.rect(x, -11, 4, 5).fill(c.color);
-    g.moveTo(-6, 14).lineTo(-6, 4).arc(0, 4, 6, Math.PI, 0).lineTo(6, 14).fill(0x1a120c);
-    g.rect(-14, -6, 28, 3).fill({ color: 0xffffff, alpha: 0.3 });
+      .fill(ink);
+    g.moveTo(0, 6).lineTo(0, -16).stroke({ width: 2.2, color: ink });
+    g.poly([-10, -14, 10, -14, 8, 2, -8, 2]).fill(ink);
   }
   return pk.add(g, 3);
 }
@@ -207,6 +219,7 @@ export async function buildExpansionTextures(
     knightOff.push([1, 2, 3].flatMap((l) => file(l, '.off') ?? []));
     await yieldTask();
   }
+  const ship = art && (await loadIcon('longship'));
   return {
     knight: knights,
     knightOff,
@@ -215,7 +228,7 @@ export async function buildExpansionTextures(
     capital: rec(tracks, (t) => capital(pk, theme, t)),
     caravan: art?.['merchant'] ?? caravan(pk, theme),
     disc: disc(pk),
-    omen: rec(['sail', ...tracks] as OmenKey[], (f) => omenFace(pk, theme, f)),
+    omen: rec(['sail', ...tracks] as OmenKey[], (f) => omenFace(pk, theme, f, ship)),
     boonCard: rec(tracks, (t) => boonCard(pk, theme, t)),
     commodityCard: rec(['fabric', 'ingot', 'scroll'] as CommodityKey[], (k) =>
       commodityCard(pk, theme, k),

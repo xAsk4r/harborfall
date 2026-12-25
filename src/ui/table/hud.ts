@@ -5,6 +5,7 @@
  */
 import type { PlayerId } from '../../engine';
 import type { Moment } from '../../render/moment';
+import type { RestingDie } from '../../render/scene';
 import { button, h } from '../dom';
 import { choiceStrip } from '../expansion';
 import { t, trackName } from '../i18n';
@@ -306,7 +307,47 @@ export class TableHud {
     explain(this.main, t('table.rolling'));
     for (const x of this.made) explain(x.el, t('table.rolling'));
     this.result.classList.add('rolling');
+    // whoever throws has picked them up
+    this.dice.classList.add('rolling');
   }
+
+  /** The dice lie at their place, however the last throw ended. */
+  diceHome(): void {
+    this.dice.classList.remove('rolling');
+    for (const d of this.dice.children) (d as HTMLElement).removeAttribute('style');
+  }
+
+  /** The dice go from where they came to rest on the map to their place beside the total. */
+  carryDice = (from: readonly RestingDie[]): ((k: number) => void) | null => {
+    const row = this.dice.getBoundingClientRect();
+    if (row.width === 0) return (this.diceHome(), null);
+    // the bar is zoomed on a big screen and turned for whoever sits across: its pixels are not the page's
+    const px =
+      (row.width / this.dice.offsetWidth) * (this.root.classList.contains('turned') ? -1 : 1);
+    const ways = [...this.dice.children].flatMap((el, i) => {
+      const f = from[i];
+      const home = this.middle(el);
+      const size = el.getBoundingClientRect().width;
+      return f
+        ? [
+            {
+              el: el as HTMLElement,
+              x: (f.x - home.x) / px,
+              y: (f.y - home.y) / px,
+              by: f.size / size,
+            },
+          ]
+        : [];
+    });
+    this.dice.classList.remove('rolling');
+    return (k) => {
+      if (k >= 1) return this.diceHome();
+      for (const w of ways) {
+        w.el.style.translate = `${w.x * (1 - k)}px ${w.y * (1 - k)}px`;
+        w.el.style.scale = String(w.by + (1 - w.by) * k);
+      }
+    };
+  };
 
   moment(m: Moment): void {
     const flip = this.across(this.model?.actor ?? 0);
@@ -317,7 +358,7 @@ export class TableHud {
         break;
       case 'landed':
         this.result.classList.remove('rolling');
-        this.moments.pop(this.dice);
+        this.moments.pop(this.total);
         break;
       case 'arrive':
         this.moments.pulse(m.who);

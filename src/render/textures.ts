@@ -33,6 +33,8 @@ export interface TextureSet {
   shadow: Baked;
   card: Record<Resource | 'dev', Baked>;
   dieFace: Baked[];
+  /** The die that opens the city gates. */
+  dieRed: Baked[];
   /** Harbor sign icons; a type is missing when its file did not load. */
   harborIcon: Partial<Record<Resource, Texture>>;
   water: Texture;
@@ -560,12 +562,29 @@ function cardTexture(pk: Packer, theme: Theme, res: Resource | 'dev'): Baked {
   return pk.add(g, 3);
 }
 
-function dieFace(pk: Packer, theme: Theme, n: number): Baked {
+/** Width of a thrown die. */
+export const DIE_SIZE = 56;
+/** Its drawing has 48 units, as the one in the panels (`die` in src/ui/parts.ts): they look alike. */
+export const DIE_UNIT = DIE_SIZE / 48;
+
+/** A die without anything on it. */
+export function blankDie(theme: Theme, look: { face: number; edge: number }): Graphics {
+  const u = DIE_UNIT;
   const g = new Graphics();
-  const s = 28;
-  g.roundRect(-s, -s, 2 * s, 2 * s, 10).fill(theme.dice.edge);
-  g.roundRect(-s + 2, -s + 2, 2 * s - 6, 2 * s - 6, 9).fill(theme.dice.face);
-  const at = (x: number, y: number) => g.circle(x * 15, y * 15, 5);
+  const rim = { width: 2.6 * u, color: theme.dice.pip };
+  g.roundRect(-21 * u, -18 * u, 42 * u, 40 * u, 9 * u)
+    .fill(look.edge)
+    .stroke(rim);
+  g.roundRect(-21 * u, -21.5 * u, 42 * u, 40 * u, 9 * u)
+    .fill(look.face)
+    .stroke(rim);
+  return g;
+}
+
+function dieFace(pk: Packer, theme: Theme, n: number, look: Theme['dice']['red']): Baked {
+  const u = DIE_UNIT;
+  const g = blankDie(theme, look);
+  const at = (x: number, y: number) => g.circle(x * 12 * u, (y * 11 - 1.5) * u, 4.2 * u);
   const layout: Record<number, [number, number][]> = {
     1: [[0, 0]],
     2: [
@@ -600,7 +619,7 @@ function dieFace(pk: Packer, theme: Theme, n: number): Baked {
     ],
   };
   for (const [x, y] of layout[n] ?? []) at(x, y);
-  g.fill(n === 1 ? theme.token.hot : theme.dice.pip);
+  g.fill(look.pip);
   return pk.add(g, 3);
 }
 
@@ -743,7 +762,10 @@ export async function buildTextures(
   await yieldTask();
   const robber = core?.['robber'] ?? robberTexture(pk, theme);
   const shadow = shadowTexture(pk, theme);
-  const dieFaces = [1, 2, 3, 4, 5, 6].map((n) => dieFace(pk, theme, n));
+  const faces = (look: Theme['dice']['red']) =>
+    [1, 2, 3, 4, 5, 6].map((n) => dieFace(pk, theme, n, look));
+  const white = faces(theme.dice);
+  const red = faces(theme.dice.red);
   const fx = fxTextures(pk, theme);
   await yieldTask();
   const x = await buildExpansionTextures(pk, theme, exp && { ...exp, ...guests }, seats.length);
@@ -765,7 +787,8 @@ export async function buildTextures(
     robber,
     shadow,
     card,
-    dieFace: dieFaces,
+    dieFace: white,
+    dieRed: red,
     harborIcon,
     x,
     sea,

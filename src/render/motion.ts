@@ -62,6 +62,8 @@ const MS = {
   dice: 1000,
   land: 160,
   read: 430,
+  /** At a table the dice then go to their place by the total; this is the end of `read`. */
+  home: 300,
 
   // ---- the board ----
   card: 650,

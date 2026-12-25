@@ -206,6 +206,7 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
     seats: seats.length,
     round: true,
     turned: () => hud.across(table.state.current),
+    carryDice: hud.carryDice,
     anchorFor: hud.anchorFor,
     insets: hud.insets,
     reducedMotion: motion.matches || settings.skip,
@@ -252,6 +253,7 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
       .then(() => {
         inflight -= 1;
         aloft = false;
+        hud.diceHome();
         if (inflight === 0) refresh();
       });
   }

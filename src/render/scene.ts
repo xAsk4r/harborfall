@@ -33,7 +33,7 @@ import { dealStep, momentOf, type Moment } from './moment';
 import { seatMarks, SeaLayer, type SeaRender } from './seaLayer';
 import { sound } from './sound';
 import type { OmenKey } from './expansionArt';
-import { buildTextures, patternRect, type Baked, type TextureSet } from './textures';
+import { DIE_SIZE, buildTextures, patternRect, type Baked, type TextureSet } from './textures';
 import { DEFAULT_THEME, GAME_SEATS, type Theme } from './theme';
 
 const WHITE = DEFAULT_THEME.fx.white;
@@ -105,6 +105,16 @@ export interface RendererOptions {
   readonly round?: boolean;
   /** Whoever throws sits across the table: the dice come from there and face them. */
   readonly turned?: () => boolean;
+  /**
+   * Takes over the dice where they came to rest on the page, first die first, and answers with their
+   * way to the place where they stay: 0 is here, 1 is there. Null when they have no such place.
+   */
+  readonly carryDice?: (from: readonly RestingDie[]) => ((k: number) => void) | null;
+}
+
+export interface RestingDie extends Point {
+  /** Width of the drawing in pixels of the page. */
+  readonly size: number;
 }
 
 export interface DevReport {
@@ -909,13 +919,18 @@ export class BoardRenderer {
     const w = this.app.screen.width;
     const h = this.app.screen.height;
     const faces: BakedT[] = [...this.tex.dieFace];
+    // in the expansion the first die is the red one that opens the city gates
+    const first: BakedT[] = omen ? [...this.tex.dieRed] : faces;
+    const { carryDice } = this.opts;
+    // the page is read from the right: dice that go to their place there never cross on the way
+    const way = carryDice ? -1 : 1;
     const omenFaces: BakedT[] = (
       ['sail', 'sail', 'sail', 'commerce', 'council', 'academy'] as const
     ).map((f) => this.tex.x.omen[f]);
     const spec = [
-      { final: faces[d1 - 1] as BakedT, set: faces, side: omen ? -2 : -1, red: omen !== null },
-      { final: faces[d2 - 1] as BakedT, set: faces, side: omen ? 0 : 1, red: false },
-      ...(omen ? [{ final: this.tex.x.omen[omen], set: omenFaces, side: 2, red: false }] : []),
+      { final: first[d1 - 1] as BakedT, set: first, side: way * (omen ? -2 : -1) },
+      { final: faces[d2 - 1] as BakedT, set: faces, side: omen ? 0 : way },
+      ...(omen ? [{ final: this.tex.x.omen[omen], set: omenFaces, side: way * 2 }] : []),
     ];
     // one pot for all of it: turned about the middle, it comes from the other side of the table
     const pot = new Container({ position: { x: w / 2, y: h / 2 }, pivot: { x: w / 2, y: h / 2 } });
@@ -923,10 +938,8 @@ export class BoardRenderer {
     if (turned) pot.rotation = Math.PI;
     this.screenFx.addChild(pot);
     const dice = spec.map((d, i) => {
-      const s = sprite(this.tex.dieFace[0] as Baked);
+      const s = sprite(d.set[0] as Baked);
       s.anchor.set(0.5);
-      // in the expansion the first die is the red one that opens the city gates
-      if (d.red) s.tint = this.theme.dice.red;
       const shadow = sprite(this.tex.shadow);
       shadow.scale.set(2.2, 2);
       pot.addChild(shadow, s);
@@ -995,7 +1008,17 @@ export class BoardRenderer {
       (k) => dice.forEach((d) => d.s.scale.set(size * (1.12 - 0.12 * k), size * (0.88 + 0.12 * k))),
       ease.settle,
     );
-    await this.tween.wait(ms.read);
+    await this.tween.wait(carryDice ? ms.read - ms.home : ms.read);
+    const carry = carryDice?.(
+      dice.map((d) => ({
+        x: turned ? w - d.s.x : d.s.x,
+        y: turned ? h - d.s.y : d.s.y,
+        size: DIE_SIZE * size,
+      })),
+    );
+    // from here on they are drawn by the page, which lies over the board
+    if (carry) for (const d of dice) d.s.visible = false;
+    const home = carryDice ? this.tween.run(ms.home, carry ?? (() => undefined), ease.glide) : null;
     // the dice leave while the board already answers, so the reveal costs no extra time
     void this.tween
       .run(ms.fade, (k) => {
@@ -1014,6 +1037,7 @@ export class BoardRenderer {
         pot.destroy();
         total.destroy({ children: true });
       });
+    await home;
   }
 
   /** The sum pops up on a paper disc: red for a seven, which wakes the robber. */

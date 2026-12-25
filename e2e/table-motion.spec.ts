@@ -28,6 +28,35 @@ test('a throw tells nothing until the dice lie still', async ({ page }) => {
   await expect(page.locator('.result.old, .result.rolling')).toHaveCount(0);
 });
 
+test('the dice go from the middle of the map to their place', async ({ page }) => {
+  await resume(page, played({ seats: 4, mode: 'expansion' }, 5, 'roll'));
+  const way = await page.evaluate(
+    () =>
+      new Promise<{ x: number; y: number; w: number }[]>((done) => {
+        const seen: { x: number; y: number; w: number }[] = [];
+        document.querySelector<HTMLElement>('[data-act="tb-roll"]')?.click();
+        const end = performance.now() + 2500;
+        const look = () => {
+          const die = document.querySelector('.dock .dice:not(.rolling) > .die');
+          if (die) {
+            const r = die.getBoundingClientRect();
+            seen.push({ x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width });
+          }
+          if (performance.now() < end) requestAnimationFrame(look);
+          else done(seen);
+        };
+        requestAnimationFrame(look);
+      }),
+  );
+  const view = page.viewportSize() ?? { width: 0, height: 0 };
+  const [first] = way;
+  const last = way.at(-1);
+  expect(Math.abs((first?.x ?? 0) - view.width / 2)).toBeLessThan(150);
+  expect(Math.abs((first?.y ?? 0) - view.height / 2)).toBeLessThan(80);
+  expect(last?.y).toBeGreaterThan(view.height * 0.85);
+  expect(new Set(way.map((p) => Math.round(p.y))).size).toBeGreaterThan(5);
+});
+
 test('a tap hurries the dice along', async ({ page }) => {
   await resume(page, played({ seats: 3 }, 4, 'roll'));
   const time = async (tap: boolean) => {
