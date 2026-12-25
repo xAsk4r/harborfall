@@ -28,17 +28,14 @@
   align-items: center;
   gap: 14px;
   padding: 10px 58px;
-  color: #fff;
-  background:
-    linear-gradient(rgba(255, 255, 255, 0.24), transparent 45%, rgba(0, 0, 0, 0.2)), var(--pc);
+  color: var(--on);
+  background: var(--fill);
   border-block: 4px double var(--lit);
   clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 50%, 100% 100%, 0 100%, 24px 50%);
-  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.75);
   will-change: transform, opacity;
 }
-.banner .b-icon {
+.banner > .ico {
   font-size: clamp(26px, 5vw, 40px);
-  line-height: 1;
 }
 .banner .b-text {
   display: flex;
@@ -46,7 +43,7 @@
   line-height: 1.3;
 }
 .banner b {
-  font-size: clamp(26px, 5vw, 42px);
+  font: 400 clamp(28px, 5vw, 46px) / 1.25 var(--display);
 }
 .banner .b-text > span {
   font-size: clamp(15px, 2.6vw, 20px);
@@ -64,19 +61,17 @@
   block-size: 130px;
   border-radius: 50%;
   border: 5px solid var(--lit);
-  background: radial-gradient(rgba(255, 211, 77, 0.5), transparent 65%);
+  background: radial-gradient(var(--lit-glow), transparent 65%);
 }
 .gain {
   position: absolute;
   direction: ltr;
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1;
+  font: 400 38px/1 var(--display);
   color: var(--lit);
   text-shadow:
-    0 0 3px #2b2118,
-    0 0 3px #2b2118,
-    0 2px 4px #2b2118;
+    0 0 3px var(--ink),
+    0 0 3px var(--ink),
+    0 2px 4px var(--ink);
 }
 .confetti {
   position: fixed;
@@ -118,26 +113,25 @@
     }
 
     /* the bars fade in once; their contents may move */
-    .hud-top,
+    .hud-side,
     .hud-bottom,
-    .hud-tools,
     .hud-costs,
-    .hud-log,
     .hud-choice,
-    .hud-chart,
+    .hud [data-look='open'],
     .boon-warn {
       animation: fx-fade calc(280ms * var(--mo)) ease-out;
     }
-    .log-list li:last-child {
+    .log-list li:first-child {
       animation: fx-line calc(320ms * var(--mo)) ease-out;
     }
-    .hud-toast {
-      translate: 0 14px;
+    .toast {
+      translate: 0 -14px;
       transition:
         opacity calc(200ms * var(--mo)),
+        visibility calc(200ms * var(--mo)),
         translate calc(360ms * var(--mo)) var(--spring);
     }
-    .hud-toast.show {
+    .toast.show {
       translate: 0 0;
     }
 
@@ -150,10 +144,10 @@
         translate 140ms ease-out,
         filter 140ms ease-out;
     }
-    .btn:hover:not(:disabled) {
+    .btn:hover:not(:disabled, [aria-disabled='true']) {
       translate: 0 -1px;
     }
-    .btn:active:not(:disabled),
+    .btn:active:not(:disabled, [aria-disabled='true']),
     .tab:active,
     .modal-x:active {
       translate: 0 1px;
@@ -165,7 +159,7 @@
     .btn[data-act='roll'] {
       position: relative;
     }
-    .btn[data-act='roll']:not(:disabled)::after {
+    .btn[data-act='roll']:not([aria-disabled='true'])::after {
       content: '';
       position: absolute;
       inset: -4px;
@@ -271,7 +265,7 @@
   }
 }
 
-/* less motion also stops what hud.css moves by itself: card lift, toast, raid, longship */
+/* less motion also stops what other sheets move by themselves: card lift, raid, longship */
 :root[data-motion='off'] *,
 :root[data-motion='off'] *::before,
 :root[data-motion='off'] *::after {

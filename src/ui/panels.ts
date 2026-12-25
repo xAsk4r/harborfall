@@ -3,21 +3,13 @@
  * the coordinates of a slot; to move a panel, give it another slot here.
  */
 import { h } from './dom';
+import { icon } from './icons';
 
 export type Size = 'desktop' | 'tablet' | 'phone';
 /** `compact` is the small form of a panel that can open: two log lines, or the raid as steps. */
 export type Look = 'open' | 'compact' | 'closed';
 export type Slot =
-  | 'left-1'
-  | 'left-2'
-  | 'right-2'
-  | 'right-3'
-  | 'row-start'
-  | 'row-end'
-  | 'corner'
-  | 'side-top'
-  | 'side-bottom'
-  | 'bottom';
+  'left-1' | 'left-2' | 'right-2' | 'row-start' | 'row-end' | 'side-top' | 'side-bottom' | 'bottom';
 
 export interface PanelSpec {
   readonly slot: Readonly<Record<Size, Slot>>;
@@ -40,10 +32,10 @@ export const PANELS = {
   raid: { slot: at('left-1', 'left-1', 'row-start'), start: starts('open', 'compact', 'compact') },
   tracks: { slot: at('left-2', 'left-2', 'row-end'), start: starts('open', 'compact', 'compact') },
   log: {
-    slot: at('right-2', 'right-2', 'corner'),
+    slot: at('right-2', 'right-2', 'bottom'),
     start: starts('compact', 'compact', 'closed'),
   },
-  costs: { slot: at('right-3', 'right-3', 'corner'), start: CLOSED },
+  costs: { slot: at('side-bottom', 'side-bottom', 'bottom'), start: CLOSED },
   // on the table
   'table-raid': { slot: at('side-top', 'side-top', 'bottom'), start: CLOSED },
   'table-costs': { slot: at('side-top', 'side-top', 'bottom'), start: CLOSED },
@@ -58,8 +50,8 @@ export const sizeOf = (width: number): Size =>
   width <= 700 ? 'phone' : width <= 1100 ? 'tablet' : 'desktop';
 
 /**
- * What every panel looks like after `id` was pressed. A panel that starts open just folds away; the
- * others are sheets, and only one sheet is open at a time.
+ * What every panel looks like after `id` was pressed. A panel that starts open just folds to its
+ * small form; the others are sheets, and only one sheet is open at a time.
  */
 export function press(
   looks: Readonly<Partial<Record<PanelId, Look>>>,
@@ -67,7 +59,7 @@ export function press(
   size: Size,
 ): Partial<Record<PanelId, Look>> {
   const start = (p: PanelId): Look => PANELS[p].start[size];
-  if (looks[id] === 'open') return { ...looks, [id]: start(id) === 'open' ? 'closed' : start(id) };
+  if (looks[id] === 'open') return { ...looks, [id]: start(id) === 'open' ? 'compact' : start(id) };
   const next = { ...looks, [id]: 'open' as Look };
   if (start(id) !== 'open')
     for (const p of Object.keys(looks) as PanelId[])
@@ -115,14 +107,21 @@ export class PanelSet {
 
   toggle(id: PanelId): void {
     const was = this.looks;
+    const from = document.activeElement;
     this.looks = press(was, id, this.size);
-    this.store?.save(this.folded().join(','));
+    if (PANELS[id].start[this.size] === 'open') this.store?.save(this.folded().join(','));
     this.show();
     const el = this.els.get(id);
     const opened = this.look(id) === 'open';
-    // a sheet covers its own button on small windows, so the focus goes along with it
-    if (opened && this.size !== 'desktop') el?.querySelector<HTMLElement>('.shut')?.focus();
-    else if (!opened && el?.contains(document.activeElement)) this.openers.get(id)?.[0]?.focus();
+    // a sheet covers or replaces its own button, so the focus goes along with it
+    const gone = from !== null && from.getClientRects().length === 0;
+    if (opened && (this.size !== 'desktop' || gone))
+      el?.querySelector<HTMLElement>('.shut')?.focus();
+    else if (!opened && el?.contains(from))
+      this.openers
+        .get(id)
+        ?.find((b) => b.getClientRects().length > 0)
+        ?.focus();
     this.changed(opened ? id : null);
   }
 
@@ -139,19 +138,24 @@ export class PanelSet {
     return id !== undefined;
   }
 
+  /** Where the panel sits in this window. */
+  slot(id: PanelId): Slot {
+    return PANELS[id].slot[this.size];
+  }
+
   destroy(): void {
     window.removeEventListener('resize', this.onResize);
   }
 
   private folded(): string[] {
     return [...this.els.keys()].filter(
-      (p) => PANELS[p].start.desktop === 'open' && this.look(p) === 'closed',
+      (p) => PANELS[p].start[this.size] === 'open' && this.look(p) !== 'open',
     );
   }
 
   private first(id: PanelId): Look {
     const start = PANELS[id].start[this.size];
-    return start === 'open' && this.store?.load().split(',').includes(id) ? 'closed' : start;
+    return start === 'open' && this.store?.load().split(',').includes(id) ? 'compact' : start;
   }
 
   /** Another size means other places, so every panel starts again. */
@@ -175,6 +179,13 @@ export class PanelSet {
     }
   }
 }
+
+/**
+ * The button that opens a panel out of its small form: it covers all of it, and shrinks to a corner
+ * on a panel that may stay open.
+ */
+export const peek = (label: string): HTMLButtonElement =>
+  h('button', { cls: 'peek', aria: label, attrs: { type: 'button', title: label } }, icon('fold'));
 
 /** Heading row of a panel, with the button that closes it. */
 export const panelHead = (title: string, shut: HTMLElement, ...more: Node[]): HTMLElement =>

@@ -354,6 +354,26 @@
   box-shadow: none;
 }
 
+/* both forces of a raid, and how much of the fight each side brings */
+.foe {
+  color: var(--bad);
+}
+.ours {
+  color: var(--good);
+}
+.scale {
+  display: block;
+  block-size: 10px;
+  min-inline-size: 40px;
+  background: linear-gradient(
+    to left,
+    var(--bad) calc(100% - var(--part)),
+    var(--good) calc(100% - var(--part))
+  );
+  border: 1.5px solid var(--ink);
+  border-radius: 5px;
+}
+
 /* controls */
 .stepper {
   display: flex;

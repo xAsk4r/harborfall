@@ -94,19 +94,23 @@ for (const mode of ['base', 'expansion', 'sea'] as const) {
     // the seafaring atlas; `ui-sea` is the water behind every screen
     if (mode === 'sea') expect(names).toMatch(/(^| )sea-/);
     else expect(names).not.toMatch(/(^| )sea-/);
-    if (mode === 'base') expect(names).not.toMatch(/expansion-|improve-|track-scene|longship/);
+    // the island on the menu has knights on it, so their sheet loads in every game; the scenes do not
+    if (mode === 'base') expect(names).not.toMatch(/improve-|track-scene|longship/);
   });
 }
 
-test('the improvement chart shows all five levels, also one column at a time on phones', async ({
+test('the improvement chart shows all five levels of every track, folded and open on phones', async ({
   page,
 }) => {
   await startGame(page, 7, { mode: 'expansion' });
   await playSetup(page, 16);
-  await expect(page.locator('#hud-chart .track .cells li:visible')).toHaveCount(15);
+  const levels = page.locator('#hud-chart .track .levels i:visible');
+  await expect(levels).toHaveCount(15);
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(levels).toHaveCount(15);
   await page.locator('[aria-controls="hud-chart"]').click();
-  await expect(page.locator('#hud-chart .track .cells li:visible')).toHaveCount(5);
+  await expect(levels).toHaveCount(15);
+  await expect(page.locator('#hud-chart .improve:visible')).toHaveCount(3);
   await page.screenshot({ path: 'docs/screenshots/phase10/phone-chart.png' });
 });
 

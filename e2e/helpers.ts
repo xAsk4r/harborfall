@@ -29,6 +29,17 @@ export async function loadState(page: Page, state: unknown): Promise<void> {
   await page.evaluate((s) => window.__hf.load(s), state);
 }
 
+/**
+ * Scenes that close by themselves stay open much longer, so that a busy computer does not miss them.
+ * Call it before the page opens.
+ */
+export const holdScenes = (page: Page): Promise<void> =>
+  page.addInitScript(() => {
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = ((run: () => void, ms = 0) =>
+      real(run, ms > 2000 ? ms * 8 : ms)) as typeof window.setTimeout;
+  });
+
 export const FAST = JSON.stringify({ speed: 'fast', skip: true });
 
 export interface StartOptions {
@@ -138,6 +149,12 @@ export async function perform(page: Page, a: Act): Promise<void> {
       await act(`bank-give-${a['give']}`).click();
       await act(`bank-get-${a['receive']}`).click();
       return void (await act('bank-do').click());
+    case 'exchange':
+      await act('trade').click();
+      await page.locator('[data-tab="exchange"]').click();
+      await act(`bank-give-${a['give']}`).click();
+      await act(`bank-get-${a['receive']}`).click();
+      return void (await act('bank-do').click());
     case 'play_knight':
       return void (await page.locator('[data-dev="knight"]').first().click());
     case 'play_road_building':
@@ -198,7 +215,6 @@ async function performIntent(page: Page, a: Act, id: IntentId): Promise<void> {
     await act(`opt-intent:${id}`).click();
   } else if (id === 'move_ship') await act('moveShip').click();
   else if (id === 'rampart') await act('x-rampart').click();
-  else if (id === 'exchange') await act('x-exchange').click();
   else if (id === 'discard_boon') await act('x-discardBoon').click();
   else if (id.startsWith('boon:')) await page.locator(`[data-boon="${a['card']}"]`).first().click();
   else await page.locator('#hud-choice').waitFor({ state: 'visible' });

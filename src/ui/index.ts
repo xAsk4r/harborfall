@@ -50,4 +50,4 @@ export type {
   ExpHudModel,
   TrackRow,
 } from './expansion';
-export { expansionTutorial, raidOverlay, type RaidView } from './expansion';
+export { expansionTutorial, raidOverlay, type RaidView } from './raid';

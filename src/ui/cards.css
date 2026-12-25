@@ -62,7 +62,7 @@
   block-size: var(--card-h, 92px);
 }
 .rcard .face {
-  block-size: 60px;
+  block-size: calc(var(--card-h, 92px) - 32px);
 }
 .rcard .face .land {
   inline-size: 170%;
@@ -74,8 +74,8 @@
   background: radial-gradient(circle at 35% 25%, var(--tl), var(--t));
 }
 .goods-card .face .art {
-  inline-size: 38px;
-  block-size: 38px;
+  inline-size: var(--art, 38px);
+  block-size: var(--art, 38px);
   /* a light rim keeps the picture readable on the painted land */
   filter: drop-shadow(0 0 1px var(--paper-hi)) drop-shadow(0 0 1px var(--paper-hi))
     drop-shadow(1px 2px 0 var(--cast-piece));
@@ -114,12 +114,12 @@
 }
 .rcard.boon-card .face,
 .rcard.dev-card .face {
-  block-size: 54px;
+  block-size: calc(var(--card-h, 92px) - 38px);
 }
 .rcard.boon-card .art,
 .rcard.dev-card .art {
-  inline-size: 50px;
-  block-size: 50px;
+  inline-size: calc(var(--art, 38px) + 12px);
+  block-size: calc(var(--art, 38px) + 12px);
   object-fit: contain;
 }
 .rcard.boon-card .name,
@@ -134,16 +134,25 @@
     2px 3px 0 2px var(--cast);
 }
 
-/* a hand: each card covers the end of the one before */
+/*
+ * A hand: each card covers the end of the one before. The fan says how many cards it holds (--n), so
+ * it can be squeezed until --least px of each covered card still show.
+ */
 .fan {
+  --step-w: calc(var(--card-w, 60px) - 12px);
   display: flex;
+  flex: 0 1 calc((var(--n) - 1) * var(--step-w) + var(--card-w, 60px));
   align-items: flex-end;
+  min-inline-size: calc((var(--n) - 1) * var(--least, 22px) + var(--card-w, 60px));
 }
-.fan .card + .card {
-  margin-inline-start: -12px;
+.fan .slot {
+  flex: 0 1 var(--step-w);
+  min-inline-size: 0;
 }
-.fan .card:not(:last-child) .face,
-.fan .card:not(:last-child) .name {
+.fan .slot:last-child {
+  flex: 0 0 var(--card-w, 60px);
+}
+.fan .slot:not(:last-child) :is(.face, .name) {
   padding-inline-end: 11px;
 }
 .fan .card:is(:hover, :focus-visible) {

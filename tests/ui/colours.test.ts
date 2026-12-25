@@ -25,20 +25,13 @@ const PAINTERS = [
 ];
 /** Colours that cannot come from the theme, each with its reason. */
 const EXCEPTIONS: Readonly<Record<string, number>> = {};
-/** Not rebuilt yet: the count may only go down. Empty when Phase 2 ends. */
-const PENDING: Readonly<Record<string, number>> = {
-  'src/ui/hud.css': 85,
-  'src/ui/motion.css': 8,
-  'src/ui/moments.ts': 2,
-};
-
 describe('one source of style', () => {
   it('keeps colour values out of every file but the theme and the painters', () => {
     const found = Object.fromEntries(
       files.flatMap((f) => {
         if (PAINTERS.includes(f)) return [];
         const n = code(f).match(/0x[0-9a-f]{6}\b|#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/gi)?.length ?? 0;
-        return n > (EXCEPTIONS[f] ?? 0) + (PENDING[f] ?? 0) ? [[f, n]] : [];
+        return n > (EXCEPTIONS[f] ?? 0) ? [[f, n]] : [];
       }),
     );
     expect(found).toEqual({});

@@ -25,10 +25,10 @@ describe('panels', () => {
         expect(Object.values(p.start), id).toEqual(['closed', 'closed', 'closed']);
   });
 
-  it('folds a panel that starts open, and brings it back', () => {
+  it('folds a panel that starts open to its small form, and brings it back', () => {
     const looks = start(['raid', 'tracks', 'log', 'costs'], 'desktop');
     const folded = press(looks, 'raid', 'desktop');
-    expect(folded.raid).toBe('closed');
+    expect(folded.raid).toBe('compact');
     expect(folded.tracks).toBe('open');
     expect(press(folded, 'raid', 'desktop').raid).toBe('open');
   });

@@ -1,18 +1,24 @@
+/** What only some games have: the raiders' panel, the city tracks, and the strip that asks. */
+import type { BoonId, CommodityHand, PlayerId, Track } from '../engine';
+import type { Card } from '../engine';
+import { button, h, keyed } from './dom';
+import { comName, playerName, t, trackName } from './i18n';
+import { icon } from './icons';
+import { panelHead, peek } from './panels';
 import {
-  TRACK_COMMODITY,
-  type BoonId,
-  type Commodity,
-  type CommodityHand,
-  type PlayerId,
-  type Track,
-} from '../engine';
-import { ART_IMAGES } from '../render/artManifest';
-import { DEFAULT_THEME, css } from '../render/theme';
-import { button, clear, h } from './dom';
-import { boonName, boonText, comName, playerName, t, trackName } from './i18n';
-
-const TRACKS: readonly Track[] = ['commerce', 'council', 'academy'];
-const COMS: readonly Commodity[] = ['fabric', 'scroll', 'ingot'];
+  die,
+  explain,
+  goods,
+  goodsOf,
+  guarded,
+  iconButton,
+  levels,
+  price,
+  raidTrack,
+  seal,
+  setLevels,
+  trackPicture,
+} from './parts';
 
 export interface TrackRow {
   readonly track: Track;
@@ -32,6 +38,8 @@ export interface BoonView {
 /** Expansion facts the HUD shows; the app derives them from the view and the legal list. */
 export interface ExpHudModel {
   readonly raiders: number;
+  /** The event die of the last roll. */
+  readonly omen: Track | 'sail' | null;
   readonly strength: number;
   readonly defense: number;
   readonly tracks: readonly TrackRow[];
@@ -71,7 +79,6 @@ export interface ExpHandlers {
   improve(track: Track): void;
   knights(): void;
   rampart(): void;
-  exchange(): void;
   discardBoon(): void;
   boon(id: BoonId): void;
   choose(key: string): void;
@@ -79,398 +86,231 @@ export interface ExpHandlers {
   cancel(): void;
 }
 
-const tc = (k: Track) => DEFAULT_THEME.tracks[k];
-
-/** Stone discs of the painted sea as fractions of its size; spot 0 is where the longship waits. */
-const SEA_SPOTS = [
-  [0.105, 0.67],
-  [0.171, 0.513],
-  [0.276, 0.374],
-  [0.406, 0.347],
-  [0.505, 0.503],
-  [0.609, 0.655],
-  [0.733, 0.638],
-  [0.813, 0.447],
-] as const;
-
-/**
- * The painted sea with the longship on its disc. Kept between renders so the ship glides; it is
- * removed if an image cannot load, which leaves the plain dot track.
- */
-function raiderSea(box: HTMLElement): HTMLElement | null {
-  if (box.dataset['sea'] === 'failed') return null;
-  const old = box.querySelector<HTMLElement>('.m-sea');
-  if (old) return old;
-  const sea = h('div', { cls: 'm-sea', attrs: { 'aria-hidden': 'true' } });
-  for (const [cls, src] of [
-    ['scene', ART_IMAGES['track-scene']],
-    ['ship', ART_IMAGES['longship']],
-  ] as const) {
-    const img = h('img', { cls, attrs: { src, alt: '' } });
-    img.addEventListener('error', () => {
-      box.dataset['sea'] = 'failed';
-      box.classList.remove('has-sea');
-      sea.remove();
-    });
-    sea.append(img);
-  }
-  box.classList.add('has-sea');
-  return sea;
+/** A panel of the HUD with the button that opens it. */
+export interface HudPanel {
+  readonly el: HTMLElement;
+  readonly opener: HTMLElement;
 }
+type Close = () => void;
+const shut = (close: Close): HTMLElement =>
+  iconButton('close', t('dlg.close'), close, { cls: 'small shut' });
 
-/** Raider ship track plus strength against defense; always on screen in expansion games. */
-export function renderMeter(box: HTMLElement, m: ExpHudModel): void {
-  const sea = raiderSea(box);
-  for (const c of [...box.children]) if (c !== sea) c.remove();
-  const spot = SEA_SPOTS[Math.min(7, m.raiders)] as readonly [number, number];
-  const ship = sea?.querySelector<HTMLElement>('.ship');
-  if (ship) {
-    ship.style.left = `${spot[0] * 100}%`;
-    ship.style.top = `${spot[1] * 100}%`;
-  }
-  const safe = m.defense >= m.strength;
-  box.setAttribute('aria-label', t('x.meterAria', { pos: m.raiders, s: m.strength, d: m.defense }));
-  const track = h('ol', { cls: 'm-track', attrs: { 'aria-hidden': 'true' } });
-  for (let i = 0; i <= 7; i++)
-    track.append(
-      h('li', {
-        cls: `${i === m.raiders ? 'ship' : ''}${i === 7 ? ' end' : ''}${i < m.raiders ? ' past' : ''}`,
-      }),
-    );
-  box.append(
-    h('b', { cls: 'm-title', text: t('x.meter'), attrs: { 'aria-hidden': 'true' } }),
-    ...(sea ? [sea] : []),
-    track,
-    h(
-      'div',
-      { cls: `m-vs ${safe ? 'safe' : 'danger'}`, attrs: { 'aria-hidden': 'true' } },
-      h('span', { cls: 'm-s', text: t('x.strength', { n: m.strength }) }),
-      h(
-        'i',
-        { cls: 'm-bar' },
-        h('i', {
-          style: { '--d': String(Math.min(1, m.defense / Math.max(1, m.strength))) },
-        }),
-      ),
-      h('span', { cls: 'm-d', text: t('x.defense', { n: m.defense }) }),
-    ),
+// ---------- raiders ----------
+/** Where the longship is, and whether the awake knights are enough. */
+export function raidPanel(close: Close): HudPanel & { update(m: ExpHudModel): void } {
+  const track = raidTrack();
+  const foe = h('span', { cls: 'foe' });
+  const ours = h('span', { cls: 'ours' });
+  const scale = h('i', { cls: 'scale' });
+  const opener = peek(t('x.meter'));
+  const el = h(
+    'section',
+    { cls: 'hud-meter', attrs: { role: 'group', id: 'hud-meter' } },
+    panelHead(t('x.meter'), shut(close)),
+    track.el,
+    h('p', { cls: 'versus', attrs: { 'aria-hidden': 'true' } }, foe, scale, ours),
+    opener,
   );
-  box.classList.toggle('danger', !safe && m.raiders >= 4);
-}
-
-/**
- * Three improvement columns, level 1 at the bottom and level 5 on top, unreached levels dimmed.
- * Phones show one column at a time, chosen with the tabs.
- */
-export function renderChart(box: HTMLElement, m: ExpHudModel, on: ExpHandlers): void {
-  const list = box.querySelector('.chart-rows') ?? h('div', { cls: 'chart-rows' });
-  if (!list.parentElement) box.append(list);
-  clear(list);
-  const shown = box.dataset['col'] ?? 'commerce';
-  const tabs = h('div', { cls: 'chart-tabs' });
-  const cols = h('div', { cls: 'chart-cols' });
-  list.append(tabs, cols);
-  const show = (track: Track) => {
-    box.dataset['col'] = track;
-    for (const e of list.querySelectorAll<HTMLElement>('[data-track]'))
-      e.classList.toggle('shown', e.dataset['track'] === track);
-    for (const e of tabs.querySelectorAll('button'))
-      e.setAttribute('aria-pressed', String(e.dataset['col'] === track));
-  };
-  for (const r of m.tracks) {
-    const commodity = TRACK_COMMODITY[r.track];
-    const com = comName(commodity);
-    const owner =
-      r.owner === null ? t('x.capitalNone') : t('x.capitalOf', { name: playerName(r.owner) });
-    const vars = { '--tc': css(tc(r.track).color), '--td': css(tc(r.track).dark) };
-    tabs.append(
-      h('button', {
-        cls: 'btn small',
-        text: trackName(r.track),
-        attrs: { type: 'button', 'data-col': r.track },
-        style: vars,
-        on: { click: () => show(r.track) },
-      }),
-    );
-    const cells = h('ol', { cls: 'cells', attrs: { 'aria-hidden': 'true' } });
-    for (let i = 1; i <= 5; i++)
-      cells.append(
-        h('li', {
-          cls: `lv${i}${i <= r.level ? ' on' : ''}${i === 3 ? ' ability' : ''}${i >= 4 ? ' cap' : ''}`,
-          text: String(i),
-        }),
-      );
-    const col = h(
-      'section',
-      {
-        cls: `track t-${r.track}`,
-        attrs: { role: 'group', 'data-track': r.track, title: t(`trackAbility.${r.track}`) },
-        aria:
-          r.level >= 5
-            ? t('x.trackMax', { track: trackName(r.track), owner })
-            : t('x.trackAria', { track: trackName(r.track), n: r.level, owner, cost: r.cost, com }),
-        style: vars,
-      },
-      h('b', { cls: 'tname', text: trackName(r.track), attrs: { 'aria-hidden': 'true' } }),
-      h(
-        'span',
-        { cls: 'com', attrs: { 'aria-hidden': 'true' } },
-        h('i', { cls: `com-icon com-${commodity}` }),
-        h('span', { text: com }),
-      ),
-      cells,
-      h('small', {
-        cls: 'ability',
-        text: t(`trackAbility.${r.track}`),
-        attrs: { 'aria-hidden': 'true' },
-      }),
-      h('small', { cls: 'owner', text: owner, attrs: { 'aria-hidden': 'true' } }),
-    );
-    if (r.level < 5) {
-      const b = button(t('x.cost', { cost: r.cost, com }), () => on.improve(r.track), 'btn small', {
-        attrs: { 'data-act': `improve-${r.track}` },
-      });
-      b.prepend(t('x.improve'), h('br'));
-      b.setAttribute(
+  return {
+    el,
+    opener,
+    update(m) {
+      track.set(m.raiders);
+      foe.textContent = t('x.strength', { n: m.strength });
+      ours.textContent = t('x.defense', { n: m.defense });
+      const all = m.strength + m.defense;
+      scale.style.setProperty('--part', `${all === 0 ? 50 : (m.defense / all) * 100}%`);
+      const safe = m.defense >= m.strength;
+      el.classList.toggle('danger', !safe && m.raiders >= 4);
+      el.setAttribute(
         'aria-label',
-        t('x.improveAria', { track: trackName(r.track), cost: r.cost, com }),
+        `${t('x.meterAria', { pos: m.raiders, s: m.strength, d: m.defense })}. ${t(safe ? 'x.safe' : 'x.danger')}`,
       );
-      b.disabled = !r.can;
-      col.append(b);
-    }
-    cols.append(col);
-  }
-  show(shown as Track);
+    },
+  };
 }
 
-/** Commodity cards: dark parchment with a wax seal, so they never read as resources. */
-export function renderCommodities(box: HTMLElement, m: ExpHudModel): void {
-  clear(box);
-  const held = COMS.filter((c) => m.commodities[c] > 0);
-  box.setAttribute('aria-label', t('x.commodities'));
-  held.forEach((c, i) => {
-    const mid = (held.length - 1) / 2;
-    box.append(
+// ---------- city tracks ----------
+/** The viewer's three tracks: how far each is, what the next level costs, who has the capital. */
+export function tracksPanel(
+  on: Pick<ExpHandlers, 'improve'>,
+  close: Close,
+  say: (why: string) => void,
+): HudPanel & { update(m: ExpHudModel, wait: string | null): void } {
+  const rows = h('div', { cls: 'tracks' });
+  const opener = peek(t('x.chart'));
+  const el = h(
+    'aside',
+    { cls: 'hud-chart', attrs: { 'aria-label': t('x.chart'), id: 'hud-chart' } },
+    panelHead(t('x.chart'), shut(close)),
+    rows,
+    opener,
+  );
+  const make = ({ track }: TrackRow): HTMLElement =>
+    h(
+      'section',
+      { cls: `track ${track}`, attrs: { role: 'group', 'data-track': track } },
+      trackPicture(track),
       h(
-        'div',
+        'b',
+        { cls: 'track-name', attrs: { 'aria-hidden': 'true' } },
+        trackName(track),
+        h('span', { cls: 'capital' }),
+      ),
+      levels(0, track),
+      h('small', { cls: 'ability', text: t(`trackAbility.${track}`) }),
+      h(
+        'button',
         {
-          cls: `rcard ccard com-${c}`,
-          aria: t('x.comAria', { n: m.commodities[c], com: comName(c) }),
-          attrs: { role: 'img', 'data-com': c },
-          style: { '--rot': `${(i - mid) * 7}deg`, '--lift': `${Math.abs(i - mid) * 3}px` },
+          cls: 'btn small improve',
+          attrs: { type: 'button', 'data-act': `improve-${track}` },
+          on: { click: guarded(() => on.improve(track), say) },
         },
-        h('span', { cls: 'seal', attrs: { 'aria-hidden': 'true' } }),
-        h('b', { cls: 'n', text: String(m.commodities[c]), attrs: { 'aria-hidden': 'true' } }),
-        h('span', { cls: 'nm', text: comName(c), attrs: { 'aria-hidden': 'true' } }),
+        h('span', { text: t('x.improve') }),
+        h('span', { cls: 'bill' }),
       ),
     );
-  });
+  return {
+    el,
+    opener,
+    update(m, wait) {
+      keyed(
+        rows,
+        m.tracks,
+        (r) => r.track,
+        make,
+        (row, r) => {
+          const good = goodsOf(r.track);
+          const com = comName(good);
+          const owner =
+            r.owner === null ? t('x.capitalNone') : t('x.capitalOf', { name: playerName(r.owner) });
+          row.setAttribute(
+            'aria-label',
+            r.level >= 5
+              ? t('x.trackMax', { track: trackName(r.track), owner })
+              : t('x.trackAria', {
+                  track: trackName(r.track),
+                  n: r.level,
+                  owner,
+                  cost: r.cost,
+                  com,
+                }),
+          );
+          setLevels(row.querySelector('.levels') as HTMLElement, r.level);
+          const capital = row.querySelector('.capital') as HTMLElement;
+          capital.replaceChildren(...(r.owner === null ? [] : [icon('crown'), seal(r.owner)]));
+          capital.title = r.owner === null ? '' : owner;
+          const b = row.querySelector('.improve') as HTMLButtonElement;
+          b.hidden = r.level >= 5;
+          b.setAttribute(
+            'aria-label',
+            t('x.improveAria', { track: trackName(r.track), cost: r.cost, com }),
+          );
+          row
+            .querySelector('.bill')
+            ?.replaceChildren(price({ [good]: r.cost }, { [good]: m.commodities[good] }));
+          explain(
+            b,
+            r.can
+              ? null
+              : (wait ?? t(m.commodities[good] < r.cost ? 'err.CANNOT_AFFORD' : 'x.needsCity')),
+          );
+        },
+      );
+    },
+  };
 }
 
-/** Progress cards in hand, with the hand-limit warning. */
-export function renderBoons(
-  box: HTMLElement,
-  warn: HTMLElement,
-  m: ExpHudModel,
-  on: ExpHandlers,
-): void {
-  clear(box);
-  const n = m.boons.length;
-  box.setAttribute('aria-label', `${t('x.boons')}: ${t('x.boonCount', { n, max: m.boonLimit })}`);
-  m.boons.forEach((b, i) => {
-    const mid = (n - 1) / 2;
-    const el = h('button', {
-      cls: `rcard boon d-${b.deck}${b.playable ? ' playable' : ''}`,
-      aria: t('x.boonAria', {
-        deck: trackName(b.deck),
-        name: boonName(b.id),
-        text: boonText(b.id),
-      }),
-      attrs: {
-        type: 'button',
-        'data-boon': b.id,
-        ...(b.playable ? {} : { 'aria-disabled': 'true' }),
-      },
-      style: {
-        '--rot': `${(i - mid) * 6}deg`,
-        '--lift': `${Math.abs(i - mid) * 3}px`,
-        '--tc': css(tc(b.deck).color),
-        '--td': css(tc(b.deck).dark),
-      },
-      on: { click: () => b.playable && on.boon(b.id) },
-    });
-    el.append(
-      h('b', { cls: 'nm', text: boonName(b.id), attrs: { 'aria-hidden': 'true' } }),
-      h('span', { cls: 'ds', text: boonText(b.id), attrs: { 'aria-hidden': 'true' } }),
-    );
-    box.append(el);
-  });
-  const over = n > m.boonLimit;
-  warn.hidden = n < m.boonLimit;
-  warn.textContent = over
-    ? t('x.boonOver', { n, max: m.boonLimit })
-    : n === m.boonLimit
-      ? t('x.boonFull', { max: m.boonLimit })
-      : '';
-  warn.classList.toggle('over', over);
-}
-
-/** The docked panel that asks for the next step of a choice. */
-export function renderChoice(box: HTMLElement, c: ChoiceModel | null, on: ExpHandlers): void {
-  const was = !box.hidden;
-  box.hidden = c === null;
-  clear(box);
-  if (c === null) return;
-  box.setAttribute('aria-label', c.title);
-  const opts = h('div', { cls: 'opts' });
-  for (const o of c.options) {
-    const b = button(o.label, () => on.choose(o.key), 'btn', {
-      attrs: { 'data-act': `opt-${o.key}` },
-    });
-    if (o.aria) b.setAttribute('aria-label', o.aria);
-    opts.append(b);
+// ---------- the strip that asks ----------
+/** A small picture for an answer, from what its key names. */
+function pictureOf(key: string): Node | null {
+  const [kind, val = ''] = key.split(':') as [string, string | undefined];
+  switch (kind) {
+    case 'give':
+    case 'get':
+    case 'res':
+    case 'com':
+      return goods(val as Card);
+    case 'player':
+      return seal(Number(val));
+    case 'track':
+      return trackPicture(val as Track);
+    case 'die':
+      return die(Number(val));
+    case 'piece':
+      return val === 'road' || val === 'ship' ? icon(val) : null;
+    default:
+      return null;
   }
+}
+
+export interface ChoiceStrip {
+  readonly el: HTMLElement;
+  readonly foot: HTMLElement;
+  update(c: ChoiceModel | null): void;
+}
+
+/** The strip above the hand that asks for the next step of a choice. */
+export function choiceStrip(on: Pick<ExpHandlers, 'choose' | 'done' | 'cancel'>): ChoiceStrip {
+  const title = h('h2');
+  const help = h('p');
+  const opts = h('div', { cls: 'opts' });
+  const done = button(t('choice.done'), on.done, 'btn primary', {
+    attrs: { 'data-act': 'opt-done' },
+  });
+  const cancel = button('', on.cancel, 'btn', { attrs: { 'data-act': 'opt-cancel' } });
   const foot = h('div', { cls: 'foot' });
-  if (c.finish)
-    foot.append(
-      button(t('choice.done'), on.done, 'btn primary', { attrs: { 'data-act': 'opt-done' } }),
-    );
-  if (c.cancel)
-    foot.append(
-      button(t(c.back ? 'choice.back' : 'choice.cancel'), on.cancel, 'btn', {
-        attrs: { 'data-act': 'opt-cancel' },
-      }),
-    );
-  box.append(
-    h('h2', { text: c.title }),
-    h('p', { text: c.board ? `${c.help} ${t('choice.board')}`.trim() : c.help }),
+  const el = h(
+    'section',
+    { cls: 'hud-choice panel solid', attrs: { role: 'group', id: 'hud-choice' } },
+    h('div', { cls: 'ask' }, title, help),
     opts,
     foot,
   );
-  // move focus into the panel when it opens, so keyboard users land on the first option
-  if (!was) box.querySelector<HTMLElement>('button')?.focus();
-}
-
-export { TRACKS as X_TRACKS };
-
-export interface RaidView {
-  readonly strength: number;
-  readonly defense: number;
-  readonly defended: boolean;
-  readonly pillaged: readonly PlayerId[];
-  readonly guardians: readonly PlayerId[];
-}
-
-/**
- * Full-screen raider attack: ship lands, strengths, result. Resolves on skip, on continue, or
- * by itself after `ms`, so bot-only games never wait on a person.
- */
-export function raidOverlay(r: RaidView, ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    const prev = document.activeElement as HTMLElement | null;
-    let timer = 0;
-    const close = () => {
-      window.clearTimeout(timer);
-      root.remove();
-      document.removeEventListener('keydown', onKey);
-      prev?.focus?.();
-      resolve();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-    };
-    const names = (ps: readonly PlayerId[]) => ps.map(playerName).join(t('log.sep'));
-    const detail = r.defended
-      ? r.guardians.length === 1
-        ? t('raid.guardian', { name: playerName(r.guardians[0] as PlayerId) })
-        : r.guardians.length > 1
-          ? t('raid.guardians', { names: names(r.guardians) })
-          : ''
-      : r.pillaged.length > 0
-        ? t('raid.pillaged', { names: names(r.pillaged) })
-        : t('raid.noneLost');
-    const skip = button(t('raid.skip'), close, 'btn', { attrs: { 'data-act': 'raid-skip' } });
-    const root = h(
-      'div',
-      {
-        // short runs (fast or skip settings) show the result at once instead of animating
-        cls: ms < 3000 ? 'raid quick' : 'raid',
-        attrs: {
-          role: 'alertdialog',
-          'aria-modal': 'true',
-          'aria-label': t('raid.aria'),
-          id: 'raid',
-        },
-      },
-      h(
-        'div',
-        { cls: 'raid-box' },
-        h('div', { cls: 'raid-ship', attrs: { 'aria-hidden': 'true' } }),
-        h('h2', { text: t('raid.title') }),
-        h(
-          'div',
-          { cls: 'raid-vs' },
-          h(
-            'div',
-            {},
-            h('span', { text: t('raid.strength') }),
-            h('b', { text: String(r.strength) }),
-          ),
-          h('span', { text: '⚔', attrs: { 'aria-hidden': 'true' } }),
-          h('div', {}, h('span', { text: t('raid.defense') }), h('b', { text: String(r.defense) })),
-        ),
-        h('p', {
-          cls: `raid-result ${r.defended ? 'won' : 'lost'}`,
-          text: t(r.defended ? 'raid.won' : 'raid.lost'),
-          attrs: { role: 'status' },
+  el.hidden = true;
+  let shown = '';
+  return {
+    el,
+    foot,
+    update(c) {
+      const next = c === null ? '' : JSON.stringify(c);
+      if (next === shown) return;
+      // keyboard users land on the first answer when the strip opens and at every further step
+      const focus = shown === '' || el.contains(document.activeElement);
+      shown = next;
+      el.hidden = c === null;
+      if (c === null) return;
+      el.setAttribute('aria-label', c.title);
+      title.textContent = c.title;
+      help.textContent = c.board ? `${c.help} ${t('choice.board')}`.trim() : c.help;
+      help.hidden = help.textContent === '';
+      opts.replaceChildren(
+        ...c.options.map((o) => {
+          const pic = pictureOf(o.key);
+          const b = h(
+            'button',
+            {
+              cls: pic ? 'btn opt pictured' : 'btn opt',
+              aria: o.aria ?? o.label,
+              attrs: { type: 'button', 'data-act': `opt-${o.key}`, title: o.aria ?? '' },
+              on: { click: () => on.choose(o.key) },
+            },
+            pic,
+            h('span', { text: o.label }),
+          );
+          return b;
         }),
-        detail ? h('p', { cls: 'raid-detail', text: detail }) : null,
-        skip,
-      ),
-    );
-    document.body.append(root);
-    document.addEventListener('keydown', onKey);
-    skip.focus();
-    timer = window.setTimeout(close, ms);
-  });
-}
-
-const XTUT = ['xtut.ship', 'xtut.gates', 'xtut.cities', 'xtut.knights'] as const;
-
-/** Short Arabic intro to the expansion, shown before the first expansion game. */
-export function expansionTutorial(
-  m: { readonly target: number; readonly sea: boolean },
-  onDone: () => void,
-): HTMLElement {
-  const root = h('div', {
-    cls: 'raid xtut',
-    attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('xtut.title'), id: 'xtut' },
-  });
-  const ok = button(
-    t('xtut.ok'),
-    () => {
-      root.remove();
-      onDone();
+      );
+      cancel.textContent = t(c.back ? 'choice.back' : 'choice.cancel');
+      cancel.setAttribute('aria-label', cancel.textContent);
+      // the confirm button of the board may stand here too, so only these two come and go
+      for (const [b, on] of [
+        [done, c.finish],
+        [cancel, c.cancel],
+      ] as const)
+        if (on) foot.append(b);
+        else b.remove();
+      if (focus) el.querySelector<HTMLElement>('button:not([hidden])')?.focus();
     },
-    'btn primary',
-    { attrs: { 'data-act': 'xtut-ok' } },
-  );
-  root.append(
-    h(
-      'div',
-      { cls: 'raid-box panel xtut-box' },
-      h('h2', { text: t('xtut.title') }),
-      h(
-        'ul',
-        {},
-        ...XTUT.map((k) => h('li', { text: t(k) })),
-        m.sea ? h('li', { text: t('xtut.sea') }) : null,
-        h('li', { text: t('xtut.win', { n: m.target }) }),
-      ),
-      ok,
-    ),
-  );
-  document.body.append(root);
-  ok.focus();
-  return root;
+  };
 }

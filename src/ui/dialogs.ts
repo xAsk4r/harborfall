@@ -558,7 +558,7 @@ export function incomingTradeDialog(
     custom(give: Hand, want: Hand, giveCom: CommodityHand, wantCom: CommodityHand): string | null;
   },
 ): Modal {
-  const modal = new Modal(t('trade.incomingTitle', { name: playerName(m.from) }));
+  const modal = new Modal(t('trade.incomingTitle', { name: playerName(m.from) }), { cls: 'wide' });
   modal.body.append(
     h(
       'p',
@@ -591,21 +591,35 @@ export function incomingTradeDialog(
       ),
     );
   });
-  if (m.own !== undefined) modal.body.append(counterBuilder(m.own, cb.custom));
+  if (m.own !== undefined) modal.body.append(counterBuilder(m.own, cb.custom, modal.footer));
   return modal;
 }
 
-/** Any terms the player likes. `give` and `want` in the result are from the proposer's side. */
+/**
+ * Any terms the player likes; the button that sends them joins the others in `footer` while the
+ * builder is open. `give` and `want` in the result are from the proposer's side.
+ */
 function counterBuilder(
   own: NonNullable<IncomingModel['own']>,
   send: (give: Hand, want: Hand, giveCom: CommodityHand, wantCom: CommodityHand) => string | null,
+  footer: HTMLElement,
 ): HTMLElement {
   const mine = noCards();
   const theirs = noCards();
   const error = h('p', { cls: 'error', attrs: { role: 'alert' } });
-  return h(
+  const go = button(
+    t('trade.sendCounter'),
+    () => {
+      const [give, giveCom] = split(theirs);
+      const [want, wantCom] = split(mine);
+      error.textContent = send(give, want, giveCom, wantCom) ?? '';
+    },
+    'btn',
+    { attrs: { 'data-act': 'send-counter' } },
+  );
+  const el = h(
     'details',
-    { cls: 'counter-own' },
+    { cls: 'counter-own', on: { toggle: () => (el.open ? footer.append(go) : go.remove()) } },
     h('summary', { text: t('trade.ownCounter'), attrs: { 'data-act': 'own-counter' } }),
     // the proposer gives what I ask for, and wants what I offer
     dealBuilder(
@@ -614,17 +628,8 @@ function counterBuilder(
       own.commodities !== undefined,
     ),
     error,
-    button(
-      t('trade.sendCounter'),
-      () => {
-        const [give, giveCom] = split(theirs);
-        const [want, wantCom] = split(mine);
-        error.textContent = send(give, want, giveCom, wantCom) ?? '';
-      },
-      'btn',
-      { attrs: { 'data-act': 'send-counter' } },
-    ),
   );
+  return el;
 }
 
 // ---------- results ----------

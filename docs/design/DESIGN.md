@@ -65,7 +65,7 @@ Contrast, computed from the flat colours (the textures vary a little around them
 | Brass ink on brass, darkest part | 5.9        | primary button                                      |
 | Track text on light parchment    | 6.1 to 9.7 | track names                                         |
 | Bad on parchment                 | 5.2        | text allowed                                        |
-| Good on parchment                | 4.0        | bars and icons, not small text                      |
+| Good on parchment                | 4.8        | text allowed                                        |
 | Focus blue on timber             | 1.05       | not enough alone, so the ring is double (section 8) |
 
 ### Seats

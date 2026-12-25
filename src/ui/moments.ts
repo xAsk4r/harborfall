@@ -1,13 +1,13 @@
 import type { PlayerId } from '../engine';
-import { DEFAULT_THEME, css } from '../render/theme';
 import { h } from './dom';
+import { icon, type IconId } from './icons';
 import { motionMs } from './motion';
+import { seatVars } from './parts';
 
 type Who = PlayerId | 'bank';
 
 /**
- * Short-lived decoration over the HUD: banners, pulses and rising points. It has its own layer
- * because the HUD rebuilds its panels on every update, which would cut an animation on them short.
+ * Short-lived decoration over the HUD: banners, pulses and rising points, in a layer of its own.
  * The layer takes no clicks and is hidden from screen readers; nothing waits for it.
  */
 export class Moments {
@@ -18,18 +18,17 @@ export class Moments {
   constructor(private readonly anchor: (who: Who) => { x: number; y: number } | null) {}
 
   /** A ribbon in the player's color sweeps in over the board, holds, and leaves. */
-  banner(player: PlayerId, icon: string, title: string, sub?: string, wait = 0): void {
+  banner(player: PlayerId, sign: IconId, title: string, sub?: string, wait = 0): void {
     const ms = motionMs(sub ? 2200 : 1400);
     if (ms === 0) return;
     this.current?.remove();
-    const seat = DEFAULT_THEME.players[player];
     const el = h(
       'div',
       {
         cls: `banner${sub ? ' award-banner' : ''}`,
-        style: { '--pc': css(seat?.color ?? 0x5a3a22), '--pd': css(seat?.dark ?? 0x3e2414) },
+        style: seatVars(player),
       },
-      h('span', { cls: 'b-icon', text: icon }),
+      icon(sign),
       h('span', { cls: 'b-text' }, h('b', { text: title }), sub ? h('span', { text: sub }) : null),
     );
     this.root.append(el);

@@ -249,9 +249,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   let devDlg: Modal | null = null;
   let utility: Modal | null = null;
   let intent: OpenIntent | null = null;
-  let lastInsets = { top: 0, bottom: 0 };
-  /** True while the board exists; the HUD reports its size before and after that too. */
-  let onStage = false;
+  let room = '';
   const isX = state.exp !== undefined;
 
   const hud = new Hud(host, {
@@ -265,10 +263,9 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     trade: () => openTrade(),
     playDev: () => undefined,
     settings: () => openSettings(),
+    help: () => showGuide(),
+    home: () => o.onMenu(),
     moveShip: () => startIntent('move_ship'),
-    resized: () => {
-      if (onStage) refit();
-    },
     wholeMap: () => renderer.resetView(),
     confirmSpot: () => renderer.resolveArmed(true),
   });
@@ -297,7 +294,6 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       ),
   });
   host.prepend(renderer.app.canvas);
-  onStage = true;
   const applySettings = () => {
     renderer.reducedMotion = motion.matches || settings.skip;
     renderer.speed = settings.speed === 'fast' ? 2.2 : 1;
@@ -583,7 +579,6 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     improve: (track) => startIntent('improve', [{ kind: 'opt', key: `track:${track}` }]),
     knights: () => startIntent('knights'),
     rampart: () => startIntent('rampart'),
-    exchange: () => startIntent('exchange'),
     discardBoon: () => startIntent('discard_boon'),
     boon: (id) => startIntent(`boon:${id}`),
     choose: (key) => choose({ kind: 'opt', key }),
@@ -922,8 +917,15 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         applySettings();
       },
       menu: () => o.onMenu(),
-      help: () => showTutorial(),
+      help: () => showGuide(),
     }).show();
+  }
+
+  /** The lesson of this kind of game, as the menu shows it. */
+  function showGuide(): void {
+    if (!isX) return showTutorial();
+    utility?.close();
+    utility = expansionTutorial({ target: victoryTarget(state), sea: isSea }, () => undefined);
   }
 
   function showTutorial(): void {
@@ -1075,6 +1077,10 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         };
       }),
       status: statusText(legal),
+      open: state.phase === 'main' && legal.length > 0 && state.current === viewer,
+      target: victoryTarget(state),
+      score: scoreParts(state, viewer),
+      deck: view.devDeckCount,
       hand: me.hand,
       devCards: [
         ...me.devCards.map((kind) => ({ kind, playable: playable(kind), isNew: false })),
@@ -1104,11 +1110,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
       ...(view.exp ? { x: expModel(view, legal) } : {}),
       ...(isSea
         ? {
-            sea: {
-              shipsLeft: shipsLeft(state, viewer),
-              target: victoryTarget(state),
-              score: scoreParts(state, viewer),
-            },
+            sea: { shipsLeft: shipsLeft(state, viewer) },
           }
         : {}),
       ...(view.exp || isSea ? { choice: choiceModel(legal) } : {}),
@@ -1119,11 +1121,11 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     syncDialogs(legal);
   }
 
-  /** The HUD's height changes with its panels: keep every spot clear of them. */
+  /** The free sea depends on the parts this game has: fit the board to it when it changes. */
   function refit(): void {
-    const ins = hud.insets();
-    if (ins.top === lastInsets.top && ins.bottom === lastInsets.bottom) return;
-    lastInsets = ins;
+    const now = JSON.stringify(hud.insets());
+    if (now === room) return;
+    room = now;
     renderer.fit();
   }
 
@@ -1132,6 +1134,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     const has = (id: IntentId) => candidatesOf(id, legal).length > 0;
     return {
       raiders: x.raiders,
+      omen: x.lastOmen,
       strength: raiderStrength(state),
       defense: contributions(state).reduce((n, c) => n + c, 0),
       boonLimit: BOON_HAND_LIMIT,
@@ -1170,7 +1173,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   window.addEventListener('keydown', onKey);
 
   if (o.tutorial && isX && human !== null && !expansionTutorialSeen())
-    expansionTutorial({ target: victoryTarget(state), sea: isSea }, () => {
+    utility = expansionTutorial({ target: victoryTarget(state), sea: isSea }, () => {
       markExpansionTutorialSeen();
       if (isSea) markSeaTutorialSeen();
     });
@@ -1236,12 +1239,11 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   return {
     destroy() {
       stopped = true;
-      onStage = false;
       window.removeEventListener('keydown', onKey);
       motion.removeEventListener('change', onMotion);
       for (const m of [victory, auto?.modal, tradeDlg?.modal, devDlg, utility]) m?.close();
       renderer.destroy();
-      hud.root.remove();
+      hud.destroy();
     },
   };
 }

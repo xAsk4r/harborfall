@@ -2,7 +2,7 @@ import { COMBINED_VP_BONUS, SEA_MAPS } from '../engine';
 import { ART_IMAGES } from '../render/artManifest';
 import { confirmDialog, settingsDialog, tutorialDialog } from './dialogs';
 import { button, h } from './dom';
-import { expansionTutorial } from './expansion';
+import { expansionTutorial } from './raid';
 import { mapDesc, mapName, t } from './i18n';
 import { island } from './island';
 import { MAP_IDS, mapPreview } from './mapPreview';
