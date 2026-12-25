@@ -91,8 +91,9 @@ for (const mode of ['base', 'expansion', 'sea'] as const) {
     expect(total).toBeGreaterThan(0);
     expect(total).toBeLessThan(4 * 1024 * 1024);
     const names = [...sizes.keys()].join(' ');
-    if (mode === 'sea') expect(names).toMatch(/sea-/);
-    else expect(names).not.toMatch(/sea-/);
+    // the seafaring atlas; `ui-sea` is the water behind every screen
+    if (mode === 'sea') expect(names).toMatch(/(^| )sea-/);
+    else expect(names).not.toMatch(/(^| )sea-/);
     if (mode === 'base') expect(names).not.toMatch(/expansion-|improve-|track-scene|longship/);
   });
 }
