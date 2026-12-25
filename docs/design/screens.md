@@ -167,6 +167,37 @@ Not in the code yet. They come from the owner's notes; see `table-notes.md`. Pic
 | Leaving a session             | D10, T15                  | Through settings. The game is saved                                            | Now: "new table" with a confirmation. Next: the same dialog                                                                         |                                                                          |
 | Debug strip                   | H19                       | Developers only, not restyled                                                  | No                                                                                                                                  | It does not exist there                                                  |
 
+### Motion of the shared elements, as built in Phase 3
+
+Every row above has a working effect in both modes, or the reason why not. Details: `docs/ANIMATIONS.md`.
+
+| Element or moment             | Bot mode                                      | Table mode                                                 | Reason if there is none                                       |
+| ----------------------------- | --------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------- |
+| Start menu, setup             | Yes: island and ship sail to their next place | Yes: the same helper                                       |                                                               |
+| Loading                       | Yes: the ship stays through it                | No                                                         | Table mode has no loading step                                |
+| Opening of a game             | Yes                                           | Yes, for a new table                                       | A saved table opens as it was left                            |
+| Errors, notices               | Yes: a notice slides in                       | Yes: the same notice                                       |                                                               |
+| Panels, dialogs               | Yes                                           | Yes; the private screen turns over like a card             |                                                               |
+| Choice panel                  | Yes                                           | No                                                         | Choices are made with real pieces and cards                   |
+| Buttons                       | Yes                                           | Yes                                                        |                                                               |
+| Icons, seat identity          | No                                            | No                                                         | They are signs, not events. What carries them moves           |
+| Turn and status text          | Yes: the new line slips in                    | Yes                                                        |                                                               |
+| Dice                          | Yes                                           | Yes: the same bounces, then home beside the total          |                                                               |
+| Rolled-hex highlight, numbers | Yes                                           | Yes: the same light and hop                                |                                                               |
+| Raider track                  | Yes                                           | Yes, and the count on its button                           |                                                               |
+| Raid scene                    | Yes: ship, forces, result                     | Yes: the ship lands, then "compare"                        | No result: the device cannot know it                          |
+| Turn change                   | Yes: ribbon, or a pulse for a bot             | Yes: the ring travels, then a ribbon that faces the player |                                                               |
+| Drawing a card                | Yes: turns over in the hand                   | Yes: turns over in that player's cards                     |                                                               |
+| Playing a card                | Yes: an opponent's card is shown to all       | Yes: leaves that player's cards                            | Never shown to all: the players lay the news on the table     |
+| Points                        | Yes: "+1"                                     | Yes: "+n", when it is entered                              |                                                               |
+| Awards                        | Yes: ribbon                                   | No                                                         | The device cannot see roads or knights                        |
+| Event gate and progress cards | Yes                                           | Yes: a card back flies to each seat that received one      |                                                               |
+| Settings, help, leaving       | Yes: as dialogs, and the way back to the menu | Yes                                                        |                                                               |
+| Zoom                          | No                                            | No                                                         | It follows the fingers; anything slower would lag behind them |
+| Sea ambience                  | Yes                                           | Yes: the same times                                        |                                                               |
+| Results                       | Yes: salute, confetti, row by row             | Yes: confetti, row by row                                  | No salute on the board: there are no pieces on it             |
+| Debug strip                   | No                                            | No                                                         | Developers only                                               |
+
 ### Not in table mode, because the pieces are physical
 
 | Element or moment            | Screens                | Bot mode                      | Table mode                                                                                                  | Reason if it does not apply                              |

@@ -6,68 +6,113 @@ sea. Pieces have weight, cards are paper, gold means "good for someone", red mea
 Only techniques were taken from the sources below. No code, art, sound or animation file was copied,
 nothing comes from another board game, and no dependency was added. Every shape is drawn in code.
 
+## One language
+
+Both modes move the same way, because the same things move:
+
+- **Pieces and dice have weight.** They arrive fast, go a little too far once, and settle (`settle`).
+- **Cards are paper.** They fly face down, turn over on their edge, and rise and fade when they are
+  played.
+- **The sea is calm.** It drifts under every screen and never stops between two of them.
+- **Brass glints.** Gold light marks whoever is on turn and the land that pays. Nothing else glows.
+
+Every time, curve and distance has a name in `src/render/motion.ts`. The theme carries the set; the
+board reads it there and the page as CSS variables (`--ms-*`, `--ease-*`, `--go-*`).
+`tests/render/motion-set.test.ts` fails on a time or curve written anywhere else, and on a set that
+breaks the limits below.
+
 ## Rules every effect follows
 
 1. **The dice, then the board, then the panel.** Each beat answers one question: what was rolled,
-   who gets something, where it went.
-2. **Nothing new makes the player wait.** The playback waits for the same things as before (dice,
-   falling pieces, flying cards), plus a 1.15 s salute when the game is won. A roll is about 0.2 s
-   shorter than it was; a falling piece takes 0.06 s longer and the robber 0.12 s. Dust, rings, glows,
-   banners and pulses run beside it and take no clicks.
-3. **A tap on the board hurries the current playback** to four times the speed.
-4. **"Less motion" means none.** The skip setting, `?still` and `prefers-reduced-motion` all switch
-   everything off: tweens jump to their end, particles and banners are not created, and the CSS in
-   `motion.css` does not apply. The fast setting halves HUD times and speeds the board up 2.2 times.
-5. **Animations never touch the game state.** They read events that the engine already emitted.
+   who gets something, where it went. In both modes nothing on the screen (panels, total, note, lit
+   land, raider count) tells the result before the dice lie still, and nobody can throw twice.
+2. **Nothing makes the player wait** except the opening of a game (at most 1.6 s, one tap ends it)
+   and the salute to the winner. The playback waits for dice, falling pieces and flying cards; dust,
+   rings, glows, ribbons and pulses run beside it and take no clicks. A roll takes no longer than
+   before: 1590 ms until the board answers, 900 ms until the table is free again.
+3. **A tap hurries the current playback** to four times the speed, on the board and at the table.
+4. **"Less motion" means none.** The skip setting, `?still` and `prefers-reduced-motion` switch
+   everything off: `document.getAnimations()` is empty and every screen shows its end state at once.
+   The fast setting halves the times of the page and speeds the board up 2.2 times.
+5. **Animations never touch the game state.** They read events, or the difference between two states,
+   that already happened. Skipping them changes nothing.
+6. **One thing at a time asks for attention**: a new ribbon, shown card or landing ship replaces the
+   last (`Moments.attend`). Idle motion stays subtle and rests while the tab is hidden.
+7. **Interface transitions take 150 to 400 ms.** A press answers sooner.
+8. **At the table, private stays private.** Effects show only what the strip already shows to all:
+   entered points, who received a card, the raider count. A private screen has no contents before its
+   cover stands on its edge, and is covered again before it fades.
 
-## What was added
+## What moves
 
-| Moment                      | What happens                                                                                                                                      |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dice                        | Thrown on a falling path with ever lower bounces, dust at each contact, a board nudge at the first; the sum pops up on a paper disc (7 is red)    |
-| HUD dice                    | Hidden while the dice are in the air, then pop: the panel used to give the result away                                                            |
-| Production                  | Every hex with that number lights up and its number jumps; hexes that pay nobody only glimmer                                                     |
-| Cards                       | Leave the hex, grow on the arc, trail glints, land with sparks; the receiver's panel pulses. A rich roll is dealt in the same time as a small one |
-| Building                    | Falls, squashes, settles; dust and a ring in the owner's color. Cities and capitals add sparks                                                    |
-| Robber                      | Leaps, lands heavily, and the land he takes flashes red                                                                                           |
-| Ships and pirate            | Rings and spray where the hull stops                                                                                                              |
-| Knights, explored hexes     | A ring and glints where something changed                                                                                                         |
-| Your turn                   | Ribbon in the player's color; bots only get a pulse on their panel                                                                                |
-| Longest road / largest army | Ribbon with the holder's name; for the road, light runs along the whole network                                                                   |
-| Points                      | "+1" rises from the panel of whoever scored                                                                                                       |
-| Victory                     | The winner's buildings hop under fireworks, then confetti in the winner's color falls over the results, whose bars grow                           |
-| Dialogs                     | Spring in; on closing a picture of the dialog fades for 150 ms while the real one is already gone                                                 |
-| Buttons                     | Lift, press and return; the roll button has a breathing halo while the game waits for it                                                          |
-| Menu                        | The island logo puts itself together                                                                                                              |
-| At rest                     | The water drifts, the sun glints on it, and now and then gulls cross the bay                                                                      |
+| Moment                     | Bot game                                                                                                                           | Table mode                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| From screen to screen      | The island and the ship sail to their next place, the rest comes from where the player goes; a plain fade without view transitions | The same                                                                                            |
+| Opening of a game          | The land is laid from the middle outwards, the numbers settle, the interface arrives                                               | The same, for a new table only                                                                      |
+| Dice                       | Thrown with ever lower bounces, dust and one nudge of the board; the sum pops up on a disc (7 is red)                              | Thrown from the place of whoever is on turn, upright for them; then they go home beside the total   |
+| Rolled land                | Lights up and its number jumps, other land steps back until the turn ends                                                          | The same                                                                                            |
+| Production                 | Cards leave the hex, trail glints and land with sparks; a rich roll takes no longer than a small one                               | None: the cards are real                                                                            |
+| Panels after a roll        | Hold the old state until the board has played what happened                                                                        | Total when the dice lie still, note, cards and raiders when they are home                           |
+| Turn change                | Ribbon for the person at the screen; a pulse on the panel of a bot                                                                 | The brass ring travels to the next place, then a ribbon that faces that player                      |
+| Drawing a card             | Flies to the hand face down and turns over there                                                                                   | A card back is dealt to each place that receives one; on the private screen a drawn card turns over |
+| Playing a card             | Rises out of the hand; an opponent's card turns over beside their panel, for all to read                                           | Rises out of that player's cards                                                                    |
+| Raider ship advances       | Sails one step on its track                                                                                                        | The same, and the count on the button pops                                                          |
+| Raid                       | Scene: the ship comes in, the forces, the result, the thanks                                                                       | The ship lands, and a ribbon asks the players to compare. The device cannot know who won            |
+| Points                     | "+1" rises from the panel of whoever scored                                                                                        | "+n" rises from the place, when players enter it                                                    |
+| Longest road, largest army | Ribbon; for the road, light runs along the network                                                                                 | None: the device cannot see the pieces                                                              |
+| Building, robber, ships    | Pieces fall, squash and settle; the robber leaps; spray where a hull stops                                                         | None: the pieces are real                                                                           |
+| Victory                    | Buildings hop under fireworks, then confetti and the results, row by row                                                           | Confetti and the closing screen, row by row                                                         |
+| Panels and sheets          | Unroll from their own edge and fade away                                                                                           | The same                                                                                            |
+| Dialogs                    | Settle in; a picture of them sinks away while the real one is already gone                                                         | The same. A private screen turns over like a card, both ways                                        |
+| Folding the tools          | None                                                                                                                               | The island grows into the room, or gives it back                                                    |
+| Buttons                    | Lift, give way and return; the next step has a breathing halo while the game waits for it                                          | The same                                                                                            |
+| At rest                    | The water drifts, the sun glints, now and then gulls cross                                                                         | The same, with the same times                                                                       |
+
+Sounds are only ids until there are files (`src/render/sound.ts`). Table mode plays `dice`, `card`,
+`robber` (the raiders sail) and `win` at the moments the bot game does. With `?dev=1` a test reads what
+would have played in `window.__sfx`.
 
 ## Where it lives
 
-- `src/render/fx.ts`: tweens, and the pure poses `bouncePose` (dice) and `dropPose` (pieces).
-- `src/render/juice.ts`: pooled particles (at most 260), rings, glows, route light, board nudge.
-- `src/render/ambient.ts`: water, glints, gulls.
-- `src/render/moment.ts`: which events the HUD answers. Ids only; the words are in `src/ui/i18n`.
-- `src/ui/moments.ts`, `confetti.ts`, `motion.ts`, `motion.css`: the HUD side.
-- Durations of the board are in `theme.motion`.
-- `e2e/motion.spec.ts` checks rules 2 to 4. `SHOTS=<folder>` makes it save pictures mid-flight.
+- `src/render/motion.ts`: the set. `src/ui/motion.ts`: the same names for the page, and `motionMs()`,
+  which is 0 when nothing may move.
+- `src/ui/screens.ts`: `goTo()`, the one way from screen to screen. `src/ui/openings.ts` and
+  `src/render/opening.ts`: the opening of a game.
+- `src/ui/motion.css`: all CSS motion, behind one gate. `src/ui/sea.ts`: the sea of the page.
+- `src/ui/moments.ts`: ribbons, the ring, dealt and shown cards, pulses, in a layer without clicks.
+  `src/ui/paper.ts`: cards that turn over or leave. `src/ui/cues.ts`: a line of moments that a tap
+  hurries. `src/ui/table/dice.ts`: the dice of table mode.
+- `src/render/fx.ts`: tweens, and the pure poses `bouncePose` (dice, both modes) and `dropPose`.
+  `juice.ts`: pooled particles (at most 260), rings, glows, route light, board nudge. `ambient.ts`:
+  water, glints, gulls. `moment.ts`: which events the HUD answers; ids only.
+- `e2e/motion.spec.ts` and `e2e/table-motion.spec.ts` check rules 1, 3, 4 and 8, `e2e/perf-*.spec.ts`
+  the frame times. `docs/design/tools/motion.spec.ts` stops the clock and writes the contact sheets
+  in `docs/design/motion/`: `npx playwright test -c docs/design/tools/film.config.ts -g "table roll"`.
 
 ## Notes for changes
 
-- Effects draw white baked sprites and tint them, so a burst adds sprites, not Graphics redraws.
+- Animate `translate`, `scale`, `rotate` and `opacity`. `transform` belongs to layout: seats across the
+  table, the size of numbers, the zoom of the map.
 - The bars around the board are measured with `getBoundingClientRect` to fit it. They may fade, but
   moving or scaling them would refit the board in mid-animation.
-- The HUD rebuilds its panels on each update. Effects on them go to the `.hud-fx` layer.
+- Large things move as one layer. A fade per tile, or a map drawn anew at every size, cost a tenth of
+  all frames on a 1920 x 1080 table; the drifting sea alone repainted the screen on every frame, so it
+  steps 30 times a second (`driftStep`), at 6 px a second.
+- Things in `zoom: var(--k)` measure in their own pixels: divide by `rect.width / offsetWidth`.
+- Effects of the board draw white baked sprites and tint them, so a burst adds sprites, not redraws.
 - The nudge moves `world.pivot`, because `world.position` belongs to panning and fitting.
 
 ## Sources
 
-| Source                                                                                                                                         | Taken from it                                                                                                                      |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| [Designing Game Feel: A Survey](https://arxiv.org/html/2011.09201v1), Pichlmair and Johansen (read as a summary and excerpts)                  | One-shot particles mark events; a shake should have a direction that means something, hence one downward nudge instead of a rattle |
-| [Juice it or lose it](https://www.youtube.com/watch?v=Fy0aCDmgnxg), Jonasson and Purho (page and chapter list only; the video was not watched) | The checklist: easing, squash and stretch, particles                                                                               |
-| [Springs and Bounces in Native CSS](https://www.joshwcomeau.com/animation/linear-timing-function/), Josh W. Comeau (summary)                   | A spring as a CSS `linear()` curve, for dialogs and messages. The curve here is our own                                            |
-| [An Interactive Guide to CSS Transitions](https://www.joshwcomeau.com/animation/css-transitions/), Josh W. Comeau (search excerpt)             | Dialogs come in with ease-out and leave faster with ease-in                                                                        |
-| [Material Design: Duration and easing](https://m1.material.io/motion/duration-easing.html) (summary; an older edition)                         | Around 300 ms for interface moves, less for what leaves the screen                                                                 |
-| [High-performance CSS animations](https://web.dev/articles/animations-guide), web.dev (summary)                                                | Animate `transform` and `opacity`                                                                                                  |
-| [PixiJS performance tips](https://pixijs.com/8.x/guides/concepts/performance-tips) (summary)                                                   | Share one atlas, batch sprites, do not rebuild Graphics each frame                                                                 |
-| [Understanding WCAG 2.3.3](https://www.w3.org/WAI/WCAG21/Understanding/animation-from-interactions.html), W3C (summary)                        | Motion that is not essential must be possible to switch off                                                                        |
+| Source                                                                                                                                                                             | Taken from it                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| [Designing Game Feel: A Survey](https://arxiv.org/html/2011.09201v1), Pichlmair and Johansen (read as a summary and excerpts)                                                      | One-shot particles mark events; a shake should have a direction that means something, hence one downward nudge instead of a rattle |
+| [Juice it or lose it](https://www.youtube.com/watch?v=Fy0aCDmgnxg), Jonasson and Purho (page and chapter list only; the video was not watched)                                     | The checklist: easing, squash and stretch, particles                                                                               |
+| [Springs and Bounces in Native CSS](https://www.joshwcomeau.com/animation/linear-timing-function/), Josh W. Comeau (summary)                                                       | A spring as a CSS `linear()` curve, for dialogs and messages. The curve here is our own                                            |
+| [An Interactive Guide to CSS Transitions](https://www.joshwcomeau.com/animation/css-transitions/), Josh W. Comeau (search excerpt)                                                 | Dialogs come in with ease-out and leave faster with ease-in                                                                        |
+| [Material Design: Duration and easing](https://m1.material.io/motion/duration-easing.html) (summary; an older edition)                                                             | Around 300 ms for interface moves, less for what leaves the screen                                                                 |
+| [High-performance CSS animations](https://web.dev/articles/animations-guide), web.dev (summary)                                                                                    | Animate `transform` and `opacity`                                                                                                  |
+| [PixiJS performance tips](https://pixijs.com/8.x/guides/concepts/performance-tips) (summary)                                                                                       | Share one atlas, batch sprites, do not rebuild Graphics each frame                                                                 |
+| [View transitions](https://caniuse.com/view-transitions), Can I use, and [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Document/startViewTransition) (checked 2026-12-25) | Same-document transitions work in Chrome and Edge 111, Safari 18 and Firefox 144 and newer. Older browsers get a fade              |
+| [Cancel view transitions on interaction](https://shopify.dev/docs/storefronts/themes/best-practices/performance/cancel-view-transitions-on-interaction), Shopify                   | A press during a transition ends it, so nobody waits for a picture                                                                 |
+| [Understanding WCAG 2.3.3](https://www.w3.org/WAI/WCAG21/Understanding/animation-from-interactions.html), W3C (summary)                                                            | Motion that is not essential must be possible to switch off                                                                        |

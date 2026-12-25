@@ -221,10 +221,10 @@ More rules:
 
 ## 11. Motion
 
-`docs/ANIMATIONS.md` stays in force. Additions for Phase 3:
+`docs/ANIMATIONS.md` is the source for motion. What Phase 3 built it on:
 
 1. Motion explains a change: where a card came from, whose turn begins, what the dice did. Nothing moves only to decorate, except the slow sea.
-2. Answers to a press take 100 to 150 ms, panels and dialogs 200 to 300 ms, a change of screen 400 to 600 ms. The dice and the raid are the only longer moments, and both can be skipped.
+2. Answers to a press take 100 to 150 ms, panels and dialogs 240 to 340 ms, a change of screen 400 ms. Every time, curve and distance has a name in `src/render/motion.ts`. The dice, the raid, the opening of a game and the win are the only longer moments, and a tap hurries or ends each.
 3. Things are heavy: they arrive quickly and settle with one small bounce. Parchment unrolls, timber drops, cards slide.
 4. The sea never stops between screens. The menu island sails into the position of the game board while panels arrive from their own edges. This replaces the hard cut.
 5. Table mode updates its elements instead of rebuilding the page, so the ship, the ring and the total can move. Its dice are thrown in the middle as in the bot game and settle in their corner.
