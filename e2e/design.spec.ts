@@ -233,4 +233,6 @@ for (const [width, height, share] of [
     );
     await look(page, `table-${width}x${height}-2-six`, TABLE);
     expect(await cut(), 'names of six players cut off').toEqual([]);
+    await act(page, 'tb-panel').click();
+    await look(page, `table-${width}x${height}-3-six-folded`, TABLE);
   });
