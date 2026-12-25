@@ -202,3 +202,35 @@ test('the island of the menu starts below the title', async ({ page }) => {
   });
   expect.soft(await gap(), 'a long title').toBeGreaterThanOrEqual(0);
 });
+
+// table mode is played on laptops with a browser bar, big screens and tablets held either way
+for (const [width, height, share] of [
+  [1366, 650, 0.09],
+  [1536, 730, 0.09],
+  [1920, 950, 0.08],
+  [2560, 1300, 0.08],
+  [1024, 700, 0.08],
+  [820, 1180, 0.1],
+  [844, 390, 0.1],
+] as const)
+  test(`the table at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const cut = () =>
+      page
+        .locator('.place .who')
+        .evaluateAll((all) =>
+          all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent),
+        );
+    const four = session(4, 'expansion', false, rolled(2, 6, 'sail'));
+    await seat(page, four);
+    await look(page, `table-${width}x${height}-1`, TABLE);
+    expect(await cut(), 'names cut off').toEqual([]);
+    const dock = await page.locator('.tb .dock').boundingBox();
+    expect(dock?.height, 'controls grow with the screen').toBeGreaterThanOrEqual(height * share);
+    await seat(
+      page,
+      setSeat(session(6, 'expansion', true, rolled(3, 6, 'council')), 3, { name: 'عبدالله' }),
+    );
+    await look(page, `table-${width}x${height}-2-six`, TABLE);
+    expect(await cut(), 'names of six players cut off').toEqual([]);
+  });

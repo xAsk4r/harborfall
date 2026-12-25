@@ -8,6 +8,9 @@ const STEP = 100 * Math.sqrt(3);
 /** The model has pointy hexes in rows; the drawing turns them, so rows become columns. */
 const at = (p: Pt): Pt => ({ x: p.y * STEP, y: p.x * STEP });
 
+/** More hexes than this, sea included, and the numbers would be hard to read from a chair. */
+const MANY = 24;
+
 const LAND: Readonly<Record<Terrain, IslandHex['terrain']>> = {
   wood: 'forest',
   brick: 'hills',
@@ -20,7 +23,7 @@ const LAND: Readonly<Record<Terrain, IslandHex['terrain']>> = {
 };
 
 export function tableIsland(board: Board): Island {
-  return island(
+  const map = island(
     {
       hexes: board.hexes.map((x) => ({ ...at(x), terrain: LAND[x.terrain], token: x.token })),
       harbors: board.harbors.map(({ x, y, side, res }) => {
@@ -39,4 +42,6 @@ export function tableIsland(board: Board): Island {
     },
     { label: t('table.board'), underline: true },
   );
+  map.svg.classList.toggle('many', board.hexes.length > MANY);
+  return map;
 }

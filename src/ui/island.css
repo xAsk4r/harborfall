@@ -71,6 +71,11 @@
 .disc-lo {
   stop-color: var(--disc-lo);
 }
+.token {
+  transform: scale(var(--token-size, 1));
+  transform-box: fill-box;
+  transform-origin: center;
+}
 .token .disc {
   stroke: var(--ink);
   stroke-width: 2.6;

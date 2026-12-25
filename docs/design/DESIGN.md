@@ -213,7 +213,11 @@ More rules:
 - Table mode has a setting with two arrangements. **One side** is the default: all places in the bottom row. **Around the table**: every second place sits at the top edge, upside down, for people who sit opposite.
 - Folded table mode keeps the players' points, the current player, the dice and the next step. The side buttons shrink to one that brings everything back. The island grows on a desktop and a tablet; on a phone its width is the limit, so only the tools go away.
 - Between 701 and 1100 px the tablet rules apply; at 700 px and below, the phone rules.
-- In portrait on a tablet, use the phone order with desktop sizes.
+- In portrait on a tablet, use the phone order with desktop sizes. Table mode: develop, total, dice and next turn in one row, the players in a wide row below it.
+- Table mode is played most, on a laptop or a big screen (the owner, 2026-12-25). It is checked at 1366x650, 1536x730, 1920x950, 2560x1300, 1024x700, 820x1180 and 844x390 as well: a window with a browser bar is lower than the screen. No ordinary name may be cut off.
+- A big screen is looked at from further away. `--k` in `parts.css` grows with the window (1, 1.15, 1.3, 1.75, 2.4), and `zoom: var(--k)` applies it to table mode's controls, all dialogs, notices and the menu. The panels of the bot game do not use it yet.
+- A phone on its side: the seal stands above the name, as with six players on a tablet.
+- A map of more than 24 hexes is drawn small, so its tokens are 1.2 and its harbor signs 1.35 times as large.
 
 ## 11. Motion
 
