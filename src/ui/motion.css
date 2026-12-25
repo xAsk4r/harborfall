@@ -191,6 +191,11 @@
     .tb [data-slot='bottom'] {
       --way: 0 var(--go-sheet);
     }
+    @media (max-width: 700px) {
+      .tb [data-slot='whole'] {
+        --way: 0 var(--go-sheet);
+      }
+    }
     .tb [data-slot][hidden] {
       opacity: 0;
       translate: var(--way);

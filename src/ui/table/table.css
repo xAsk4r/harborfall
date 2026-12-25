@@ -544,23 +544,6 @@
   min-inline-size: 106px;
   font-size: 18px;
 }
-/* the playing cards to take: any of these ranks */
-.ranks {
-  display: inline-flex;
-  gap: 2px;
-}
-.rank {
-  display: grid;
-  place-items: center;
-  min-inline-size: 21px;
-  block-size: 28px;
-  padding-inline: 2px;
-  font: 800 14px/1 var(--text);
-  color: var(--ink);
-  background: var(--paper-hi);
-  border: 1.5px solid var(--ink);
-  border-radius: 4px;
-}
 .gains .who-tag:has(.share) {
   min-inline-size: 136px;
 }
@@ -631,44 +614,6 @@
   display: grid;
   font-size: 17px;
   line-height: 1.4;
-}
-/* a coloured card: our own drawing of a colour with a number or a sign */
-.tinted {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  inline-size: var(--card-w, 35px);
-  block-size: calc(var(--card-w, 35px) * 1.46);
-  font: 400 calc(var(--card-w, 35px) * 0.74) / 1 var(--display);
-  color: var(--cream);
-  border: 3px solid var(--paper-hi);
-  border-radius: 6px;
-  box-shadow: 0 0 0 1.5px var(--ink);
-}
-.tinted b {
-  font-weight: 400;
-}
-.tinted :is(.sign, .ico) {
-  inline-size: 68%;
-  block-size: auto;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.tinted.green {
-  background: var(--academy);
-}
-.tinted.blue {
-  background: var(--council);
-}
-.tinted.yellow {
-  color: var(--ink);
-  background: var(--commerce);
-}
-.tinted.red {
-  background: var(--die-red);
 }
 .seven {
   display: grid;
@@ -767,14 +712,6 @@
 .hand-card.off {
   opacity: 0.5;
 }
-/* several signs for one card lie over each other, their numbers in sight */
-.signs {
-  display: flex;
-  direction: ltr;
-}
-.signs > * + * {
-  margin-inline-start: calc(var(--card-w) * -0.36);
-}
 .card-read {
   --card-w: 62px;
   display: grid;
@@ -826,6 +763,14 @@
 }
 .tb [data-slot='side-bottom'] {
   bottom: calc(var(--dock-b) + var(--dock-h) + 26px);
+}
+/* everything but the strip and the side buttons */
+.tb [data-slot='whole'] {
+  inset: 14px calc(var(--edge) + var(--col) + 10px) calc(var(--dock-b) + var(--dock-h) + 24px)
+    var(--edge);
+  z-index: 4;
+  inline-size: auto;
+  max-block-size: none;
 }
 .panel-head {
   --seal: 34px;
@@ -1039,16 +984,11 @@
   block-size: 92px;
 }
 
-/* ---------- the notebook: everything but the strip and the side buttons ---------- */
+/* ---------- the notebook ---------- */
 .tb .sheet-book {
-  inset: 14px calc(var(--edge) + var(--col) + 10px) calc(var(--dock-b) + var(--dock-h) + 24px)
-    var(--edge);
-  z-index: 4;
   grid-template: minmax(0, 1fr) / 158px minmax(0, 1fr);
   gap: 0;
   align-content: stretch;
-  inline-size: auto;
-  max-block-size: none;
   padding: 0;
   overflow: hidden;
 }
@@ -1380,7 +1320,7 @@
   inset-block-start: calc(var(--dock-h) + 34px);
 }
 /* the players across stay in sight beside an open sheet */
-.tb.around .sheet-book {
+.tb.around [data-slot='whole'] {
   inset-block-start: calc(var(--dock-h) + 34px);
 }
 .around [data-slot='side-top'] {
@@ -1737,12 +1677,14 @@
     /* the buttons at the top stay free, so one sheet can follow another */
     max-block-size: calc(100% - var(--dock-b) - var(--dock-h) - 90px);
   }
-  .tb .sheet-book,
-  .tb.around .sheet-book {
+  .tb [data-slot='whole'],
+  .tb.around [data-slot='whole'] {
     /* the button that opened it stays free at the top */
     inset: 72px 10px calc(var(--dock-b) + var(--dock-h) + 16px);
-    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
     max-block-size: none;
+  }
+  .tb .sheet-book {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   }
   .sheet-book > .shut {
     inset-block-start: 74px;

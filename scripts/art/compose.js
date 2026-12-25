@@ -56,7 +56,8 @@ function pack(items, maxW = 1024) {
   return { sheet, frames };
 }
 
-const SEAT = ['#3b6ea5', '#e0a82e', '#4c8c3b', '#c4453b', '#7a4fa3', '#6d5c39'];
+/** The colours of the seats, from src/render/theme.ts. */
+let SEAT = [];
 
 /**
  * Seats five and six are the blue pieces in another cloth: only what is painted blue changes, by hue,
@@ -192,7 +193,8 @@ function grounded(img) {
   return o;
 }
 
-window.build = async (crops) => {
+window.build = async (crops, seats) => {
+  SEAT = seats;
   const by = Object.fromEntries(crops.map((c) => [c.id, c]));
   const get = (id) => {
     const [, of, dyed] = /^(.*)\.(violet|ivory)$/.exec(id) ?? [];
