@@ -1,0 +1,713 @@
+/* Table mode with its pieces: places and sizes only. Colours are in look.css. */
+.a.live .stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.a.live .board-box {
+  position: absolute;
+  top: 6px;
+  right: auto;
+  left: 325px;
+  width: 700px;
+  height: 668px;
+}
+.a.live .board {
+  position: static;
+  width: 100%;
+  height: 100%;
+}
+.a.live .util,
+.a.live .side,
+.a.live .tiles,
+.a.live .dock {
+  position: absolute;
+  margin: 0;
+}
+.a.live .util {
+  left: 16px;
+  top: 14px;
+  display: flex;
+  gap: 8px;
+}
+.a.live .side {
+  right: 16px;
+  top: 14px;
+  width: 84px;
+  display: grid;
+  gap: 9px;
+}
+
+/* tiles: the free sea beside the map, above the dice */
+.a.live .tiles {
+  left: 16px;
+  bottom: 96px;
+  display: grid;
+  grid-template-columns: repeat(3, 78px);
+  gap: 8px;
+}
+.a.live .build-tile {
+  width: auto;
+  min-height: 86px;
+}
+.a.live .build-tile .label {
+  font-size: 14px;
+}
+.a.live .build-tile .goods {
+  width: 14px;
+  height: 14px;
+}
+.a.live .build-tile .price {
+  gap: 0;
+}
+.a.live .plain {
+  justify-content: center;
+  gap: 6px;
+}
+.a.live .plain .ico {
+  width: 31px;
+  height: 31px;
+}
+.a.live .status {
+  position: absolute;
+  left: 16px;
+  bottom: 394px;
+  width: 250px;
+  display: grid;
+  margin: 0;
+  padding: 8px 13px;
+  line-height: 1.45;
+  white-space: normal;
+}
+.a.live .status b {
+  font-size: 18px;
+}
+.a.live .status small {
+  font-size: 13px;
+}
+.a.live.v-setup .status {
+  bottom: 178px;
+}
+
+/* the strip */
+.a.live .dock {
+  inset-inline: 16px;
+  bottom: 14px;
+  height: 64px;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0;
+}
+.a.live .places {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 9px;
+}
+.a.live .place {
+  --seal: 32px;
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template: 1fr auto / auto 1fr;
+  align-items: center;
+  gap: 0 7px;
+  padding: 5px 9px 4px;
+  text-align: start;
+}
+.a.live .place .seal {
+  grid-row: 1 / 3;
+}
+.a.live .place .who {
+  font-size: 17px;
+  line-height: 1.3;
+}
+.a.live .place:not(:has(.badge-s)) .who {
+  grid-row: 1 / 3;
+}
+.a.live .badges {
+  display: flex;
+  gap: 7px;
+  min-width: 0;
+}
+.a.live .badge-s {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.a.live .badge-s .ico {
+  width: 18px;
+  height: 18px;
+}
+.a.live .result {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.a.live .total {
+  min-width: 34px;
+  font: 400 54px/1 var(--display);
+}
+.a.live .dice {
+  position: static;
+  display: flex;
+  gap: 5px;
+}
+.a.live .die {
+  width: 43px;
+  height: 43px;
+}
+/* the dice are still in the window; they fly here when it closes */
+.a.live:is(.v-gain, .v-raid) .result {
+  visibility: hidden;
+}
+.a.live .dock .primary {
+  position: static;
+  flex: none;
+  width: 158px;
+  height: auto;
+  font-size: 28px;
+}
+.a.live .order {
+  flex: none;
+  width: 300px;
+  margin: 0;
+  padding: 8px 13px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.a.live .undo-btn {
+  flex: none;
+}
+
+/* the window in the middle: the map stays in sight around it */
+.a.live .window {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 560px;
+  max-height: calc(100% - 100px);
+  overflow: auto;
+  transform: translate(-50%, calc(-50% - 34px));
+  display: grid;
+  gap: 9px;
+  padding: 14px 20px 16px;
+}
+.a.live .window header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+.a.live .window .die {
+  width: 50px;
+  height: 50px;
+}
+.a.live .sum {
+  font: 400 62px/1 var(--display);
+}
+.a.live .window h3 {
+  font-size: 16px;
+}
+.a.live .gains {
+  display: grid;
+}
+.a.live .gains li {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 45px;
+}
+.a.live .who-tag {
+  --seal: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.a.live .gains .who-tag {
+  width: 106px;
+  font-size: 18px;
+}
+.a.live .got-n {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.a.live .got-n b {
+  font: 400 27px/1 var(--display);
+}
+.a.live .got-n .goods {
+  width: 31px;
+  height: 31px;
+}
+.a.live .got-n small,
+.a.live .none,
+.a.live .gate-row small,
+.a.live .loss small {
+  font-size: 14px;
+}
+.a.live .any {
+  font-weight: 700;
+}
+.a.live .gate-row {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 9px;
+}
+.a.live .gate-row p {
+  display: grid;
+  line-height: 1.4;
+}
+.a.live .names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+}
+.a.live .names .who-tag {
+  --seal: 24px;
+  gap: 5px;
+}
+.a.live .window .primary {
+  position: static;
+  justify-self: center;
+  width: 190px;
+  height: 54px;
+  font-size: 27px;
+}
+.a.live .attack {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 9px;
+}
+.a.live .attack .steps {
+  justify-content: space-between;
+}
+.a.live .verdict {
+  font: 400 27px/1.2 var(--display);
+  text-align: center;
+}
+.a.live .attack .names {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.a.live .share {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: 5px;
+}
+.a.live .loss {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+/* ---------- the notebook ---------- */
+.a.live .book {
+  position: absolute;
+  inset: 16px 112px 106px 16px;
+  display: grid;
+  grid-template-columns: 158px 1fr;
+  padding: 0;
+  overflow: hidden;
+}
+.a.live .pages {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 14px 10px;
+}
+.a.live .page-tab {
+  min-height: 48px;
+  padding: 4px 13px;
+  border-radius: 8px;
+  text-align: start;
+  font-size: 15.5px;
+  font-weight: 700;
+}
+.a.live .page {
+  min-width: 0;
+  padding: 14px 22px 16px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 10px;
+  overflow: auto;
+}
+.a.live .page > header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.a.live .page h1 {
+  margin-inline-end: auto;
+  font-size: 32px;
+  line-height: 1.3;
+}
+.a.live .page .segments {
+  display: flex;
+  gap: 5px;
+}
+.a.live .page .segment {
+  min-height: 44px;
+  padding: 4px 14px;
+  font-weight: 700;
+}
+.a.live .shut-book {
+  position: absolute;
+  right: 16px;
+  bottom: 106px;
+  width: 84px;
+  min-height: 66px;
+  display: grid;
+  justify-items: center;
+  padding: 6px 4px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.a.live .uno {
+  display: inline-grid;
+  place-items: center;
+  width: 35px;
+  height: 51px;
+  flex: none;
+  direction: ltr;
+  border-radius: 6px;
+  font: 400 26px/1 var(--display);
+}
+.a.live .uno b {
+  font-weight: 400;
+}
+.a.live .uno svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.a.live .prep {
+  display: grid;
+  grid-template-columns: 1fr 1.18fr;
+  gap: 30px;
+  align-items: start;
+}
+.a.live .prep section {
+  display: grid;
+  gap: 7px;
+}
+.a.live .need-big {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 20px;
+  font-weight: 800;
+}
+.a.live .need-big b {
+  font: 400 50px/1 var(--display);
+}
+.a.live .bank li {
+  display: grid;
+  grid-template-columns: 30px 74px 1fr 52px 52px;
+  align-items: center;
+  min-height: 48px;
+}
+.a.live .bank .head {
+  min-height: 26px;
+}
+.a.live .bank .goods {
+  width: 27px;
+  height: 27px;
+}
+.a.live .bank li > :nth-child(n + 4) {
+  text-align: center;
+}
+.a.live .bank .n {
+  font: 400 24px/1 var(--display);
+}
+.a.live .ranks {
+  display: flex;
+  gap: 5px;
+}
+.a.live .rank {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 40px;
+  border-radius: 5px;
+  font:
+    800 17px/1 Tajawal,
+    sans-serif;
+}
+.a.live .aside li {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 76px;
+}
+.a.live .aside .name {
+  width: 54px;
+  font-size: 17px;
+}
+.a.live .out {
+  display: grid;
+  justify-items: center;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.a.live .swap {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.a.live .hint {
+  font-size: 14.5px;
+}
+.a.live .entries {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 10px;
+}
+.a.live .entry {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 2px 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+}
+.a.live .entry .faces {
+  grid-row: 1 / 4;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+}
+.a.live .entry .faces small {
+  font-size: 15px;
+  font-weight: 800;
+}
+.a.live .entry .uno {
+  width: 46px;
+  height: 67px;
+  font-size: 34px;
+}
+.a.live .entry p {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.a.live .entry footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.a.live .entry .note {
+  grid-column: 1 / 3;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.a.live .touch,
+.a.live .review {
+  padding: 1px 9px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* the laptop layout, larger: the game does the same with --k */
+@media (min-width: 1700px) {
+  .a.live .stage {
+    width: 1366px;
+    height: 768px;
+    zoom: 1.40625;
+  }
+}
+
+@media (max-width: 700px) {
+  .a.live:is(.v-prep, .v-blue) .dock {
+    display: none;
+  }
+  .a.live .board-box {
+    top: 66px;
+    left: 0;
+    width: 390px;
+    height: 372px;
+  }
+  .a.live .util {
+    left: 10px;
+    top: 10px;
+    gap: 6px;
+  }
+  .a.live .util > :first-child,
+  .a.live .side span {
+    display: none;
+  }
+  .a.live .side {
+    right: 10px;
+    top: 10px;
+    width: auto;
+    display: flex;
+    gap: 6px;
+  }
+  .a.live .side-btn {
+    width: 48px;
+    min-height: 48px;
+    padding: 0;
+    place-content: center;
+  }
+  .a.live .side-btn .badge {
+    top: auto;
+    bottom: -9px;
+    left: 8px;
+    font-size: 12px;
+  }
+  .a.live .status,
+  .a.live.v-setup .status {
+    left: 10px;
+    right: 10px;
+    bottom: auto;
+    top: 446px;
+    width: auto;
+    padding-block: 5px;
+    grid-template-columns: auto 1fr;
+    gap: 0 10px;
+    align-items: baseline;
+    font-size: 14px;
+  }
+  .a.live .status small {
+    grid-column: 1 / 3;
+  }
+  .a.live .tiles {
+    left: 10px;
+    right: 10px;
+    bottom: 158px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .a.live .build-tile {
+    min-height: 76px;
+    min-width: 0;
+  }
+  .a.live .dock {
+    inset-inline: 10px;
+    bottom: 10px;
+    height: 134px;
+    display: grid;
+    grid-template: 54px 66px / 1fr auto;
+    gap: 14px 8px;
+  }
+  .a.live .places {
+    grid-area: 2 / 1 / 3 / 3;
+    gap: 5px;
+  }
+  .a.live .place {
+    --seal: 24px;
+    grid-template: auto auto 1fr / 1fr;
+    justify-items: center;
+    gap: 0;
+    padding: 6px 1px 2px;
+  }
+  .a.live .place .seal,
+  .a.live .place:not(:has(.badge-s)) .who {
+    grid-row: auto;
+  }
+  .a.live .place .who {
+    font-size: 13.5px;
+  }
+  .a.live .place .score {
+    top: -13px;
+    left: 3px;
+    min-width: 27px;
+    height: 25px;
+    padding-inline: 5px;
+    font-size: 17px;
+  }
+  .a.live .badges {
+    gap: 2px;
+  }
+  .a.live .badge-s {
+    gap: 0;
+    font-size: 12px;
+  }
+  .a.live .badge-s .ico {
+    width: 14px;
+    height: 14px;
+  }
+  .a.live .order {
+    width: auto;
+    font-size: 12.5px;
+    line-height: 1.4;
+    padding: 5px 10px;
+  }
+  .a.live .window {
+    inset: auto 10px 158px;
+    width: auto;
+    max-height: 620px;
+    transform: none;
+    padding: 12px 14px 14px;
+  }
+  .a.live .gate-row {
+    grid-template-columns: auto 1fr;
+  }
+  .a.live .gate-row .names {
+    grid-column: 1 / 3;
+  }
+  .a.live .attack .names {
+    grid-template-columns: repeat(3, auto);
+  }
+  .a.live .gains li {
+    gap: 12px;
+  }
+  .a.live .book {
+    inset: 10px 10px 74px;
+    grid-template: auto 1fr / 1fr;
+  }
+  .a.live .pages {
+    display: flex;
+    overflow-x: auto;
+    padding: 9px;
+    scrollbar-width: none;
+  }
+  .a.live .page-tab {
+    flex: none;
+    white-space: nowrap;
+  }
+  .a.live .page {
+    padding: 8px 14px 14px;
+  }
+  .a.live .page h1 {
+    font-size: 27px;
+  }
+  .a.live .prep,
+  .a.live .entries {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .a.live .entries {
+    grid-auto-rows: auto;
+    gap: 8px;
+  }
+  .a.live .aside li {
+    flex-wrap: wrap;
+    padding-block: 7px;
+  }
+  .a.live .shut-book {
+    right: 10px;
+    left: 10px;
+    bottom: 10px;
+    width: auto;
+    min-height: 54px;
+    display: flex;
+    font-size: 16px;
+  }
+}

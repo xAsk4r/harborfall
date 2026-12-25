@@ -22,7 +22,14 @@ const test = base.extend<object, { readonly shared: BrowserContext }>({
 
 /** Colours have one home per direction: look.css. */
 test('no colour outside look.css', () => {
-  for (const f of ['base.css', 'a/layout.css', 'a/cards.css', 'b/layout.css', 'b/cards.css']) {
+  for (const f of [
+    'base.css',
+    'a/layout.css',
+    'a/cards.css',
+    'a/live.css',
+    'b/layout.css',
+    'b/cards.css',
+  ]) {
     const css = readFileSync(`docs/design/prototypes/${f}`, 'utf8').replaceAll('#000 ', '');
     expect(css.match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) ?? [], f).toEqual([]);
   }
@@ -30,9 +37,12 @@ test('no colour outside look.css', () => {
 
 test('every colour token exists and none points at itself', () => {
   const read = (f: string) => readFileSync(`docs/design/prototypes/${f}`, 'utf8');
-  const ts = ['board.ts', 'parts.ts', 'screens.ts', 'table.ts', 'main.ts'].map(read).join('');
+  const ts = ['board.ts', 'parts.ts', 'screens.ts', 'table.ts', 'live.ts', 'main.ts']
+    .map(read)
+    .join('');
   for (const dir of ['a', 'b']) {
-    const css = ['base.css', `${dir}/look.css`, `${dir}/layout.css`, `${dir}/cards.css`]
+    const css = ['base.css', ...['look', 'layout', 'cards'].map((f) => `${dir}/${f}.css`)]
+      .concat(dir === 'a' ? ['a/live.css'] : [])
       .map(read)
       .join('');
     const known = new Set([...(css + ts).matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
@@ -52,9 +62,10 @@ const DESK = { name: '1366x768', width: 1366, height: 768 } as const;
 const PHONE = { name: '390x844', width: 390, height: 844 } as const;
 // a tablet lying on a table: only table mode is drawn for it in this phase
 const TABLET = { name: '1024x768', width: 1024, height: 768 } as const;
+const LARGE = { name: '1920x1080', width: 1920, height: 1080 } as const;
 interface Shot {
   readonly dir: 'a' | 'b';
-  readonly screen: 'menu' | 'game' | 'table' | 'private';
+  readonly screen: 'menu' | 'game' | 'table' | 'private' | 'live';
   readonly size: { readonly name: string; readonly width: number; readonly height: number };
   /** Part of the picture's name, and what it adds to the address. */
   readonly state?: string;
@@ -100,10 +111,16 @@ const SHOTS: readonly Shot[] = [
         { dir: 'a', screen: 'table', size, state: 'six-fold', query: 'seats=6&fold=1' },
       ] as const,
   ),
+  // table mode with its pieces (TABLE-PLAN.md): six players on 30 hexes
+  ...(['setup', 'turn', 'gain', 'raid', 'prep', 'blue'] as const).flatMap((view) =>
+    [DESK, LARGE, PHONE].map(
+      (size) => ({ dir: 'a', screen: 'live', size, state: view, query: `view=${view}` }) as const,
+    ),
+  ),
 ];
 
 for (const { dir, screen, size, state, query } of SHOTS)
-  for (const stress of [false, true]) {
+  for (const stress of screen === 'live' ? [false] : [false, true]) {
     const name = [dir, screen, state, size.name].filter(Boolean).join('-');
     test(`${name}${stress ? '-stress' : ''}`, async ({ page }) => {
       const problems: string[] = [];
@@ -113,7 +130,7 @@ for (const { dir, screen, size, state, query } of SHOTS)
       await page.goto(
         `/docs/design/prototypes/?dir=${dir}&screen=${screen}&${query ?? ''}${stress ? '&stress=1' : ''}`,
       );
-      await page.waitForSelector('html[data-ready]', { timeout: 20_000 });
+      await page.waitForSelector('html[data-ready]', { timeout: 8_000 });
       await page.waitForTimeout(300);
       await page.screenshot({
         path: `${stress ? 'test-results/stress' : 'docs/design/prototypes/shots'}/${name}.jpg`,
@@ -122,13 +139,17 @@ for (const { dir, screen, size, state, query } of SHOTS)
       });
       const facts = await page.evaluate(() => {
         const [w, h] = [innerWidth, innerHeight];
-        const main = document.querySelector('.primary') as HTMLElement;
+        const main = document.querySelector(
+          '.live .window .primary, .live .shut-book, .live.v-setup .undo-btn, body:not(.live) .primary, .live.v-turn .primary',
+        ) as HTMLElement;
         const m = main.getBoundingClientRect();
         const hit = document.elementFromPoint(m.x + m.width / 2, m.y + m.height / 2);
         const island = document.querySelector('#island')?.getBoundingClientRect();
         // text cut by its own box, and text boxes that leave the screen
         const cut = [...document.querySelectorAll<HTMLElement>('body *')].flatMap((e) => {
           if (e.closest('svg') || !e.offsetParent || e.closest('.cards')) return [];
+          // a page of the notebook scrolls on a phone
+          if (w < 700 && e.closest('.book')) return [];
           const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim());
           if (!own) return [];
           const r = e.getBoundingClientRect();
@@ -184,7 +205,7 @@ for (const { dir, screen, size, state, query } of SHOTS)
         });
         const floats = [
           ...document.querySelectorAll(
-            '.a.table :is(.util .btn, .side .btn, .status, .place, .grow, .total, .dice, .primary)' +
+            '.a.live:not(.v-prep, .v-blue) :is(.util .btn, .side .btn, .status, .place, .total, .dock .dice, .tiles, .dock .primary, .order, .undo-btn), .a.table :is(.util .btn, .side .btn, .status, .place, .grow, .total, .dice, .primary)' +
               (w > 1100 ? ', .a.table .drawer:not(.deck)' : ''),
           ),
         ].filter((e) => (e as HTMLElement).getClientRects().length);
@@ -233,7 +254,7 @@ for (const { dir, screen, size, state, query } of SHOTS)
       expect(facts.tiny, 'large enough to read').toEqual([]);
       expect(facts.hits, 'nothing overlaps').toEqual([]);
       expect(facts.cut, 'no text is cut or off screen').toEqual([]);
-      if (dir === 'a' && screen === 'table') {
+      if (dir === 'a' && (screen === 'table' || screen === 'live')) {
         expect(facts.covered, 'the map stays free').toEqual([]);
         expect(facts.clash, 'nothing lies on anything else').toEqual([]);
         expect(facts.off, 'the whole island is on screen').toBe(0);

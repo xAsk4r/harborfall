@@ -64,7 +64,7 @@ export const menu = (): string => `
 </form>
 <div class="dock">
   ${button('primary main', t('menu.new'))}
-  ${button('second', t('table.menuButton'))}
+  ${button('second', 'لعب على الطاولة مع الأصحاب')}
 </div>
 ${util}`;
 
