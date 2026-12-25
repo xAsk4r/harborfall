@@ -265,3 +265,10 @@ Phase 2 needed a few more. The owner has not seen these yet; each is one line in
 | Table, event gate                 | «حدث {track}: ومن استحق بطاقة خارقة أُضيفت إلى بطاقاته» (it said «في شاشته»)                                 |
 | Setup of a table                  | The introduction lost its second sentence, because the things of a player no longer lie on a private screen |
 | Guide to table mode               | Four steps, `guide.table.*`                                                                                 |
+
+Phase 3 added two, not seen by the owner either:
+
+| Place                           | Text                            |
+| ------------------------------- | ------------------------------- |
+| Table, ribbon when a raid lands | «وصل الغزاة!»                   |
+| Under it                        | «قارنوا قوة الفرسان بعدد المدن» |
