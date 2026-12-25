@@ -35,13 +35,19 @@ The two end-to-end specs in `e2e/` run for 30 seconds each. The limit is 5 % of 
 
 ## Screenshots
 
-`docs/design/baseline/` holds 73 pictures at 1366x768 and 390x844. File names start with the group: `menu`, `base`, `expansion`, `sea`, `dialog`, `results`, `table`. `screens.md` says which picture shows which screen. Take them again with:
+`docs/design/baseline/` holds 105 pictures at 1366x768 and 390x844. File names start with the group: `menu`, `base`, `expansion`, `sea`, `dialog`, `results`, `table`. `screens.md` says which picture shows which screen. Take them again with:
 
 ```
 npx playwright test -c docs/design/tools baseline
 ```
 
 The bot-game pictures were taken with `?dev=1`, which adds a strip of debug text. Players never see that strip.
+
+Not pictured, by ID in `screens.md`:
+
+- G3, H17 and T3 are motion and last less than two seconds. Phase 3 needs recordings of them.
+- C2 to C5 and C7 to C9 use the same choice panel as C1 and C6, with other words.
+- H18 is not visible. H11 and H19 appear inside other pictures.
 
 ## Known problems from the brief
 
@@ -72,3 +78,4 @@ All seven are confirmed.
 11. Disabled actions are only faded. Nothing says what is missing.
 12. The positions of the raider ship are defined twice: `src/ui/expansion.ts` and `src/ui/table/art.ts`.
 13. Section 7 of `docs/ART.md` describes an older set of seat colours.
+14. The table-mode board keeps drawing the robber on the desert after the players have moved it (`table-13`), although the device cannot know where it is.

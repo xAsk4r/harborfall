@@ -6,14 +6,14 @@ Part 1 lists what the code can show today, with an ID for each. Part 2 compares 
 
 ### App shell and menu (`src/app/main.ts`, `src/ui/menu.ts`)
 
-| ID  | Screen or state                                                                        | Picture   |
-| --- | -------------------------------------------------------------------------------------- | --------- |
-| S1  | Loading: one line of text while the game code arrives                                  | `menu-05` |
-| S2  | Loading failed: the menu with an error line                                            | `menu-06` |
-| S3  | Saved game cannot be read: the menu with an error line                                 | `menu-04` |
-| M1  | Menu, first paint. With a saved game it also shows "continue", the turn and the points | `menu-01` |
-| M2  | Menu with the sea switched on: three maps with previews                                | `menu-02` |
-| M3  | Menu options: a level for each opponent, seed, quick guide on or off                   | `menu-03` |
+| ID  | Screen or state                                                                        | Picture              |
+| --- | -------------------------------------------------------------------------------------- | -------------------- |
+| S1  | Loading: one line of text while the game code arrives                                  | `menu-05`            |
+| S2  | Loading failed: the menu with an error line                                            | `menu-06`            |
+| S3  | Saved game cannot be read: the menu with an error line                                 | `menu-04`            |
+| M1  | Menu, first paint. With a saved game it also shows "continue", the turn and the points | `menu-01`, `menu-07` |
+| M2  | Menu with the sea switched on: three maps with previews                                | `menu-02`            |
+| M3  | Menu options: a level for each opponent, seed, quick guide on or off                   | `menu-03`            |
 
 ### Bot game: the board and its phases (`src/app/game.ts`, `src/render/scene.ts`)
 
@@ -24,8 +24,8 @@ Part 1 lists what the code can show today, with an ID for each. Part 2 compares 
 | G3  | Dice in the air: the panel hides the result until they land   | none (motion)                                 |
 | G4  | Main phase                                                    | `base-03`, `expansion-01`, `sea-01`, `sea-02` |
 | G5  | Placing: lit spots. By touch, a chosen spot must be confirmed | `base-05`                                     |
-| G6  | An opponent plays: status line only, actions off              | none                                          |
-| G7  | Moving the robber, or placing free roads or ships             | none                                          |
+| G6  | An opponent plays: status line only, actions off              | `base-08`                                     |
+| G7  | Moving the robber, or placing free roads or ships             | `base-06`                                     |
 | G8  | Waiting for answers to a trade, or asked to answer one        | `dialog-03`, `dialog-09`                      |
 | G9  | Game over: the board behind the results                       | `results-01`                                  |
 
@@ -47,13 +47,15 @@ Part 1 lists what the code can show today, with an ID for each. Part 2 compares 
 | H12 | Raider track with attack and defence                | safe, in danger                                                                                                                                                                      | `expansion-01`                      |
 | H13 | City improvements                                   | available, too expensive, level 5, capital held                                                                                                                                      | `expansion-01`, `expansion-03`      |
 | H14 | Choice panel                                        | see the next table                                                                                                                                                                   | `expansion-04`, `sea-03`            |
-| H15 | Whole-map button and zoom                           | shown only when zoomed in                                                                                                                                                            | none                                |
-| H16 | Toast                                               | error, information                                                                                                                                                                   | none                                |
+| H15 | Whole-map button and zoom                           | shown only when zoomed in                                                                                                                                                            | `base-07`                           |
+| H16 | Toast                                               | error, information                                                                                                                                                                   | `base-09`                           |
 | H17 | Banners, pulses and "+1"                            | your turn, award won, points                                                                                                                                                         | none (motion)                       |
 | H18 | Live region for screen readers                      | one                                                                                                                                                                                  | invisible                           |
 | H19 | Debug strip with `?dev=1`                           | developers only                                                                                                                                                                      | `base-03`                           |
 
 ### Bot game: what the choice panel (H14) asks
+
+All questions use the same panel with other words and options. Two are pictured: C1 in `expansion-04` and C6 in `sea-03`.
 
 | ID  | Question                                                                                                                                                                                     |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -72,8 +74,8 @@ Part 1 lists what the code can show today, with an ID for each. Part 2 compares 
 | ID  | Dialog                                  | States                                       | Picture        |
 | --- | --------------------------------------- | -------------------------------------------- | -------------- |
 | D1  | Discard after a 7                       | incomplete, complete                         | `dialog-08`    |
-| D2  | Give or take cards                      | same dialog, other words                     | none           |
-| D3  | Choose whom to rob, by robber or pirate | one                                          | none           |
+| D2  | Give or take cards                      | same dialog, other words                     | `dialog-11`    |
+| D3  | Choose whom to rob, by robber or pirate | one                                          | `dialog-10`    |
 | D4  | Take one resource from everyone         | one                                          | `dialog-04`    |
 | D5  | Take two resources from the bank        | 0, 1, 2 chosen                               | `dialog-05`    |
 | D6  | Trade with the bank                     | price shown, nothing affordable              | `dialog-01`    |
@@ -83,7 +85,7 @@ Part 1 lists what the code can show today, with an ID for each. Part 2 compares 
 | D10 | Settings                                | one                                          | `dialog-06`    |
 | D11 | Quick guide                             | steps, last step                             | `dialog-07`    |
 | D12 | Cities and knights guide                | one                                          | `expansion-05` |
-| D13 | Sea guide                               | steps                                        | none           |
+| D13 | Sea guide                               | steps                                        | `dialog-12`    |
 | D14 | Raid                                    | won, lost                                    | `expansion-06` |
 | D15 | Results                                 | I won, an opponent won                       | `results-01`   |
 
@@ -98,10 +100,10 @@ Part 1 lists what the code can show today, with an ID for each. Part 2 compares 
 | T5  | Seven: the reminder to discard and move the robber                                                     | `table-06`             |
 | T6  | The raider ship moves                                                                                  | `table-07`             |
 | T7  | The raiders arrive: players compare knights and cities themselves                                      | `table-09`             |
-| T8  | An event gate: progress cards were added to private screens                                            | none                   |
-| T9  | Special building phase for 5 and 6 players                                                             | none                   |
+| T8  | An event gate: progress cards were added to private screens                                            | `table-13`             |
+| T9  | Special building phase for 5 and 6 players                                                             | `table-11`             |
 | T10 | Panel hidden, larger board                                                                             | `table-10`             |
-| T11 | Board zoomed and moved                                                                                 | none                   |
+| T11 | Board zoomed and moved                                                                                 | `table-14`             |
 | T12 | Private screen: cover, "hand the device to"                                                            | `table-04`             |
 | T13 | Private screen, base game: points, buy and use development cards. Buying is off when it is not allowed | `table-05`             |
 | T14 | Private screen, expansion: points, levels, progress cards. No cards yet, or over the limit             | `table-08`             |
@@ -150,18 +152,18 @@ Table mode has no settings, help, results or error state. A saved session that c
 
 ### Not in table mode, because the pieces are physical
 
-| Element or moment            | Screens                | Bot mode                      | Table mode                                         | Reason if it does not apply                              |
-| ---------------------------- | ---------------------- | ----------------------------- | -------------------------------------------------- | -------------------------------------------------------- |
-| Building and placing         | G1, G5, G7, H8         | Yes                           | No                                                 | Players place real pieces                                |
-| Build costs                  | H9                     | Yes, inside each build button | No                                                 | Players pay with real cards. Help can list the costs     |
-| Roads and ships              | G7, C5, C7             | Yes                           | No                                                 | Real pieces                                              |
-| Knights and ramparts         | C1, C2                 | Yes                           | No                                                 | Real pieces                                              |
-| Robber and pirate travel     | G7, C6, D3             | Yes                           | No. The board shows the robber's starting hex only | Players move the real robber                             |
-| Resource and commodity cards | H5, H6, D1, D2, D4, D5 | Yes                           | No                                                 | Real cards. A 7 shows a reminder (T5)                    |
-| Bank                         | H2, C4, D6             | Yes                           | No                                                 | Real cards                                               |
-| Trading                      | G8, D6, D7, D8, D9     | Yes                           | No                                                 | Players talk                                             |
-| City improvements            | H13, C3                | Paid with commodities         | Levels only, on the private screen (T14)           | Players pay with real cards and set the level themselves |
-| Required answers             | C9                     | Yes                           | No                                                 | Players settle them at the table                         |
+| Element or moment            | Screens                | Bot mode                      | Table mode                                                                                    | Reason if it does not apply                              |
+| ---------------------------- | ---------------------- | ----------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Building and placing         | G1, G5, G7, H8         | Yes                           | No                                                                                            | Players place real pieces                                |
+| Build costs                  | H9                     | Yes, inside each build button | No                                                                                            | Players pay with real cards. Help can list the costs     |
+| Roads and ships              | G7, C5, C7             | Yes                           | No                                                                                            | Real pieces                                              |
+| Knights and ramparts         | C1, C2                 | Yes                           | No                                                                                            | Real pieces                                              |
+| Robber and pirate travel     | G7, C6, D3             | Yes                           | No. Now: the robber is drawn on the desert, also after it moved. Next: no robber on the board | Players move the real robber                             |
+| Resource and commodity cards | H5, H6, D1, D2, D4, D5 | Yes                           | No                                                                                            | Real cards. A 7 shows a reminder (T5)                    |
+| Bank                         | H2, C4, D6             | Yes                           | No                                                                                            | Real cards                                               |
+| Trading                      | G8, D6, D7, D8, D9     | Yes                           | No                                                                                            | Players talk                                             |
+| City improvements            | H13, C3                | Paid with commodities         | Levels only, on the private screen (T14)                                                      | Players pay with real cards and set the level themselves |
+| Required answers             | C9                     | Yes                           | No                                                                                            | Players settle them at the table                         |
 
 ### Facts the device never shows in table mode
 

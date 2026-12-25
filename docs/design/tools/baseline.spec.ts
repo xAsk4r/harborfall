@@ -1,6 +1,6 @@
 // One picture of every screen and state as the game looks today, at both reference sizes.
 import { expect, test, type Page } from '@playwright/test';
-import type { GameState } from '../../../src/engine';
+import { applyAction, getLegalActions, type GameState } from '../../../src/engine';
 import {
   buyDev,
   newTable,
@@ -28,6 +28,20 @@ const SIZES = [
   { name: '390x844', width: 390, height: 844 },
 ] as const;
 const SEED = 7;
+
+/** The robber lands beside at least two opponents: seat 0 must choose whom to rob. */
+function mustSteal(base: GameState): { readonly robber: GameState; readonly steal: GameState } {
+  const robber = inMain(base, (m) => {
+    m.phase = 'move_robber';
+    for (const p of [1, 2, 3] as const) giveHand(m, p, hand({ wood: 2, ore: 1 }));
+  });
+  for (const a of getLegalActions(robber, 0)) {
+    const r = applyAction(robber, a);
+    if (r.ok && r.state.phase === 'steal' && getLegalActions(r.state, 0).length > 1)
+      return { robber, steal: r.state };
+  }
+  throw new Error('no hex with two victims');
+}
 
 const richMain = (base: GameState): GameState =>
   inMain(base, (m) => {
@@ -153,6 +167,10 @@ for (const size of SIZES) {
       await loadState(page, offered);
       await act(page, 'accept').waitFor({ state: 'visible', timeout: 10_000 });
       await shot(page, 'dialog-09-incoming-offer');
+      await act(page, 'accept').click();
+      await page.locator('.hud-toast.show').waitFor({ state: 'visible', timeout: 10_000 });
+      await page.waitForTimeout(300);
+      await shot(page, 'base-09-toast');
       await loadState(page, onePointFromWin(base));
       await idle(page);
       const city = (await page.evaluate(() =>
@@ -228,6 +246,64 @@ for (const size of SIZES) {
       await shot(page, 'sea-03-robber-or-pirate');
     });
 
+    test('rarer moments of the bot game', async ({ page }) => {
+      await startGame(page, SEED);
+      await idle(page);
+      const base = afterSetup(SEED);
+      const { robber, steal } = mustSteal(base);
+      await loadState(page, robber);
+      await idle(page);
+      await shot(page, 'base-06-move-robber');
+      await loadState(page, steal);
+      await page.waitForSelector('[data-act^="steal-"]');
+      await page.waitForTimeout(400);
+      await shot(page, 'dialog-10-steal');
+      await page.locator('[data-act^="steal-"]').first().click();
+      await loadState(
+        page,
+        inMain(base, (s) => (s.current = 1)),
+      );
+      await expect(page.locator('.hud-status')).toContainText('يلعب');
+      await shot(page, 'base-08-opponent-turn');
+      await loadState(page, richMain(base));
+      await idle(page);
+      const spot = await page.evaluate(() => window.__hf.spot({ kind: 'hex', id: 9 }));
+      await page.mouse.move(spot.x, spot.y);
+      for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -240);
+      await expect(page.locator('.fit-btn')).toBeVisible();
+      await page.waitForTimeout(300);
+      await shot(page, 'base-07-zoomed');
+    });
+
+    test('saved game, sea guide and giving cards', async ({ page }) => {
+      const g = recordTo('great_isle', 'base', has('move_ship'));
+      await openSaved(page, g);
+      await page.goto('/');
+      await page.waitForSelector('#btn-continue');
+      await page.waitForTimeout(1200);
+      await shot(page, 'menu-07-saved-game');
+      const give = scan(SEED, (_s, legal) => legal.some((a) => a.type === 'give_cards'));
+      await startGame(page, SEED, { mode: 'expansion' });
+      await idle(page);
+      await loadState(page, give);
+      await page.waitForSelector('[data-act="discard-confirm"]');
+      await page.waitForTimeout(400);
+      await shot(page, 'dialog-11-give-cards');
+      await page.evaluate(() => {
+        localStorage.setItem('harborfall.tutorial.expansion.v1', '1');
+        localStorage.removeItem('harborfall.tutorial.sea.v1');
+        localStorage.removeItem('harborfall.save.v1');
+      });
+      await page.goto('/');
+      await page.check('#mode-expansion');
+      await page.check('#sea');
+      await page.check('#tut');
+      await page.click('#btn-new');
+      await page.waitForSelector('.tutorial');
+      await page.waitForTimeout(400);
+      await shot(page, 'dialog-12-sea-guide');
+    });
+
     test('table mode', async ({ page }) => {
       let s = 11;
       const rng: Rng = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -284,6 +360,14 @@ for (const size of SIZES) {
       await shot(page, 'table-09-raid-arrives');
       await page.locator('[data-act="tb-panel"]').click();
       await shot(page, 'table-10-panel-hidden');
+      await open({ ...cards, dice: { a: 1, b: 4, event: 'council' as const } });
+      await shot(page, 'table-13-event-gate');
+      const area = await page.locator('.tb-mid svg').first().boundingBox();
+      if (!area) throw new Error('no board');
+      await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+      for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -240);
+      await page.waitForTimeout(300);
+      await shot(page, 'table-14-zoomed');
       const six = newTable(names, 'base', rng, true);
       await open(nextTurn(roll(six, rng)));
       await shot(page, 'table-11-six-players-islands');
