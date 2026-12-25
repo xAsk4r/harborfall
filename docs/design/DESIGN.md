@@ -88,17 +88,17 @@ Seats 1 to 4 keep the values of `src/render/theme.ts`. Seats 5 and 6 exist in ta
 
 Rakkas is under the SIL Open Font License and is hosted with the game: Arabic and Latin files, with the licence beside them. Letter joining was checked in the screenshots. The kasra of «أنهِ الدور» was checked at 120 px: it is drawn in the right place, but as a thin stroke that is hard to see at button size. The word reads correctly without it. Text that needs its vowel marks is set in Tajawal, like «ابنِ وتاجر واستوطن الجزيرة».
 
-| Step    | Face and size            | Line height | Use                                                           |
-| ------- | ------------------------ | ----------- | ------------------------------------------------------------- |
-| Total   | Rakkas 92 (phone 62)     | 1           | Sum of the dice in table mode                                 |
-| Title   | Rakkas 60 (phone 40)     | 1.2         | Game title. Live text; see the steps below                    |
-| Score   | Rakkas 38 to 42          | 1           | Victory points                                                |
-| Primary | Rakkas 31                | 1.15        | Primary button                                                |
-| Name    | Tajawal 800, 24 to 44    | 1.3         | Player name on the private screen, cut with "…" when too long |
-| Heading | Tajawal 800, 18          | 1.4         | Panel and dialog titles                                       |
-| Strong  | Tajawal 700, 16          | 1.4         | Status line, button text, names in panels                     |
-| Body    | Tajawal 500, 15          | 1.55        | Explanations, card text                                       |
-| Small   | Tajawal 500 or 700, 13.5 | 1.45        | Counts and labels. On a phone 12 at the least                 |
+| Step    | Face and size            | Line height | Use                                                                                   |
+| ------- | ------------------------ | ----------- | ------------------------------------------------------------------------------------- |
+| Total   | Rakkas 92 (phone 62)     | 1           | Sum of the dice in table mode                                                         |
+| Title   | Rakkas 60 (phone 40)     | 1.2         | Game title. Live text; see the steps below                                            |
+| Score   | Rakkas 38 to 42          | 1           | Victory points                                                                        |
+| Primary | Rakkas 31                | 1.15        | Primary button                                                                        |
+| Name    | Tajawal 800, 24 to 44    | 1.3         | Player name on the private screen. A long name takes two smaller lines (24, phone 16) |
+| Heading | Tajawal 800, 18          | 1.4         | Panel and dialog titles                                                               |
+| Strong  | Tajawal 700, 16          | 1.4         | Status line, button text, names in panels                                             |
+| Body    | Tajawal 500, 15          | 1.55        | Explanations, card text                                                               |
+| Small   | Tajawal 500 or 700, 13.5 | 1.45        | Counts and labels. 12 is the smallest size anywhere outside the board                 |
 
 A long title steps down instead of pushing the page: 60 px up to 28 characters, 42 px up to 60, 30 px beyond that (phone 40, 27, 22). The prototypes were tested with a title of twice the present length and with names of 16 characters, the longest that setup accepts: add `&stress=1` to an address. On the private screen a long name takes two lines. On a seat tab it ends in "…", while the turn line shows it whole.
 
@@ -194,7 +194,7 @@ Only the sizes marked * are drawn as prototypes. The other rules are proposals t
 
 | Screen   | Desktop, 1366x768 *                                                                                                                         | Tablet, 1024x768                                                                            | Phone, 390x844 *                                                                             |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Menu     | Island left, cropped by the edge. Title and options right, 500 px. Rail 100 px                                                              | Same, options 420 px, island cropped further                                                | Title, island, options, rail with two rows                                                   |
+| Menu     | Whole island left, harbor signs included. Title and options right, 500 px. Rail 100 px                                                      | Same, options 420 px, island cropped by the left edge                                       | Title, island, options, rail with two rows                                                   |
 | Bot game | Opponents and log right, 238 px. Raid and tracks left, 250 px. Rail 94 px. Hand rises from the rail                                         | Side columns 200 px, raid shown as steps, tracks as three discs                             | Opponent chips, raid and track discs, island, status, hand, build tiles, rail 76 px          |
 | Table    | Rail 214 px on the left. Seats at the top and bottom edges, the top ones upside down. Raid panel right. Total shown twice, once upside down | * Same rail. Raid steps move into the rail; settings, help and menu stand at the right edge | Seats top and bottom, steps and tools below the top seats, rail 176 px above the lower seats |
 | Private  | One sheet: points and tracks right, cards in a 2 by 2 grid left. Rail 92 px                                                                 | Same, cards in one column                                                                   | Points, tracks, then cards in a row that scrolls sideways                                    |
@@ -229,3 +229,4 @@ Existing strings stay. Proposed new ones, to be approved before Phase 2:
 | Table mode, close the session  | «أنهوا اللعبة»                                     | Opens the closing screen, if it is approved        |
 | Saved table cannot be read     | «تعذّرت قراءة الطاولة المحفوظة، ابدؤوا طاولة جديدة» | Today it disappears without a word                 |
 | Failed load, button            | «أعد تحميل الصفحة»                                 | The message names the solution, the button does it |
+| Build tile, none left          | «نفدت القطع»                                       | Says why the button is off                         |
