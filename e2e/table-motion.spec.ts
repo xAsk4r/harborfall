@@ -3,6 +3,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { played, ready, resume } from './tablestage';
 
+// these tests measure time, which the software renderer of the others stretches
+test.use({ launchOptions: { args: ['--ignore-gpu-blocklist', '--enable-gpu-rasterization'] } });
+
 const act = (page: Page, name: string) => page.locator(`[data-act="${name}"]`);
 
 test('a throw tells nothing until the dice lie still', async ({ page }) => {
