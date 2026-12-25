@@ -17,6 +17,12 @@ export const test = base.extend<object, { readonly shared: BrowserContext }>({
   ],
   page: async ({ shared }, use) => {
     const page = await shared.newPage();
+    // the cache is shared, a saved game or the last menu choices are not
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('fresh')) return;
+      sessionStorage.setItem('fresh', '1');
+      localStorage.clear();
+    });
     await use(page);
     await page.close();
   },

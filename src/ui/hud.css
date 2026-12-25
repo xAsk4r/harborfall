@@ -331,6 +331,10 @@
   font-size: 14px;
   line-height: 1.5;
 }
+/* nothing has happened yet */
+.hud.silent .hud-log {
+  display: none;
+}
 .hud-log[data-look='compact'] {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -1213,6 +1217,13 @@
     block-size: 16px;
     padding: 1px;
     inset-inline-end: -2px;
+  }
+  /* the longest label, beside an icon instead of a painting */
+  .sea-mode .build-tile[data-act='buyDev'] {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+  .sea-mode .build-tile[data-act='buyDev'] .pic-box {
+    font-size: 19px;
   }
   .sea-mode .build-tile .bill:empty {
     display: none;

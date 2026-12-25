@@ -498,6 +498,7 @@ export class Hud {
   private updateLog(m: HudModel): void {
     if (m.log.length === this.logged) return;
     this.logged = m.log.length;
+    this.root.classList.toggle('silent', m.log.length === 0);
     // newest first, so the small form shows what just happened
     const lines = m.log.map((text, i) => ({ text, i })).slice(-60);
     keyed(

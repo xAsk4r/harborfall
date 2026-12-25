@@ -96,7 +96,7 @@
 }
 .goods-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
   gap: var(--s8);
   margin-block-start: var(--s4);
 }

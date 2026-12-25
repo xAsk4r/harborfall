@@ -116,7 +116,8 @@ const show = async (page: Page, state: GameState) => {
 
 for (const size of SIZES) {
   const shot = (name: string) => `${name}-${size.name}`;
-  const wide = size.width > 700;
+  // DESIGN section 7: 65 % on a desktop; a tablet needs a second row of buttons below the map
+  const share = size.width > 1100 ? 0.65 : size.width > 700 ? 0.6 : 0;
   test.describe(size.name, () => {
     test.beforeEach(async ({ page }) => {
       test.setTimeout(120_000);
@@ -134,12 +135,15 @@ for (const size of SIZES) {
       await look(page, shot('game-01-setup'), PLAY);
       await show(page, base());
       await look(page, shot('game-02-before-roll'), PLAY);
-      await board(page, shot('game-02'), wide ? 0.65 : 0);
+      await board(page, shot('game-02'), share);
       await show(page, rich());
       await look(page, shot('game-03-main'), PLAY);
       await act(page, 'road').click();
       await look(page, shot('game-04-placing'), PLAY);
-      await act(page, 'road').click();
+      // a built road gives the log something to say
+      const [edge] = await page.evaluate(() => window.__hf.targets().edges);
+      await clickSpot(page, 'edge', edge as number);
+      await idle(page);
       await page.locator('.hud-me').click();
       await look(page, shot('game-05-points'), { mayCut: '.log-list' });
       await page.locator('#hud-costs .shut').click();
@@ -205,7 +209,7 @@ for (const size of SIZES) {
       await look(page, shot('expansion-01-before-roll'), PLAY);
       await show(page, xMain());
       await look(page, shot('expansion-02-main'), PLAY);
-      await board(page, shot('expansion-02'), wide ? 0.65 : 0);
+      await board(page, shot('expansion-02'), share);
       await show(page, xFull());
       await look(page, shot('expansion-03-over-limit'), PLAY);
       await show(page, xLate());
@@ -238,10 +242,7 @@ for (const size of SIZES) {
         await act(page, 'roll').click();
         await page.locator('#raid .raid-result').waitFor({ timeout: 20_000 });
         await look(page, shot(`raid-${won ? 'won' : 'lost'}`), { main: '[data-act="raid-skip"]' });
-        // the scene also closes by itself
-        await act(page, 'raid-skip')
-          .click({ timeout: 2000 })
-          .catch(() => undefined);
+        await act(page, 'raid-skip').click();
         await expect(page.locator('#raid')).toHaveCount(0);
       }
     });
@@ -250,11 +251,11 @@ for (const size of SIZES) {
       await openSaved(page, seaMain());
       await plain(page);
       await look(page, shot('sea-01-main'), PLAY);
-      await board(page, shot('sea-01'), wide ? 0.65 : 0);
+      await board(page, shot('sea-01'), share);
       await openSaved(page, seaX());
       await plain(page);
       await look(page, shot('sea-02-expansion'), PLAY);
-      await board(page, shot('sea-02'), wide ? 0.65 : 0);
+      await board(page, shot('sea-02'), share);
       await openSaved(page, seaRobber());
       await plain(page);
       await look(page, shot('sea-03-robber-or-pirate'), ASK);
