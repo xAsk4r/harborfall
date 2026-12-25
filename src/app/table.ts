@@ -366,6 +366,7 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
     if (busy()) return;
     const back = undoTable(table);
     if (!back) return;
+    sound.play('undo');
     table = back;
     save();
     mode = null;
@@ -589,7 +590,6 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
         cls: facing(p),
         onYes: () => {
           hud.closeResults();
-          sound.play('win');
           commit(legal);
         },
       }),

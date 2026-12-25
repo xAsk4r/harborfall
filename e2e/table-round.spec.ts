@@ -105,6 +105,14 @@ test('a full round: payout, seven, raid and a played card', async ({ page }) => 
     await expect(page.locator('.result.old .seal')).toHaveCount(1);
   }
   expect(WANTED.filter((w) => !seen.has(w))).toEqual([]);
+  // and all of it was heard, the raid from its horn to its end
+  const heard = await page.evaluate(() => (window as unknown as { __sfx: string[] }).__sfx);
+  const raid = heard.slice(heard.indexOf('raid'));
+  expect(heard.filter((id) => id === 'turn').length).toBe(SEATS);
+  for (const id of ['dice', 'knock4', 'total', 'seven', 'deal', 'press'])
+    expect(heard).toContain(id);
+  expect(raid.slice(0, 2)).toEqual(['raid', 'clash']);
+  expect(raid.some((id) => id === 'raidWon' || id === 'raidLost')).toBe(true);
   await act(page, 'tb-results').click();
   await expect(window).toBeVisible();
 });

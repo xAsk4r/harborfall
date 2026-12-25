@@ -72,9 +72,16 @@ Menu, game, saved game, a new game from the results and the way back all go thro
 that look like screens stay on theirs and do not: the setup unrolls on the menu's own sheet, and the
 results are a dialog over the board, so that the winner's buildings and the confetti stay in view.
 
-Sounds are only ids until there are files (`src/render/sound.ts`). A table plays them at
-the moments the bot game does. With `?dev=1` a test reads what
-would have played in `window.__sfx`.
+Sounds belong to the motion they come with: a piece is heard when it touches the board, a die at each
+touch of the table. `sound.play(id)` is the only way to make one; both modes play the same ids at the
+same moments. What the board does faster is heard faster (`sound.pace`): a little higher in
+pitch, and as short as the motion. With `?dev=1` a test reads what played in `window.__sfx`,
+and when in `window.__sfxAt`.
+
+- `src/render/sounds.ts`: the one map of ids to files, volumes and takes, and the levels of the mix.
+- `src/render/audio.ts`: the player. `src/app/listen.ts`: connects it to the page: first tap, hidden
+  tab, buttons. An element names another sound than a button's in `data-sound`.
+- `docs/design/SOUNDS.md`: every file, its source and licence.
 
 ## Where it lives
 

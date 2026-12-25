@@ -24,7 +24,7 @@ import {
   t,
   type Settings,
 } from '../ui';
-import { sound } from '../render/sound';
+import { listen } from './listen';
 import type { GameHandle } from './game';
 import {
   clearTable,
@@ -45,15 +45,9 @@ document.title = t('app.title');
 const params = new URLSearchParams(location.search);
 const root = document.getElementById('app') as HTMLElement;
 const dev = params.has('dev');
-// there are no sound files yet: this is how a test hears which effects would have played
-if (dev) {
-  const heard: string[] = [];
-  Object.assign(window, { __sfx: heard });
-  sound.on((id) => heard.push(id));
-}
+const hear = listen(loadSettings(), dev);
 let game: GameHandle | null = null;
-const applyMotion = (s: Settings): void =>
-  setMotion({ speed: s.speed, skip: params.has('still') || s.skip });
+const applyMotion = (s: Settings): void => setMotion({ ...s, skip: params.has('still') || s.skip });
 applyMotion(loadSettings());
 const sea = startSea();
 
@@ -93,6 +87,7 @@ async function begin(
       human: params.has('demo') ? null : 0,
       dev,
       onReady,
+      changeSettings,
       onMenu: () => showMainMenu(),
       onAgain: () => void begin(randomSeed(), null, false, restored?.config ?? config, setup),
     });
@@ -155,6 +150,7 @@ const beginTable = (session: TableSession, fresh: boolean): Promise<void> =>
 const changeSettings = (next: Settings): void => {
   saveSettings(next);
   applyMotion(next);
+  hear(next);
 };
 
 const showMainMenu = (failed = false): void => void goTo('out', () => menu(failed));

@@ -6,4 +6,4 @@ export type { BuildMode } from './targets';
 export { DEFAULT_THEME, css } from './theme';
 export type { Theme } from './theme';
 export { sound } from './sound';
-export type { Sfx } from './sound';
+export type { SoundId } from './sounds';

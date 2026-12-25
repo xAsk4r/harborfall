@@ -304,6 +304,7 @@ export function bookSheet(kind: TableKind, notes: Notes, close: () => void): She
           type: 'button',
           role: 'tab',
           'data-act': `page-${id}`,
+          'data-sound': 'page',
           'aria-controls': 'book-page',
         },
         on: {

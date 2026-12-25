@@ -18,6 +18,11 @@ export interface SeaHudModel {
 export interface Settings {
   readonly speed: 'fast' | 'normal';
   readonly skip: boolean;
+  readonly sound: boolean;
+  /** 0 to 100. */
+  readonly volume: number;
+  /** The quiet sea under the sounds. */
+  readonly sea: boolean;
 }
 
 export interface PlayerPanel {

@@ -32,6 +32,7 @@ import { artRng, createLayout, type Layout } from './layout';
 import { dealStep, momentOf, type Moment } from './moment';
 import { seatMarks, SeaLayer, type SeaRender } from './seaLayer';
 import { sound } from './sound';
+import { growOf, knockOf, marchOf, type SoundId } from './sounds';
 import type { OmenKey } from './expansionArt';
 import { DIE_SIZE, buildTextures, patternRect, type Baked, type TextureSet } from './textures';
 import { DEFAULT_THEME, GAME_SEATS, type Theme } from './theme';
@@ -103,6 +104,8 @@ export interface RendererOptions {
   readonly seats?: number;
   /** People sit around the board and read it from every side. */
   readonly round?: boolean;
+  /** This seat is played by the computer: what it does is heard more softly. */
+  readonly quiet?: (p: PlayerId) => boolean;
   /** Whoever throws sits across the table: the dice come from there and face them. */
   readonly turned?: () => boolean;
   /**
@@ -132,6 +135,13 @@ const sprite = (b: Baked): Sprite => {
   s.scale.set(b.scale);
   return s;
 };
+
+const PIECE_SOUNDS = {
+  knight_built: 'knight',
+  caravan_placed: 'settlement',
+  capital_claimed: 'capital',
+  rampart_built: 'wall',
+} as const satisfies Readonly<Record<string, SoundId>>;
 
 /** Pixi scene for the board. Holds no game rules: it draws state and animates events. */
 export class BoardRenderer {
@@ -272,6 +282,12 @@ export class BoardRenderer {
   /** 1 = normal, 2 = twice as fast. */
   set speed(x: number) {
     this.tween.speed = x;
+    this.hurrySounds();
+  }
+
+  /** Sounds go as fast as what they belong to. */
+  private hurrySounds(): void {
+    sound.pace = this.tween.speed * this.tween.rush;
   }
 
   get animating(): boolean {
@@ -922,8 +938,9 @@ export class BoardRenderer {
   }
 
   private async rollDice(d1: number, d2: number, omen: OmenKey | null = null): Promise<void> {
+    const told: SoundId = d1 + d2 === 7 ? 'seven' : 'total';
+    if (this.tween.reduced) return sound.play(told);
     sound.play('dice');
-    if (this.tween.reduced) return;
     const w = this.app.screen.width;
     const h = this.app.screen.height;
     // a throw made while the last dice still lie there picks them up
@@ -1004,6 +1021,7 @@ export class BoardRenderer {
         if (pose.hits > hits) {
           if (hits === 0) this.juice.thud(this.theme.motion.go.dipDice);
           hits = pose.hits;
+          sound.play(knockOf(hits));
         }
       },
       linear,
@@ -1013,6 +1031,7 @@ export class BoardRenderer {
       d.s.texture = d.final.texture;
     }
     this.moment({ kind: 'landed' });
+    sound.play(told);
     const up = turned ? -1 : 1;
     const total = this.diceTotal(d1 + d2, { x: spot.x, y: spot.y - up * 78 * size }, size);
     total.rotation = pot.rotation;
@@ -1165,14 +1184,20 @@ export class BoardRenderer {
 
   /**
    * A piece falls, squashes and settles, with a puff in its owner's color. `at` is where it stands;
-   * `rich` pieces (cities, capitals) land with sparks.
+   * `rich` pieces (cities, capitals) land with sparks. `sfx` is what the board hears of it.
    */
-  private dropIn(obj: Container, at: Point, seat: PlayerId, rich = false): Promise<void> {
-    sound.play('build');
+  private dropIn(
+    obj: Container,
+    at: Point,
+    seat: PlayerId,
+    sfx: SoundId,
+    rich = false,
+  ): Promise<void> {
     const y = obj.y;
     const bx = obj.scale.x;
     const by = obj.scale.y;
     let hit = this.tween.reduced;
+    if (hit) sound.play(sfx);
     return this.tween.run(
       this.theme.motion.ms.drop,
       (k) => {
@@ -1182,6 +1207,7 @@ export class BoardRenderer {
         obj.alpha = Math.min(1, k * 5);
         if (hit || k < DROP_HIT) return;
         hit = true;
+        sound.play(sfx);
         this.landing(at, seat, rich);
       },
       linear,
@@ -1236,6 +1262,7 @@ export class BoardRenderer {
   /** Rings and spray where a hull stops. */
   private splash(at: Point): void {
     const { surf } = this.theme.sea;
+    sound.play('splash');
     this.juice.ring(this.worldFx, at, WHITE, 58, this.theme.motion.ms.pulse, 0.5);
     this.juice.burst(this.worldFx, at, {
       shape: 'mote',
@@ -1278,6 +1305,7 @@ export class BoardRenderer {
         this.robberShadow.alpha = 1 - lift / 120;
         if (hit || t < AIR) return;
         hit = true;
+        sound.play('thump');
         this.landing(dest, null, false);
         this.juice.thud(go.dipRobber);
         // the land he takes goes dark for a moment
@@ -1439,7 +1467,11 @@ export class BoardRenderer {
       await this.playEvents(next, events);
     } finally {
       this.playing -= 1;
-      if (this.playing === 0) this.tween.rush = 1;
+      if (this.playing === 0) {
+        this.tween.rush = 1;
+        sound.quiet = false;
+      }
+      this.hurrySounds();
     }
   }
 
@@ -1454,6 +1486,7 @@ export class BoardRenderer {
     let stagger = 0;
     for (let i = 0; i < events.length; i++) {
       const ev = events[i] as GameEvent;
+      if ('player' in ev) sound.quiet = this.opts.quiet?.(ev.player) ?? false;
       const beat = momentOf(ev);
       if (beat) this.moment(beat);
       switch (ev.type) {
@@ -1468,7 +1501,7 @@ export class BoardRenderer {
         case 'raiders_advanced':
           // the HUD raider panel moves the ship; this keeps the roll's rhythm
           this.shownRaiders = ev.position;
-          sound.play('robber');
+          sound.play(marchOf(ev.position));
           await this.tween.wait(m.ms.advance);
           break;
         case 'raiders_attack': {
@@ -1500,6 +1533,7 @@ export class BoardRenderer {
           );
           break;
         case 'commodities_produced':
+          sound.play('deal');
           for (let k = 0; k < Math.min(ev.amount, 4); k++)
             flights.push(
               this.flyCard(
@@ -1525,16 +1559,31 @@ export class BoardRenderer {
                   ? `capital:${ev.track}`
                   : `rampart:${ev.vertex}`;
           const s = shown.get(key);
-          if (s) await this.dropIn(s, { x: s.x, y: s.y }, ev.player, ev.type === 'capital_claimed');
+          if (s)
+            await this.dropIn(
+              s,
+              { x: s.x, y: s.y },
+              ev.player,
+              PIECE_SOUNDS[ev.type],
+              ev.type === 'capital_claimed',
+            );
           break;
         }
+        case 'improved':
+          // the capital that comes with it has a sound of its own
+          if (!events.some((e) => e.type === 'capital_claimed')) sound.play(growOf(ev.level));
+          break;
         case 'knight_activated':
         case 'knight_promoted':
+          sound.play('knight');
           this.syncExp(next.exp);
           this.flash(this.L.vertex(ev.vertex), this.theme.highlight.color);
           break;
         case 'knight_moved':
         case 'knight_relocated':
+          sound.play('knight');
+          this.syncExp(next.exp);
+          break;
         case 'knights_deactivated':
           this.syncExp(next.exp);
           break;
@@ -1553,20 +1602,29 @@ export class BoardRenderer {
               this.flyCard(ev.resource, from, this.anchor(ev.player), stagger++ * step, ev.player),
             );
           }
-          sound.play('card');
+          sound.play('deal');
           break;
         }
+        case 'payment_due':
+          sound.play('deal');
+          break;
         case 'setup_settlement_placed': {
           lastVertex = ev.vertex;
           const b = next.vertices[ev.vertex];
           if (b) {
             this.shownVertices[ev.vertex] = b;
-            await this.dropIn(this.placeBuilding(ev.vertex, b), this.L.vertex(ev.vertex), b.owner);
+            await this.dropIn(
+              this.placeBuilding(ev.vertex, b),
+              this.L.vertex(ev.vertex),
+              b.owner,
+              b.kind,
+            );
           }
           break;
         }
         case 'setup_resources_granted': {
           const hexes = (this.topo.vertexHexes[lastVertex] as readonly number[] | undefined) ?? [];
+          sound.play('deal');
           for (const h of hexes) {
             const t = next.board.hexes[h];
             const r = t ? TERRAIN_RESOURCE[t.terrain] : null;
@@ -1595,7 +1653,7 @@ export class BoardRenderer {
             g.pivot.set(mid.x, mid.y);
             g.position.set(mid.x, mid.y);
             this.worldFx.addChild(g);
-            await this.dropIn(g, mid, ev.player);
+            await this.dropIn(g, mid, ev.player, 'road');
             g.destroy();
             this.shownEdges[edge] = ev.player;
             this.redrawRoads();
@@ -1605,24 +1663,24 @@ export class BoardRenderer {
             if (b) {
               this.shownVertices[ev.at] = b;
               const s = this.placeBuilding(ev.at, b);
-              await this.dropIn(s, this.L.vertex(ev.at), b.owner, b.kind === 'city');
+              await this.dropIn(s, this.L.vertex(ev.at), b.owner, b.kind, b.kind === 'city');
             }
           }
           break;
         }
         case 'setup_ship_placed':
         case 'ship_built':
-          sound.play('sail');
+          sound.play('ship');
           await this.sea?.shipBuilt(ev.player, ev.edge);
           this.splash(this.L.edge(ev.edge));
           break;
         case 'ship_moved':
-          sound.play('sail');
+          sound.play('ship');
           await this.sea?.shipMoved(ev.player, ev.from, ev.to);
           this.splash(this.L.edge(ev.to));
           break;
         case 'pirate_moved':
-          sound.play('robber');
+          sound.play('pirate');
           await this.sea?.pirateMoved(ev.hex);
           this.splash(this.L.hex(ev.hex));
           this.juice.thud(this.theme.motion.go.dipDice);
@@ -1652,6 +1710,7 @@ export class BoardRenderer {
           await this.moveRobber(ev.hex);
           break;
         case 'card_stolen':
+          sound.play('card');
           flights.push(
             this.flyCard(
               ev.resource ?? 'dev',
@@ -1663,12 +1722,19 @@ export class BoardRenderer {
           );
           break;
         case 'player_discarded':
+          sound.play('card');
           for (let i = 0; i < Math.min(ev.count, 6); i++)
             flights.push(
               this.flyCard('dev', this.anchor(ev.player), this.anchor('bank'), i * step),
             );
           break;
+        case 'dev_card_played':
+        case 'boon_played':
+        case 'card_by_hand':
+          sound.play('card');
+          break;
         case 'dev_card_bought':
+          sound.play('card');
           flights.push(
             this.flyCard('dev', this.anchor('bank'), this.anchor(ev.player), 0, ev.player),
           );
@@ -1691,6 +1757,7 @@ export class BoardRenderer {
           break;
         case 'monopoly_taken':
         case 'resources_gained':
+          sound.play('card');
           flights.push(
             this.flyCard(
               ev.type === 'monopoly_taken' ? ev.resource : 'dev',
@@ -1702,7 +1769,15 @@ export class BoardRenderer {
           );
           break;
         case 'longest_road_changed':
-          if (ev.holder !== null) this.sweepRoute(ev.holder, next);
+          if (ev.holder === null) break;
+          sound.play('route');
+          this.sweepRoute(ev.holder, next);
+          break;
+        case 'largest_army_changed':
+          if (ev.holder !== null) sound.play('army');
+          break;
+        case 'turn_started':
+          sound.play('turn');
           break;
         case 'game_won':
           sound.play('win');
@@ -2017,7 +2092,10 @@ export class BoardRenderer {
       pinch = 0;
     };
     app.stage.on('pointertap', (e: FederatedPointerEvent) => {
-      if (this.playing > 0 && !this.dragged) this.tween.rush = this.theme.motion.rush;
+      if (this.playing > 0 && !this.dragged) {
+        this.tween.rush = this.theme.motion.rush;
+        this.hurrySounds();
+      }
       if (e.pointerType === 'touch' && !this.dragged) this.tapNearest(e.global.x, e.global.y);
     });
     app.stage.on('pointerup', up);

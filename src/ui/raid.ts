@@ -1,10 +1,13 @@
 /** The raiders' attack, and the first explanation of the cities and knights game. */
 import type { PlayerId } from '../engine';
 import { ART_IMAGES } from '../render/artManifest';
+import { sound } from '../render/sound';
+import { cues } from './cues';
 import { button, h } from './dom';
 import { playerName, t } from './i18n';
 import { icon, type IconId } from './icons';
 import { Modal } from './modal';
+import { MS } from './motion';
 import { seal } from './parts';
 
 import './raid.css';
@@ -63,12 +66,32 @@ function outcome(r: RaidView, tell?: RaidTelling): HTMLElement {
 export function raidOverlay(r: RaidView, ms: number, tell?: RaidTelling): Promise<void> {
   return new Promise((resolve) => {
     const timer = window.setTimeout(() => modal.close(), ms);
+    // short runs (fast or skip settings) show the result at once instead of animating
+    const quick = ms < 3000;
+    let told = false;
+    const tellEnd = (): void => {
+      if (told) return;
+      told = true;
+      sound.play(r.defended ? 'raidWon' : 'raidLost');
+    };
+    // the horn with the ship, steel when the forces meet, then what came of it
+    const heard = cues(
+      quick
+        ? [[0, tellEnd]]
+        : [
+            [0, () => sound.play('raid')],
+            [MS.raidForces, () => sound.play('clash')],
+            [MS.raidResult, tellEnd],
+          ],
+    );
     const modal = new Modal(t('raid.title'), {
       closable: true,
-      // short runs (fast or skip settings) show the result at once instead of animating
-      cls: `raid${ms < 3000 ? ' quick' : ''}${tell?.flip ? ' flip' : ''}`,
+      cls: `raid${quick ? ' quick' : ''}${tell?.flip ? ' flip' : ''}`,
       onClose: () => {
         window.clearTimeout(timer);
+        heard.stop();
+        // whoever skips the scene still hears how it ended
+        tellEnd();
         resolve();
       },
     });

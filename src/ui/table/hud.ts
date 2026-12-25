@@ -172,11 +172,13 @@ export class TableHud {
 
     const raid = sideButton('ship', t('hud.raiders'), 'tb-raid');
     raid.append(this.badge);
+    const book = sideButton('book', t('table.book'), 'tb-book');
+    book.dataset['sound'] = 'page';
     this.side = {
       ...(kind.expansion ? { raid } : {}),
       log: sideButton('log', t('table.log'), 'tb-log'),
       ...(kind.expansion ? { growth: sideButton('crown', t('table.growth'), 'tb-growth') } : {}),
-      book: sideButton('book', t('table.book'), 'tb-book'),
+      book,
     };
     this.fold = sideButton('expand', t('table.hidePanel'), 'tb-panel');
     this.fold.addEventListener('click', () => {

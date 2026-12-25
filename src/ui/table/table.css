@@ -1026,11 +1026,6 @@
 .standings .tally b {
   font: 400 19px/1.2 var(--display);
 }
-.switches {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 14px;
-}
 
 /* ---------- the notebook: everything but the strip and the side buttons ---------- */
 .tb .sheet-book {

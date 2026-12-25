@@ -7,6 +7,7 @@ import {
   type PlayerId,
   type Resource,
 } from '../engine';
+import { sound } from '../render/sound';
 import { DEFAULT_THEME } from '../render/theme';
 import { confetti } from './confetti';
 import { button, clear, h } from './dom';
@@ -20,6 +21,7 @@ import {
   price,
   seal,
   seatVars,
+  slider,
   stepper,
   toggle,
   type Price,
@@ -845,6 +847,39 @@ export function tutorialDialog(m: TutorialModel, onDone: () => void): Modal {
   );
 }
 
+/** Loudness and the sea only matter while there is sound at all. */
+function soundSettings(s: Settings, change: (p: Partial<Settings>) => void): Node[] {
+  const volume = slider({
+    id: 'opt-volume',
+    label: t('settings.volume'),
+    value: s.volume,
+    onChange: (v) => {
+      change({ volume: v });
+      // heard at once at its new loudness
+      sound.play('total');
+    },
+  });
+  const sea = toggle({
+    id: 'opt-sea',
+    label: t('settings.sea'),
+    on: s.sea,
+    onChange: (on) => change({ sea: on }),
+  });
+  const parts = [volume, sea];
+  const follow = (on: boolean) => parts.forEach((p) => (p.input.disabled = !on));
+  follow(s.sound);
+  const main = toggle({
+    id: 'opt-sound',
+    label: t('settings.sound'),
+    on: s.sound,
+    onChange: (on) => {
+      change({ sound: on });
+      follow(on);
+    },
+  });
+  return [h('div', { cls: 'switches' }, main.el, sea.el), volume.el];
+}
+
 /** The settings of both modes. Each screen says which buttons it needs. */
 export function settingsDialog(
   s: Settings,
@@ -888,6 +923,7 @@ export function settingsDialog(
       on: cur.skip,
       onChange: (skip) => change({ skip }),
     }).el,
+    ...soundSettings(cur, change),
   );
   modal.footer.append(
     ...(o.buttons ?? []),

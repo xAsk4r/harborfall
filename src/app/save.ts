@@ -212,7 +212,13 @@ export function loadGame(): { restored: Restored | null; present: boolean } {
   }
 }
 
-const DEFAULT_SETTINGS: Settings = { speed: 'normal', skip: false };
+const DEFAULT_SETTINGS: Settings = {
+  speed: 'normal',
+  skip: false,
+  sound: true,
+  volume: 70,
+  sea: true,
+};
 
 export function loadSettings(): Settings {
   try {
@@ -220,6 +226,12 @@ export function loadSettings(): Settings {
     return {
       speed: s?.speed === 'fast' ? 'fast' : 'normal',
       skip: s?.skip === true,
+      sound: s?.sound !== false,
+      volume:
+        typeof s?.volume === 'number' && s.volume >= 0 && s.volume <= 100
+          ? s.volume
+          : DEFAULT_SETTINGS.volume,
+      sea: s?.sea !== false,
     };
   } catch {
     return DEFAULT_SETTINGS;

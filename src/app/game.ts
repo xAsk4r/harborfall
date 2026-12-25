@@ -83,7 +83,6 @@ import {
   markExpansionTutorialSeen,
   markTutorialSeen,
   saveGame,
-  saveSettings,
   markSeaTutorialSeen,
   seaTutorialSeen,
   type GameConfig,
@@ -111,6 +110,7 @@ export interface GameOptions {
   readonly dev: boolean;
   /** The game stands: put it in place of the loading screen. Resolves once it is there. */
   onReady(): Promise<void>;
+  changeSettings(next: Settings): void;
   onMenu(): void;
   onAgain(): void;
 }
@@ -197,6 +197,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
   await document.fonts.load('400 48px Rakkas', '0123456789:').catch(() => []);
   const renderer = await BoardRenderer.create(host, visible(), {
     theme,
+    quiet: (p) => p !== human,
     anchorFor: hud.anchorFor,
     insets: hud.insets,
     reducedMotion: motion.matches || settings.skip,
@@ -780,7 +781,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
     utility = settingsDialog(settings, {
       change: (next) => {
         settings = next;
-        saveSettings(next);
+        o.changeSettings(next);
         applySettings();
       },
       menu: () => o.onMenu(),

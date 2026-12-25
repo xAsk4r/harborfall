@@ -523,6 +523,53 @@ legend,
   color: var(--ink);
   background: var(--brass);
 }
+.switches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+}
+/* what a switch above turned off */
+:is(.switch, .slider):has(input:disabled) {
+  opacity: 0.5;
+}
+.slider {
+  display: grid;
+  grid-template-columns: auto 1fr 4ch;
+  column-gap: var(--s12);
+  align-items: center;
+  min-block-size: 48px;
+}
+.slider output {
+  direction: ltr;
+  text-align: end;
+}
+/* a rope with a brass weight on it: full on the side where reading begins */
+.slider input {
+  inline-size: 100%;
+  block-size: 44px;
+  margin: 0;
+  appearance: none;
+  cursor: pointer;
+  background: linear-gradient(to left, var(--brass) var(--part), var(--paper-hi) var(--part))
+    center / 100% 8px no-repeat;
+  outline: none;
+}
+.slider input::-webkit-slider-thumb {
+  inline-size: 30px;
+  block-size: 30px;
+  appearance: none;
+  background: var(--brass);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.slider input::-moz-range-thumb {
+  box-sizing: border-box;
+  inline-size: 30px;
+  block-size: 30px;
+  background: var(--brass);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
 .field {
   min-block-size: 44px;
   min-inline-size: 0;
@@ -551,6 +598,7 @@ legend,
 .choice:has(input:focus-visible),
 .segment:has(input:focus-visible),
 .switch:has(input:focus-visible),
+.slider:has(input:focus-visible),
 .field:focus-visible {
   outline: 3px solid transparent;
   box-shadow:
