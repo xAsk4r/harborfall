@@ -9,7 +9,15 @@ export type Size = 'desktop' | 'tablet' | 'phone';
 /** `compact` is the small form of a panel that can open: two log lines, or the raid as steps. */
 export type Look = 'open' | 'compact' | 'closed';
 export type Slot =
-  'left-1' | 'left-2' | 'right-2' | 'row-start' | 'row-end' | 'side-top' | 'side-bottom' | 'bottom';
+  | 'left-1'
+  | 'left-2'
+  | 'right-2'
+  | 'row-start'
+  | 'row-end'
+  | 'side-top'
+  | 'side-bottom'
+  | 'whole'
+  | 'bottom';
 
 export interface PanelSpec {
   readonly slot: Readonly<Record<Size, Slot>>;
@@ -38,7 +46,7 @@ export const PANELS = {
   costs: { slot: at('side-bottom', 'side-bottom', 'bottom'), start: CLOSED },
   // on the table
   'table-raid': { slot: at('side-top', 'side-top', 'bottom'), start: CLOSED },
-  'table-book': { slot: at('side-top', 'side-top', 'bottom'), start: CLOSED },
+  'table-book': { slot: at('whole', 'whole', 'whole'), start: CLOSED },
   'table-log': { slot: at('side-top', 'side-top', 'bottom'), start: CLOSED },
   'table-player': { slot: at('side-bottom', 'side-bottom', 'bottom'), start: CLOSED },
   'table-develop': { slot: at('side-bottom', 'side-bottom', 'bottom'), start: CLOSED },

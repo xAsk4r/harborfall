@@ -188,6 +188,7 @@ export const loadingScreen = (): HTMLElement =>
     'div',
     { cls: 'loading on-sea', attrs: { role: 'status' } },
     h('img', { attrs: { src: ART_IMAGES['ui-ship-red'], alt: '' } }),
+    h('h1', { text: t('app.title') }),
     h('p', { text: t('menu.loading') }),
   );
 

@@ -39,7 +39,6 @@ export const isCommodity = (c: Card): c is Commodity =>
   (COMMODITIES as readonly string[]).includes(c);
 export const isResource = (c: Card): c is Resource => !isCommodity(c);
 
-export const emptyCommodities = (): CommodityHand => ({ fabric: 0, ingot: 0, scroll: 0 });
 export const commodityTotal = (h: CommodityHand): number =>
   COMMODITIES.reduce((n, c) => n + h[c], 0);
 

@@ -189,6 +189,9 @@
   font-size: 14px;
   white-space: nowrap;
 }
+.tb .build-tile[data-act='tb-card'] .label {
+  font-size: 12.5px;
+}
 .tb .build-tile .price {
   gap: 0;
 }
@@ -252,13 +255,13 @@
   line-height: 1.45;
 }
 .fix-tools {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
   gap: 5px;
 }
 .fix-tools .btn {
-  flex: 1 0 auto;
-  padding-inline: 8px;
+  min-inline-size: 0;
+  padding-inline: 2px;
   font-size: 14px;
 }
 .fix-more {
@@ -280,7 +283,7 @@
   gap: 6px;
 }
 .fix-panel .foot .btn {
-  flex: 1;
+  flex: 1 0 auto;
   min-block-size: 46px;
   padding-inline: 8px;
 }
@@ -544,23 +547,6 @@
   min-inline-size: 106px;
   font-size: 18px;
 }
-/* the playing cards to take: any of these ranks */
-.ranks {
-  display: inline-flex;
-  gap: 2px;
-}
-.rank {
-  display: grid;
-  place-items: center;
-  min-inline-size: 21px;
-  block-size: 28px;
-  padding-inline: 2px;
-  font: 800 14px/1 var(--text);
-  color: var(--ink);
-  background: var(--paper-hi);
-  border: 1.5px solid var(--ink);
-  border-radius: 4px;
-}
 .gains .who-tag:has(.share) {
   min-inline-size: 136px;
 }
@@ -631,44 +617,6 @@
   display: grid;
   font-size: 17px;
   line-height: 1.4;
-}
-/* a coloured card: our own drawing of a colour with a number or a sign */
-.tinted {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  inline-size: var(--card-w, 35px);
-  block-size: calc(var(--card-w, 35px) * 1.46);
-  font: 400 calc(var(--card-w, 35px) * 0.74) / 1 var(--display);
-  color: var(--cream);
-  border: 3px solid var(--paper-hi);
-  border-radius: 6px;
-  box-shadow: 0 0 0 1.5px var(--ink);
-}
-.tinted b {
-  font-weight: 400;
-}
-.tinted :is(.sign, .ico) {
-  inline-size: 68%;
-  block-size: auto;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.tinted.green {
-  background: var(--academy);
-}
-.tinted.blue {
-  background: var(--council);
-}
-.tinted.yellow {
-  color: var(--ink);
-  background: var(--commerce);
-}
-.tinted.red {
-  background: var(--die-red);
 }
 .seven {
   display: grid;
@@ -765,15 +713,10 @@
 }
 /* not now: it can still be read */
 .hand-card.off {
+  color: var(--ink-soft);
+}
+.hand-card.off > :first-child {
   opacity: 0.5;
-}
-/* several signs for one card lie over each other, their numbers in sight */
-.signs {
-  display: flex;
-  direction: ltr;
-}
-.signs > * + * {
-  margin-inline-start: calc(var(--card-w) * -0.36);
 }
 .card-read {
   --card-w: 62px;
@@ -827,24 +770,23 @@
 .tb [data-slot='side-bottom'] {
   bottom: calc(var(--dock-b) + var(--dock-h) + 26px);
 }
-.panel-head {
-  --seal: 34px;
-  display: flex;
-  gap: 9px;
-  align-items: center;
+/* beside an open sheet the map moves aside; on smaller screens the sheet lies over it */
+@media (min-width: 1101px) {
+  .tb:has([data-slot^='side']:not([hidden])) {
+    --after: calc(var(--edge) + var(--col) + 10px + 312px + 34px);
+  }
 }
-.panel-head h2 {
-  flex: 1;
-  min-inline-size: 0;
-  font: 800 17px/1.4 var(--text);
-  overflow-wrap: anywhere;
+/* the notebook lies over the tools: nothing of them looks out at its edge */
+.tb:has([data-slot='whole']:not([hidden])) .work {
+  visibility: hidden;
 }
-.panel-head .field {
-  flex: 1;
-  inline-size: 0;
-}
-.panel-head [hidden] {
-  display: none;
+/* everything but the strip and the side buttons */
+.tb [data-slot='whole'] {
+  inset: 14px calc(var(--edge) + var(--col) + 10px) calc(var(--dock-b) + var(--dock-h) + 24px)
+    var(--edge);
+  z-index: 4;
+  inline-size: auto;
+  max-block-size: none;
 }
 .tb [data-slot] h3 {
   font: 800 15.5px/1.4 var(--text);
@@ -913,12 +855,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.all-seats .levels,
-.all-levels .levels {
+.all-seats .levels {
   gap: 2px;
 }
-.all-seats .levels i,
-.all-levels .levels i {
+.all-seats .levels i {
   inline-size: 9px;
   block-size: 9px;
   border-width: 1.3px;
@@ -1039,16 +979,20 @@
   block-size: 92px;
 }
 
-/* ---------- the notebook: everything but the strip and the side buttons ---------- */
+@media (max-height: 700px) and (min-width: 701px) {
+  .standings:has(> :nth-child(5)) > li {
+    padding-block: 1px;
+  }
+  .standings:has(> :nth-child(5)) ~ .rolls {
+    block-size: 70px;
+  }
+}
+
+/* ---------- the notebook ---------- */
 .tb .sheet-book {
-  inset: 14px calc(var(--edge) + var(--col) + 10px) calc(var(--dock-b) + var(--dock-h) + 24px)
-    var(--edge);
-  z-index: 4;
   grid-template: minmax(0, 1fr) / 158px minmax(0, 1fr);
   gap: 0;
   align-content: stretch;
-  inline-size: auto;
-  max-block-size: none;
   padding: 0;
   overflow: hidden;
 }
@@ -1178,7 +1122,7 @@
   font: 400 24px/1 var(--display);
 }
 .page .ladder {
-  grid-template-columns: 34px 96px 1fr;
+  grid-template-columns: 42px 96px 1fr;
   gap: 0 10px;
   align-items: center;
   padding-block: 5px;
@@ -1380,7 +1324,7 @@
   inset-block-start: calc(var(--dock-h) + 34px);
 }
 /* the players across stay in sight beside an open sheet */
-.tb.around .sheet-book {
+.tb.around [data-slot='whole'] {
   inset-block-start: calc(var(--dock-h) + 34px);
 }
 .around [data-slot='side-top'] {
@@ -1602,6 +1546,10 @@
   .tb .util > :nth-child(2):not(:last-child) {
     display: none;
   }
+  /* the seal says who threw it; the words would lie on the badges below */
+  .tb .result .by {
+    display: none;
+  }
   .tb .side {
     top: 10px;
     display: flex;
@@ -1651,8 +1599,28 @@
   .tb:not(.x, .at-sea) .tiles {
     grid-template-columns: repeat(3, 1fr);
   }
+  /* eleven tiles: the picture stands beside the words */
+  .tb.x.at-sea .build-tile {
+    display: grid;
+    grid-template-columns: 21px minmax(0, 1fr);
+    gap: 0 2px;
+    align-content: center;
+    padding: 2px 3px;
+  }
   .tb.x.at-sea .build-tile .pic-box {
-    display: none;
+    grid-row: 1 / span 2;
+    block-size: 30px;
+    font-size: 22px;
+  }
+  .tb.x.at-sea .build-tile .pic {
+    block-size: 28px;
+    max-inline-size: 21px;
+  }
+  .tb.x.at-sea .build-tile .label {
+    font-size: 12px;
+    line-height: 1.2;
+    letter-spacing: -0.2px;
+    white-space: normal;
   }
   /* the spots to tap stay in sight above the tools */
   .tb.fixing {
@@ -1662,9 +1630,6 @@
     max-block-size: 336px;
     padding-block-end: 0;
     overflow: auto;
-  }
-  .fix-panel .hint {
-    display: none;
   }
   .fix-tools .btn {
     padding-inline: 5px;
@@ -1737,12 +1702,14 @@
     /* the buttons at the top stay free, so one sheet can follow another */
     max-block-size: calc(100% - var(--dock-b) - var(--dock-h) - 90px);
   }
-  .tb .sheet-book,
-  .tb.around .sheet-book {
+  .tb [data-slot='whole'],
+  .tb.around [data-slot='whole'] {
     /* the button that opened it stays free at the top */
     inset: 72px 10px calc(var(--dock-b) + var(--dock-h) + 16px);
-    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
     max-block-size: none;
+  }
+  .tb .sheet-book {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   }
   .sheet-book > .shut {
     inset-block-start: 74px;

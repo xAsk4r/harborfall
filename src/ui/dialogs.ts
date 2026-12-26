@@ -460,7 +460,8 @@ export class TradeDialog {
         button(
           t('trade.confirmWith', { name: playerName(p) }),
           () => this.cb.confirm(p),
-          'btn primary',
+          // brass says there is one next step; two willing players are a choice
+          o.confirmable.length > 1 ? 'btn' : 'btn primary',
           { attrs: { 'data-act': `confirm-trade-${p}` } },
         ),
       );
@@ -511,6 +512,7 @@ function dealBuilder(
   mine: readonly [cls: string, cards: Cards, held: Partial<Cards>],
   theirs: readonly [cls: string, cards: Cards, held: null],
   withCommodities: boolean,
+  changed: () => void = () => undefined,
 ): HTMLElement {
   const rows: [Partial<Record<Card, Stepper>>, Partial<Record<Card, Stepper>>] = [{}, {}];
   const side = (i: 0 | 1, label: string) => {
@@ -528,6 +530,7 @@ function dealBuilder(
             other[id] = 0;
             rows[i === 0 ? 1 : 0][id]?.set(0);
           }
+          changed();
         });
         rows[i][id] = row;
         return row.el;
@@ -593,7 +596,7 @@ export function incomingTradeDialog(
       ),
     );
   });
-  if (m.own !== undefined) modal.body.append(counterBuilder(m.own, cb.custom, modal.footer));
+  if (m.own !== undefined) modal.body.append(counterBuilder(m.own, cb.custom, modal.footer, ok));
   return modal;
 }
 
@@ -605,6 +608,7 @@ function counterBuilder(
   own: NonNullable<IncomingModel['own']>,
   send: (give: Hand, want: Hand, giveCom: CommodityHand, wantCom: CommodityHand) => string | null,
   footer: HTMLElement,
+  accept: HTMLElement,
 ): HTMLElement {
   const mine = noCards();
   const theirs = noCards();
@@ -612,22 +616,38 @@ function counterBuilder(
   const go = button(
     t('trade.sendCounter'),
     () => {
+      if (go.getAttribute('aria-disabled') === 'true') return;
       const [give, giveCom] = split(theirs);
       const [want, wantCom] = split(mine);
       error.textContent = send(give, want, giveCom, wantCom) ?? '';
     },
-    'btn',
+    'btn primary',
     { attrs: { 'data-act': 'send-counter' } },
   );
+  const some = (c: Cards) => Object.values(c).some((n) => n > 0);
+  // an offer has something on both sides
+  const check = () => explain(go, some(mine) && some(theirs) ? null : t('trade.bothSides'));
+  check();
   const el = h(
     'details',
-    { cls: 'counter-own', on: { toggle: () => (el.open ? footer.append(go) : go.remove()) } },
+    {
+      cls: 'counter-own',
+      on: {
+        toggle: () => {
+          if (el.open) footer.append(go);
+          else go.remove();
+          // brass goes to the button of what the player is doing
+          accept.classList.toggle('primary', !el.open);
+        },
+      },
+    },
     h('summary', { text: t('trade.ownCounter'), attrs: { 'data-act': 'own-counter' } }),
     // the proposer gives what I ask for, and wants what I offer
     dealBuilder(
       ['want', mine, { ...own.hand, ...own.commodities }],
       ['give', theirs, null],
       own.commodities !== undefined,
+      check,
     ),
     error,
   );
@@ -752,12 +772,14 @@ export function victoryDialog(m: VictoryModel, cb: { again(): void; menu(): void
       {},
       ...facts.map(([label, of]) => {
         const best = Math.max(...ranked.map(of));
+        // a mark for whoever stands alone at the top, not for a tie
+        const alone = best > 0 && ranked.filter((r) => of(r) === best).length === 1;
         return h(
           'tr',
           {},
           h('th', { text: label, attrs: { scope: 'row' } }),
           ...ranked.map((r) =>
-            h('td', { cls: best > 0 && of(r) === best ? 'best' : '', text: String(of(r)) }),
+            h('td', { cls: alone && of(r) === best ? 'best' : '', text: String(of(r)) }),
           ),
         );
       }),

@@ -306,7 +306,7 @@
 [data-look='compact'] .track {
   position: relative;
   display: block;
-  padding: 0 0 6px;
+  padding: 0 0 13px;
   border: 0;
 }
 [data-look='compact'] .track > :not(.track-pic, .levels) {
@@ -360,7 +360,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--s8);
-  block-size: 420px;
+  max-block-size: 420px;
   padding: var(--s12);
   font-size: var(--fs-body);
 }
@@ -538,6 +538,11 @@
   padding: 6px 10px 10px;
   font-weight: 700;
   color: var(--bad);
+  text-align: center;
+}
+.reader .hint {
+  padding: 6px 10px 10px;
+  font-weight: 700;
   text-align: center;
 }
 .read-card .card.full {
@@ -984,8 +989,7 @@
     display: grid;
     gap: 8px;
   }
-  .hud-side,
-  .hud-side.left {
+  .hud-side:is(.left, .right) {
     position: relative;
     inset: auto;
     flex-direction: row;
@@ -1048,7 +1052,8 @@
     box-shadow: var(--depth-4);
   }
   .hud .hud-log[data-look='open'] {
-    block-size: 60%;
+    inset-block: 8px auto;
+    max-block-size: 60%;
   }
 
   .hud-bottom {
@@ -1172,10 +1177,23 @@
     inline-size: 32px;
     block-size: 32px;
   }
+  /* five discs are too small to count here: the level as a number */
+  [data-look='compact'] .track {
+    padding-block-end: 13px;
+  }
+  [data-look='compact'] .track .levels {
+    counter-reset: level;
+    font: 800 14px/1 var(--text);
+  }
+  [data-look='compact'] .track .levels::after {
+    content: counter(level);
+  }
   [data-look='compact'] .track .levels i {
-    inline-size: 8px;
-    block-size: 8px;
-    border-width: 1.4px;
+    position: absolute;
+    visibility: hidden;
+  }
+  [data-look='compact'] .track .levels i.on {
+    counter-increment: level;
   }
 
   /* cards without their words: the picture and the number fit the hand of a phone */

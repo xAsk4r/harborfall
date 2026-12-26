@@ -167,6 +167,8 @@ export class BoardRenderer {
   private readonly buildings = new Container();
   private readonly robberLayer = new Container();
   private readonly highlights = new Container();
+  /** Land that may be chosen: marked under the numbers and pieces, so nothing on it is painted over. */
+  private readonly lands = new Container();
   private readonly devLayer = new Container();
   private readonly worldFx = new Container();
   private tilesLayer = new Container();
@@ -326,6 +328,7 @@ export class BoardRenderer {
       tiles,
       this.zone,
       this.rolled,
+      this.lands,
       tokens,
       harbors,
       ...(this.sea ? [this.sea.markers, this.sea.lanes] : []),
@@ -339,9 +342,9 @@ export class BoardRenderer {
       this.worldFx,
     );
     app.stage.addChild(this.table, this.world, this.screenFx);
-    // the stage is static (for pan/zoom), which makes Pixi hit-test every layer; only highlights take clicks
+    // the stage is static (for pan/zoom), which makes Pixi hit-test every layer; only marks take clicks
     for (const c of [this.table, this.screenFx, ...this.world.children]) {
-      if (c !== this.highlights) c.eventMode = 'none';
+      if (c !== this.highlights && c !== this.lands) c.eventMode = 'none';
     }
 
     this.robberShadow = sprite(this.tex.shadow);
@@ -354,8 +357,8 @@ export class BoardRenderer {
     app.ticker.add((t) => {
       this.scaleLabels();
       if (this.highlights.children.length > 0)
-        this.highlights.alpha =
-          0.78 + 0.22 * Math.sin((performance.now() * Math.PI) / this.theme.motion.ms.breathe);
+        this.lands.alpha = this.highlights.alpha =
+          0.88 + 0.12 * Math.sin((performance.now() * Math.PI) / this.theme.motion.ms.breathe);
       void t;
     });
     this.sync(state);
@@ -1801,19 +1804,19 @@ export class BoardRenderer {
 
   /** Shows exactly `targets` as clickable highlights; an empty set clears them. */
   setHighlights(targets: Targets, onPick: ((p: Pick) => void) | null): void {
-    this.highlights.removeChildren().forEach((c) => c.destroy());
+    for (const layer of [this.highlights, this.lands])
+      layer.removeChildren().forEach((c) => c.destroy());
     this.highlighted.clear();
     this.onPick = onPick;
     this.order = [];
     this.setArmed(null);
     const { theme, L } = this;
     const gold = theme.highlight.color;
-    // people around a table look from further away: dark edges keep the marks off the pale beach
-    const far = this.opts.round ?? false;
+    // dark edges keep the marks off the pale beach
     const ink = theme.token.ink;
     // on a small map view marks and mouse areas grow in world units, so they keep a usable size
     const zoom = this.world.scale.x;
-    const k = Math.min(1.7, Math.max(1, 0.42 / zoom));
+    const k = Math.min(2.1, Math.max(1, 0.42 / zoom));
     const reach = (units: number) => Math.min(theme.hexRadius * 0.3, Math.max(units, 10 / zoom));
     const add = (g: Graphics, kind: Pick['kind'], id: number) => {
       g.eventMode = 'static';
@@ -1824,7 +1827,7 @@ export class BoardRenderer {
       g.on('pointertap', (e: FederatedPointerEvent) => {
         if (!this.dragged && e.pointerType !== 'touch') this.onPick?.({ kind, id });
       });
-      this.highlights.addChild(g);
+      (kind === 'hex' ? this.lands : this.highlights).addChild(g);
       this.highlighted.add(`${kind}:${id}`);
       this.order.push({ kind, id });
     };
@@ -1840,16 +1843,16 @@ export class BoardRenderer {
       const { x, y, angle } = L.edge(e);
       const half = theme.hexRadius * 0.3;
       const g = new Graphics();
-      g.moveTo(-half, 0)
-        .lineTo(half, 0)
-        .stroke({ width: 16 * k, color: gold, alpha: 0.35, cap: 'round' });
-      if (far)
+      // a row of lamps, so an empty place never looks like a road of the yellow player
+      for (const [width, color] of [
+        [21, gold],
+        [16, ink],
+      ] as const)
         g.moveTo(-half, 0)
           .lineTo(half, 0)
-          .stroke({ width: 16 * k, color: ink, cap: 'round' });
-      g.moveTo(-half, 0)
-        .lineTo(half, 0)
-        .stroke({ width: (far ? 9 : 6) * k, color: gold, alpha: 1, cap: 'round' });
+          .stroke({ width: width * k, color, cap: 'round' });
+      const lamp = Math.min(6 * k, half * 0.36);
+      for (const at of [-0.92, 0, 0.92]) g.circle(at * half, 0, lamp).fill(theme.highlight.hover);
       const w = reach(12);
       g.hitArea = new Polygon([-half - 6, -w, half + 6, -w, half + 6, w, -half - 6, w]);
       g.position.set(x, y);
@@ -1859,14 +1862,14 @@ export class BoardRenderer {
     for (const v of targets.vertices) {
       const g = new Graphics();
       g.circle(0, 0, 19 * k).fill({ color: gold, alpha: 0.3 });
-      if (far) g.circle(0, 0, 14 * k).stroke({ width: 11 * k, color: ink });
+      g.circle(0, 0, 14 * k).stroke({ width: 11 * k, color: ink });
       g.circle(0, 0, 14 * k).stroke({ width: 5 * k, color: gold });
       g.circle(0, 0, 4.5 * k).fill(theme.highlight.hover);
       g.hitArea = new Circle(0, 0, reach(24));
       g.position.set(L.vertex(v).x, L.vertex(v).y);
       add(g, 'vertex', v);
     }
-    this.highlights.alpha = 1;
+    this.lands.alpha = this.highlights.alpha = 1;
     // reading order for keyboard users: top to bottom, then along the row
     this.order.sort((a, b) => this.at(a).y - this.at(b).y || this.at(a).x - this.at(b).x);
     this.focusRing = new Graphics();

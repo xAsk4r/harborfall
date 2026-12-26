@@ -22,7 +22,11 @@ for (const { seed, levels } of RUNS) {
     await expect(page.locator('[data-act="victory-again"]')).toBeVisible();
     // the menu remembers the choices for next time
     const prefs = await page.evaluate(() => localStorage.getItem('harborfall.menu.v1'));
-    expect(JSON.parse(prefs ?? '{}')).toEqual({ mode: 'expansion', levels: [...levels] });
+    expect(JSON.parse(prefs ?? '{}')).toEqual({
+      play: 'bots',
+      mode: 'expansion',
+      levels: [...levels],
+    });
     console.log(`expansion seed ${seed}: human actions`, JSON.stringify(used));
     expect(errors).toEqual([]);
   });

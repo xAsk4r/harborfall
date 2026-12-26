@@ -187,3 +187,102 @@ test('an old or damaged table offers a new one and stops nothing', async ({ page
     await expect(page.locator('.place')).toHaveCount(4);
   }
 });
+
+/** Goes with Tab to the element `target` matches, as somebody without a mouse has to. */
+async function tabTo(page: Page, target: string): Promise<void> {
+  for (let i = 0; i < 80; i++) {
+    if (await page.evaluate((t) => document.activeElement?.matches(t) ?? false, target)) return;
+    await page.keyboard.press('Tab');
+  }
+  throw new Error(`Tab never reaches ${target}`);
+}
+
+test('the keyboard alone sets up a table, rolls and builds', async ({ page }) => {
+  await page.goto('/?dev=1&still=1');
+  await tabTo(page, '[data-act="tb-start"]');
+  await page.keyboard.press('Enter');
+  await ready(page);
+  while ((await phase(page)).startsWith('setup')) {
+    await tabTo(page, 'canvas');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await ready(page);
+  }
+  await tabTo(page, '[data-act="tb-roll"]');
+  await page.keyboard.press('Enter');
+  await ready(page);
+  for (let i = 0; i < 10 && (await phase(page)) !== 'main'; i++) {
+    const shared = await act(page, 'tb-shared').isVisible();
+    await tabTo(
+      page,
+      shared
+        ? '[data-act="tb-shared"]'
+        : (await page.locator('.hud-choice .btn').first().isVisible())
+          ? '.hud-choice .btn'
+          : 'canvas',
+    );
+    await page.keyboard.press('Enter');
+    await ready(page);
+  }
+  const shared = act(page, 'tb-shared');
+  if (await shared.isVisible()) {
+    await tabTo(page, '[data-act="tb-shared"]');
+    await page.keyboard.press('Enter');
+    await ready(page);
+  }
+  const roads = async () => (await tableOf(page)).state.edges.filter((e) => e !== null).length;
+  const before = await roads();
+  await tabTo(page, '[data-act="tb-road"]');
+  await page.keyboard.press('Enter');
+  await tabTo(page, 'canvas');
+  await page.keyboard.press('Enter');
+  await ready(page);
+  expect(await roads()).toBe(before + 1);
+  await tabTo(page, '[data-act="tb-next"]');
+  await page.keyboard.press('Enter');
+  await ready(page);
+  expect((await tableOf(page)).state.turnNumber).toBe(2);
+});
+
+test('a table stays playable with every image blocked', async ({ page }) => {
+  const errors: string[] = [];
+  let blocked = 0;
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/\.(webp|svg)(\?.*)?$/, (r) => {
+    blocked++;
+    return r.abort();
+  });
+  await resume(page, played({ seats: 6, mode: 'expansion', islands: true }, 9), '/?dev=1&still=1');
+  await settle(page, false);
+  const turn = (await tableOf(page)).state.turnNumber;
+  await act(page, 'tb-next').click();
+  await settle(page, false);
+  await act(page, 'tb-roll').click();
+  await settle(page, false);
+  expect((await tableOf(page)).state.turnNumber).toBe(turn + 1);
+  await page.screenshot({ path: 'docs/screenshots/design/table-blocked-images.jpg' });
+  expect(blocked).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test('every kind of table, from two to six players, takes a turn', async ({ browser }) => {
+  test.setTimeout(240_000);
+  for (const mode of ['base', 'expansion'] as const)
+    for (const islands of [false, true])
+      for (const seats of [2, 3, 4, 5, 6]) {
+        const page = await browser.newPage();
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        await resume(page, played({ seats, mode, islands }, 6, 'roll'), '/?dev=1&still=1');
+        const kind = `${seats} ${mode} ${islands ? 'islands' : ''}`;
+        await expect(page.locator('.place'), kind).toHaveCount(seats);
+        const turn = (await tableOf(page)).state.turnNumber;
+        await act(page, 'tb-roll').click();
+        await settle(page, false);
+        await act(page, 'tb-next').click();
+        await ready(page);
+        expect((await tableOf(page)).state.turnNumber, kind).toBe(turn + 1);
+        expect(errors, kind).toEqual([]);
+        await page.close();
+      }
+});

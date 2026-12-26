@@ -35,8 +35,6 @@ export interface CardFace {
   readonly land?: string;
   /** Class that sets the card's colours in cards.css; tracks use their own three. */
   readonly colours: Card | Track | 'charter';
-  /** Reserved for Phase 4: how the card is found in a printed deck. Unset, and shown nowhere. */
-  readonly physical?: { readonly code: string };
 }
 
 const LAND = {
@@ -217,7 +215,3 @@ export function card(id: CardId, o: CardOptions): HTMLElement {
     ...kids,
   );
 }
-
-/** The place where a card may still come. */
-export const emptyCard = (): HTMLElement =>
-  h('span', { cls: 'card full empty-card', attrs: { 'aria-hidden': 'true' } });

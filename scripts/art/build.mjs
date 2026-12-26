@@ -18,7 +18,14 @@ for (const n of Object.keys(files)) {
   await page.evaluate(js);
 }
 await page.addScriptTag({ content: readFileSync('scripts/art/compose.js', 'utf8') });
-const out = await page.evaluate((c) => build(c), crops);
+// the badge of a seat is its colour in the theme; the pale last seat wears its dark one
+const seats = [
+  ...readFileSync('src/render/theme.ts', 'utf8').matchAll(
+    /color: 0x([0-9a-f]{6}),\s+dark: 0x([0-9a-f]{6}),\s+light: 0x[0-9a-f]{6},\s+cloth:/g,
+  ),
+].map(([, color, dark], i) => `#${i === 5 ? dark : color}`);
+if (seats.length !== 6) throw new Error(`six seats wanted in theme.ts, found ${seats.length}`);
+const out = await page.evaluate(([c, s]) => build(c, s), [crops, seats]);
 await page.addScriptTag({ content: readFileSync('scripts/art/materials.js', 'utf8') });
 Object.assign(out.files, await page.evaluate((c) => materials(c), crops));
 for (const [name, url] of Object.entries(out.files))

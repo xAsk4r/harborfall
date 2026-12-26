@@ -107,7 +107,12 @@ test('the improvement chart shows all five levels of every track, folded and ope
   const levels = page.locator('#hud-chart .track .levels i:visible');
   await expect(levels).toHaveCount(15);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(levels).toHaveCount(15);
+  // folded on a phone each track shows its level as a number
+  await expect(levels).toHaveCount(0);
+  const number = page.locator('#hud-chart .track .levels').first();
+  expect(await number.evaluate((e) => getComputedStyle(e, '::after').content)).toBe(
+    'counter(level)',
+  );
   await page.locator('[aria-controls="hud-chart"]').click();
   await expect(levels).toHaveCount(15);
   await expect(page.locator('#hud-chart .improve:visible')).toHaveCount(3);

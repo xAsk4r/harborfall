@@ -107,8 +107,8 @@ const close = async (page: Page) => {
   await page.keyboard.press('Escape');
   await expect(page.locator('[aria-modal="true"]')).toHaveCount(0);
 };
-/** The strip with test numbers is for developers; it does not belong on the pictures. */
-const plain = (page: Page) => page.addStyleTag({ content: '.hud-dev { display: none }' });
+/** The strip with test numbers and its crosses on the map are for developers; players never see them. */
+const plain = (page: Page) => page.keyboard.press('d');
 const show = async (page: Page, state: GameState) => {
   await loadState(page, state);
   await idle(page);
@@ -269,6 +269,7 @@ for (const size of SIZES) {
       await act(page, 'x-rampart').dispatchEvent('click');
       await page.locator('.toast').waitFor();
       await look(page, shot('card-1-notice'), PLAY);
+      await page.locator('.toast.show').waitFor({ state: 'hidden' });
       const middle = await page.locator('.toast').evaluate((e) => {
         const r = e.getBoundingClientRect();
         return (r.left + r.right) / 2;
@@ -319,6 +320,7 @@ for (const size of SIZES) {
       await page.locator('#tut').check();
       await page.locator('#btn-new').click();
       await page.locator('#xtut').waitFor();
+      await plain(page);
       await look(page, shot('guide-1-expansion'), { main: '[data-act="xtut-ok"]' });
       await page.goto('/');
       await page.locator('#mode-base').check();

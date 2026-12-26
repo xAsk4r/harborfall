@@ -93,3 +93,28 @@ pirate beside a knight). Screenshots: `docs/screenshots/qa-sea/`.
 - Real phones and screen readers. Touch was emulated in Chrome.
 - S18 and S19 were measured on a shared machine and are provisional.
 - Map balance and the Arabic texts have not been tried by players.
+
+## Table mode checklist (2026-12-26)
+
+Real UI, one worker, installed Chrome. Status: all rows pass unless marked.
+
+| #   | Check                                           | Result  | Evidence                                                                                                                                                                                                          |
+| --- | ----------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1  | Every kind of table, 2 to 6 players             | pass    | `table.spec.ts`: 20 kinds, each set up and played for one turn                                                                                                                                                    |
+| T2  | Setup and three rounds by mouse and by touch    | pass    | `table.spec.ts`                                                                                                                                                                                                   |
+| T3  | Reload in the setup and in a turn               | pass    | `table.spec.ts`: the same table comes back                                                                                                                                                                        |
+| T4  | Undo and correction                             | pass    | `table.spec.ts`; 500 random tables with undo and corrections, no broken invariant                                                                                                                                 |
+| T5  | Win asked, declared, taken back                 | pass    | `table.spec.ts`                                                                                                                                                                                                   |
+| T6  | Full round: payout, seven, raid, a played card  | pass    | `table-round.spec.ts`                                                                                                                                                                                             |
+| T7  | Ships, pirate, gold, pinch zoom                 | pass    | `table-sea.spec.ts`; the pinch is emulated                                                                                                                                                                        |
+| T8  | Keyboard alone: set up, roll, build             | pass    | `table.spec.ts`                                                                                                                                                                                                   |
+| T9  | Playable with every image blocked               | pass    | `table.spec.ts`                                                                                                                                                                                                   |
+| T10 | Old or damaged save stops nothing               | pass    | `table.spec.ts`                                                                                                                                                                                                   |
+| T11 | Frame time, six players, 1366 and 1920 px, 30 s | pass    | `perf-table.spec.ts`: 1.3% and 4.1% of frames over 16.7 ms                                                                                                                                                        |
+| T12 | Design review of every screen, no score below 4 | miss    | three rounds; lowest score 3. What is left is in `docs/handoffs/table-6.md`                                                                                                                                       |
+| T13 | Lighthouse, median of 3                         | partial | accessibility 100 on all four pages. Performance: menu 95, expansion 81, sea 90 pass; base game 79 is below its limit of 86. The build from before this phase gave 76 (one run) on the same computer the same day |
+
+### Table mode: not covered by automation
+
+- Real phones, iPads and Safari; a real table of people.
+- T1 plays one turn in the browser; whole tables are played by `npm run sim:table`, without a screen.

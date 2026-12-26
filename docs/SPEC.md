@@ -1,11 +1,12 @@
 # SPEC — Harborfall (working title)
 
-Original browser game in the "trade, build, settle" genre. Single-player (1 human + 3 bots) in v1; the engine is
+Original browser game in the "trade, build, settle" genre. One player against bots, or a table of 2-6 people with real
+cards around one device (section 19). The engine is
 server-authoritative-ready so online play can be added without rewriting rules.
 
 Working title lives in ONE constant: `GAME_TITLE` in `src/config.ts`. No third-party names, logos, art or card text anywhere.
 
-Status: **Phase 1 of 5** (engine core, no visuals). Phases: 1 engine core · 2 remaining rules · 3 bots · 4 render/UI · 5 polish/online-prep.
+Status: every phase described below is built and playable. Sections keep the phase number they were written in.
 
 ---
 
@@ -23,9 +24,7 @@ Status: **Phase 1 of 5** (engine core, no visuals). Phases: 1 engine core · 2 r
 | Pieces per player  | 5 settlements, 4 cities, 15 roads                                                                 | 1 (limits), 2 (building) |
 | Dev deck (25)      | 14 knight, 5 victory point, 2 road building, 2 year of plenty, 2 monopoly                         | 1 (deck built), 2 (play) |
 
-Display names (UI only, in `src/config.ts`, engine uses ids): knight → "Warden", road_building → "Surveyor",
-year_of_plenty → "Harvest Festival", monopoly → "Grand Bazaar", victory_point → one of Lighthouse / Library /
-Market Hall / Observatory / Guildhall (flavor only).
+The engine uses ids. The names a player reads are Arabic and live in `src/ui/i18n/ar.ts` only.
 
 ### 1.2 Costs
 
@@ -81,7 +80,7 @@ Layers (arrows = "may import"): `app → ui → render → engine`, `app → bot
 ```
 docs/SPEC.md            this file
 CLAUDE.md               working conventions
-src/config.ts           GAME_TITLE, display names (UI/app only; engine does not import it)
+src/config.ts           GAME_TITLE (UI/app and the page title; engine does not import it)
 src/engine/
   types.ts              all state/action/event/error types
   rng.ts                mulberry32 + helpers (nextInt, shuffle, rollDie)
@@ -99,7 +98,11 @@ scripts/sim.ts          `npm run sim` harness
   view.ts               viewFor
   hash.ts               canonical JSON + hashState
   index.ts              public API barrel (only thing other layers import)
-src/bots/  src/render/  src/ui/  src/app/      empty placeholders (index.ts with a comment) until Phases 3-4
+  table/                table rules and session (section 19)
+src/bots/               bots (sections 8, 13, 16)
+src/render/             board, theme, motion, sounds, art manifest
+src/ui/                 screens; `table/` for table mode, `i18n/ar.ts` for every text
+src/app/                menu, bot game and table: they join engine, board and screens
 tests/engine/*.test.ts  one file per module + rules + determinism + boardgen-10k
 ```
 
@@ -299,7 +302,8 @@ Art direction lives in `docs/ART.md`; every visual number lives in `src/render/t
 
 - **Layers**: `app/main.ts` shows the static menu first and loads `app/game.ts` (Pixi, bots) with a
   dynamic `import()`. `ui` never imports the `render` barrel (only `render/theme`), so the menu paints
-  without Pixi. The UI only builds `Action`s from `getLegalActions` (plus free-form trade hands that
+  without Pixi. The fonts of the menu are preloaded; once the page has loaded, the files of a table are
+  fetched in advance (`early-files` in `vite.config.ts`). The UI only builds `Action`s from `getLegalActions` (plus free-form trade hands that
   `applyAction` validates) and renders `viewFor`.
 - **Arabic / RTL**: `dir="rtl" lang="ar"`, one dictionary in `src/ui/i18n/ar.ts`, Tajawal (OFL)
   self-hosted via `@fontsource/tajawal`, CSS logical properties. `npm run lint` also runs
@@ -688,7 +692,8 @@ The look is described in `docs/design/DESIGN.md`. What the screens do:
   `tests/ui/colours.test.ts` keeps it so.
 - **Panels** (`panels.ts`): raiders, city tracks, log and costs, and the sheets of a table. The
   list says where each one stands on a desktop, a tablet and a phone and whether it starts open,
-  compact or closed. The costs start closed and the log compact; what the player folds is remembered.
+  compact or closed. `docs/EXTENDING.md` says which file changes what; `tests/ui/one-place.test.ts`
+  keeps a seat colour, a card face, a card link, a sound and a panel's place in one file each. The costs start closed and the log compact; what the player folds is remembered.
 - **Actions** (`actions.ts`): every tile shows a picture, a word and its price. A tile that cannot be
   used stays reachable by keyboard and says why: not your turn, the price is missing, no pieces left,
   no place, or no cards in the deck. One brass button holds the next step: the dice, then the end of the turn.
@@ -760,6 +765,7 @@ On top of the others: no card in any hand or deck, no trade, none of the card ph
 - **Settings** show or hide each side element on its own (raiders, log, development, notebook, the players' badges, the turn tag, the window after a roll) and choose the arrangement: one side, or around the table, where every second place, and whatever is said to it, turns by 180 degrees. Both are remembered on the device (`harborfall.table.view.v1`).
 - **The end**: the screen says when the seat on turn has enough points; that player declares the win, or the table ends the game from the settings. The closing screen shows where the points of each player come from: the map, and the card points the table declared, and below them how often each number was thrown. It can be taken back.
 - The device does not deal or keep any card. Development and special cards come from the real decks; `src/ui/table/links.ts` says which Uno card stands for which card.
+- Everything can be done with the keyboard alone, and with every image blocked (`e2e/table.spec.ts`).
 - The screen stays on while a table is open, where the browser allows it (`src/app/awake.ts`).
 - **«لعبت بطاقة»** lists the cards of this game by their real colour and sign (`src/app/tableCards.ts`, `src/ui/table/cards.ts`). A card says what it does; pressing on follows its steps on the map through `guideCard`. A card that cannot be played now says why.
 - **The notebook** (`src/ui/table/book.ts`, pages in `pages.ts`) has eleven pages: before you play, playing cards, green, blue, yellow, red, costs, order of a turn, setup, the 7 and the raiders, our notes. Counts, prices and limits are read from the engine. The notes stay on the device (`harborfall.table.notes.v1`) and outlive a table.

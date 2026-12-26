@@ -28,6 +28,12 @@ The team is still discussing the interface, so each kind of change has one home:
 | Places and sizes of panels       | `src/ui/hud.css`, `src/ui/table/table.css`     | `a/layout.css`   |
 | Faces of cards                   | `src/ui/cards.ts`, `src/ui/cards.css`          | `a/cards.css`    |
 | What a shared component contains | `src/ui/parts.ts`, `src/ui/parts.css`          | `parts.ts`       |
+| Which real card means which card | `src/ui/table/links.ts`                        |                  |
+| Sounds                           | `src/render/sounds.ts`                         |                  |
+| Times and curves of motion       | `src/render/motion.ts`                         |                  |
+| Size of all on large screens     | `--k` in `src/ui/parts.css`                    |                  |
+
+`docs/EXTENDING.md` is the same list in Arabic with examples. `tests/ui/one-place.test.ts` proves it for a seat colour, a card face, a card link, a sound and a panel's place.
 
 `theme.ts` is the only file with colour values, apart from the three files that paint pictures in code when an image is missing (`textures.ts`, `expansionArt.ts`, `seaArt.ts`). Vite writes its values into the page as CSS variables before the first paint, and both board renderers read the same object, so a seat is defined once. `tests/ui/colours.test.ts` fails when another file has a colour or uses a variable that nobody defines.
 
@@ -139,7 +145,7 @@ Rules: no letter-spacing in Arabic. No Rakkas below 24 px, except the count badg
 - Token: cream disc, Rakkas numeral, dots below. 6 and 8 are red. In table mode 6 and 9 are underlined, on the tokens and in the total.
 - Rolled hex: a yellow rim with an ink edge and a soft glow. The painting stays untouched. Other hexes are darkened by 34 % from the roll until "next turn", so everyone around the table sees at a glance which land pays. Before the roll the whole map is bright. The owner saw this and kept it (2026-12-25).
 - Both modes draw the same board with the same pieces (`BoardRenderer`).
-- The board is never mirrored, and panels never resize it. A panel may cover sea, but not a hex or a harbor. Exceptions: the card reference, and any sheet that a player opens on a tablet or phone. They close again with one press.
+- The board is never mirrored. Beside an open sheet of a table on a large screen it moves aside; otherwise panels never resize it. A panel may cover sea, but not a hex or a harbor. Exceptions: the card reference, and any sheet that a player opens on a tablet or phone. They close again with one press.
 
 ## 8. Components and states
 

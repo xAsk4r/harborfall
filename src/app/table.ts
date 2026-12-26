@@ -787,7 +787,9 @@ export async function openTable(o: TableOptions): Promise<TableHandle> {
           return t(
             legal.some((a) => a.type === 'place_setup_ship')
               ? 'status.setupRoute'
-              : 'status.setupRoad',
+              : isX && s.phase === 'setup_backward'
+                ? 'table.setupCityRoad'
+                : 'status.setupRoad',
           );
         return t(
           isX && s.phase === 'setup_backward' ? 'table.setupCity' : 'status.setupSettlement',

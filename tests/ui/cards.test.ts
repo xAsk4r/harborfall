@@ -24,8 +24,4 @@ describe('card registry', () => {
   it('dresses a special card in the colours of its deck', () => {
     for (const b of BOONS) expect(faceOf(b.id).colours).toBe(b.deck);
   });
-
-  it('leaves the field for printed cards unset', () => {
-    expect(CARD_FACES.filter((f) => 'physical' in f)).toEqual([]);
-  });
 });

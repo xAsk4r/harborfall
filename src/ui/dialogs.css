@@ -39,9 +39,19 @@
   align-content: start;
   gap: var(--s12);
   min-block-size: 0;
-  padding: var(--s8) var(--s24) var(--s16);
+  padding: var(--s8) var(--s24) 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+/* what goes on below fades out at the edge; at the end this lies in the empty margin */
+.modal-body::after {
+  position: sticky;
+  bottom: 0;
+  block-size: 28px;
+  margin-block-start: -24px;
+  pointer-events: none;
+  content: '';
+  background: linear-gradient(transparent, var(--paper));
 }
 .modal-body p {
   font-size: 16px;
@@ -180,6 +190,16 @@
 }
 .ans.reject {
   color: var(--bad);
+}
+/* goods are dark as the wood: on parchment they are seen */
+.btn.counter .goods {
+  box-sizing: content-box;
+  padding: 3px;
+  background: var(--paper-hi);
+  border-radius: var(--r4);
+}
+.btn.counter {
+  background-size: 1400px auto;
 }
 .counter-own {
   display: grid;
