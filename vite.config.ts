@@ -8,8 +8,12 @@ const FIRST_FONTS = /(?:rakkas-(?:arabic|latin)-400|tajawal-arabic-500)-normal.*
 /** Ways to draw that Pixi takes only when WebGL is missing. */
 const SPARE = /WebGPU|CanvasRenderer/;
 
-/** Runs in the page: fetches files at the lowest priority once the page itself has everything. */
-const whenIdle = `(files) => addEventListener('load', () => {
+/**
+ * Runs in the page: fetches files at the lowest priority once the menu has come to rest. Right at
+ * `load` they would share the line with the first painting of the title.
+ */
+const REST_MS = 3000;
+const whenIdle = `(files) => addEventListener('load', () => setTimeout(() => {
   for (const f of files) {
     const l = document.createElement('link');
     l.rel = 'prefetch';
@@ -17,7 +21,7 @@ const whenIdle = `(files) => addEventListener('load', () => {
     l.href = './' + f;
     document.head.append(l);
   }
-})`;
+}, ${REST_MS}))`;
 
 /**
  * What the page asks for early. The fonts of the menu come at once. The files of a table come when
