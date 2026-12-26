@@ -259,6 +259,7 @@ export const ar = {
   'table.log': 'السجل',
   'table.growth': 'التطوير',
   'table.setupCity': 'ضع مدينتك على أحد المواضع المضيئة',
+  'table.setupCityRoad': 'ضع طريقاً بجانب مدينتك',
   'table.setupStep1': 'الجولة الأولى، الخطوة {n} من {max}',
   'table.setupStep2': 'الجولة الثانية، الخطوة {n} من {max}. الترتيب معكوس',
   'table.main': 'ابنِ أو تاجر، ثم أنهِ الدور',
@@ -365,6 +366,7 @@ export const ar = {
   'trade.accept': 'أوافق',
   'trade.reject': 'أرفض',
   'trade.counter': 'عرض مضاد: أعطيه {give} مقابل {want}',
+  'trade.bothSides': 'اختر ما تعطيه وما تريده',
   'trade.cannotPay': 'لا تملك الكروت المطلوبة',
   'trade.responses': 'ردود اللاعبين',
 
@@ -803,6 +805,7 @@ export const ar = {
   'prompt.discardBoon': 'لديك أكثر من 4 بطاقات خارقة: تخلّص من واحدة',
   'prompt.give': 'اختر البطاقات التي ستعطيها',
   'prompt.take': 'اختر البطاقات التي ستأخذها',
+  'status.give': 'اختر البطاقات التي تعطيها',
   'prompt.giveTitle': 'أعطِ {n} بطاقات',
   'prompt.takeTitle': 'خذ {n} بطاقات',
   'prompt.confirm': 'تأكيد',

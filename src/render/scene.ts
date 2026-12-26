@@ -1844,9 +1844,13 @@ export class BoardRenderer {
       const half = theme.hexRadius * 0.3;
       const g = new Graphics();
       // a row of lamps, so an empty place never looks like a road of the yellow player
-      g.moveTo(-half, 0)
-        .lineTo(half, 0)
-        .stroke({ width: 17 * k, color: ink, cap: 'round' });
+      for (const [width, color] of [
+        [21, gold],
+        [16, ink],
+      ] as const)
+        g.moveTo(-half, 0)
+          .lineTo(half, 0)
+          .stroke({ width: width * k, color, cap: 'round' });
       const lamp = Math.min(6 * k, half * 0.36);
       for (const at of [-0.92, 0, 0.92]) g.circle(at * half, 0, lamp).fill(theme.highlight.hover);
       const w = reach(12);

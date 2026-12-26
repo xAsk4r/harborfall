@@ -148,6 +148,9 @@
   display: grid;
   gap: var(--s8);
 }
+.bots > .choice-set {
+  margin-block-start: var(--s8);
+}
 .seed-row {
   margin-block-start: var(--s12);
   display: grid;

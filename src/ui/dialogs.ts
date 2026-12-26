@@ -512,6 +512,7 @@ function dealBuilder(
   mine: readonly [cls: string, cards: Cards, held: Partial<Cards>],
   theirs: readonly [cls: string, cards: Cards, held: null],
   withCommodities: boolean,
+  changed: () => void = () => undefined,
 ): HTMLElement {
   const rows: [Partial<Record<Card, Stepper>>, Partial<Record<Card, Stepper>>] = [{}, {}];
   const side = (i: 0 | 1, label: string) => {
@@ -529,6 +530,7 @@ function dealBuilder(
             other[id] = 0;
             rows[i === 0 ? 1 : 0][id]?.set(0);
           }
+          changed();
         });
         rows[i][id] = row;
         return row.el;
@@ -614,6 +616,7 @@ function counterBuilder(
   const go = button(
     t('trade.sendCounter'),
     () => {
+      if (go.getAttribute('aria-disabled') === 'true') return;
       const [give, giveCom] = split(theirs);
       const [want, wantCom] = split(mine);
       error.textContent = send(give, want, giveCom, wantCom) ?? '';
@@ -621,6 +624,10 @@ function counterBuilder(
     'btn primary',
     { attrs: { 'data-act': 'send-counter' } },
   );
+  const some = (c: Cards) => Object.values(c).some((n) => n > 0);
+  // an offer has something on both sides
+  const check = () => explain(go, some(mine) && some(theirs) ? null : t('trade.bothSides'));
+  check();
   const el = h(
     'details',
     {
@@ -640,6 +647,7 @@ function counterBuilder(
       ['want', mine, { ...own.hand, ...own.commodities }],
       ['give', theirs, null],
       own.commodities !== undefined,
+      check,
     ),
     error,
   );

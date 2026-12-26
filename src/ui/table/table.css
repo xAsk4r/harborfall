@@ -189,6 +189,9 @@
   font-size: 14px;
   white-space: nowrap;
 }
+.tb .build-tile[data-act='tb-card'] .label {
+  font-size: 12.5px;
+}
 .tb .build-tile .price {
   gap: 0;
 }
@@ -772,6 +775,10 @@
   .tb:has([data-slot^='side']:not([hidden])) {
     --after: calc(var(--edge) + var(--col) + 10px + 312px + 34px);
   }
+}
+/* the notebook lies over the tools: nothing of them looks out at its edge */
+.tb:has([data-slot='whole']:not([hidden])) .work {
+  visibility: hidden;
 }
 /* everything but the strip and the side buttons */
 .tb [data-slot='whole'] {

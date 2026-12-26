@@ -840,6 +840,7 @@ export async function startGame(o: GameOptions): Promise<GameHandle> {
         );
       default:
         if (state.trade !== null && state.current !== human) return t('status.answer');
+        if (legal.some((a) => a.type === 'give_cards')) return t('status.give');
         return mode && mode !== 'route'
           ? t('status.place', { what: t(`hud.${mode}`) })
           : t('status.main');

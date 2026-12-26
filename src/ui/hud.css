@@ -989,8 +989,7 @@
     display: grid;
     gap: 8px;
   }
-  .hud-side,
-  .hud-side.left {
+  .hud-side:is(.left, .right) {
     position: relative;
     inset: auto;
     flex-direction: row;
