@@ -654,6 +654,7 @@ export const ar = {
   'card.or': ' أو ',
   'card.pick': 'أي بطاقة لعبت؟',
   'card.play': 'العبها',
+  'card.press': 'اضغطها لتلعبها',
   'card.reveal': 'كشفت معلمًا',
   'card.back': 'بطاقة أخرى',
   'card.people': 'أنتم',

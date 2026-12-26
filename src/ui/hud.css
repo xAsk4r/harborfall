@@ -540,6 +540,11 @@
   color: var(--bad);
   text-align: center;
 }
+.reader .hint {
+  padding: 6px 10px 10px;
+  font-weight: 700;
+  text-align: center;
+}
 .read-card .card.full {
   inline-size: 230px;
   margin: 0 auto;
@@ -1048,6 +1053,7 @@
     box-shadow: var(--depth-4);
   }
   .hud .hud-log[data-look='open'] {
+    inset-block: 8px auto;
     max-block-size: 60%;
   }
 
@@ -1172,10 +1178,23 @@
     inline-size: 32px;
     block-size: 32px;
   }
+  /* five discs are too small to count here: the level as a number */
+  [data-look='compact'] .track {
+    padding-block-end: 13px;
+  }
+  [data-look='compact'] .track .levels {
+    counter-reset: level;
+    font: 800 14px/1 var(--text);
+  }
+  [data-look='compact'] .track .levels::after {
+    content: counter(level);
+  }
   [data-look='compact'] .track .levels i {
-    inline-size: 6.5px;
-    block-size: 6.5px;
-    border-width: 1.2px;
+    position: absolute;
+    visibility: hidden;
+  }
+  [data-look='compact'] .track .levels i.on {
+    counter-increment: level;
   }
 
   /* cards without their words: the picture and the number fit the hand of a phone */

@@ -250,7 +250,7 @@ export class HandView {
     this.reader.replaceChildren(
       card(c.id, {
         size: 'full',
-        foot: c.why === null ? null : h('p', { cls: 'why', text: c.why }),
+        foot: h('p', { cls: c.why === null ? 'hint' : 'why', text: c.why ?? t('card.press') }),
       }),
     );
     this.reader.dataset['of'] = key;
@@ -258,9 +258,13 @@ export class HandView {
     const at = by.getBoundingClientRect();
     const w = this.reader.offsetWidth;
     // physical sides: the place comes from the screen, the same in both writing directions
-    const left = Math.max(8, Math.min(window.innerWidth - w - 8, at.left + at.width / 2 - w / 2));
+    // on a wide screen the free sea under the opponents, where it hides neither land nor harbors
+    const over = window.innerWidth > 1100 ? Infinity : at.left + at.width / 2 - w / 2;
+    const left = Math.max(8, Math.min(window.innerWidth - w - 14, over));
+    const warned = document.querySelector('.boon-warn.over:not([hidden])')?.getBoundingClientRect();
+    const foot = Math.min(at.top, warned?.top ?? Infinity);
     this.reader.style.left = `${left}px`;
-    this.reader.style.bottom = `${window.innerHeight - at.top + 20}px`;
+    this.reader.style.bottom = `${window.innerHeight - foot + (warned ? 8 : 20)}px`;
   }
 
   private hide(): void {

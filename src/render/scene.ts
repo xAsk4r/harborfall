@@ -358,7 +358,7 @@ export class BoardRenderer {
       this.scaleLabels();
       if (this.highlights.children.length > 0)
         this.lands.alpha = this.highlights.alpha =
-          0.78 + 0.22 * Math.sin((performance.now() * Math.PI) / this.theme.motion.ms.breathe);
+          0.88 + 0.12 * Math.sin((performance.now() * Math.PI) / this.theme.motion.ms.breathe);
       void t;
     });
     this.sync(state);
@@ -1843,15 +1843,12 @@ export class BoardRenderer {
       const { x, y, angle } = L.edge(e);
       const half = theme.hexRadius * 0.3;
       const g = new Graphics();
-      // hollow, so an empty place never looks like a road of the yellow player
-      for (const [width, color] of [
-        [17, ink],
-        [12, gold],
-        [5, ink],
-      ] as const)
-        g.moveTo(-half, 0)
-          .lineTo(half, 0)
-          .stroke({ width: width * k, color, cap: 'round' });
+      // a row of lamps, so an empty place never looks like a road of the yellow player
+      g.moveTo(-half, 0)
+        .lineTo(half, 0)
+        .stroke({ width: 17 * k, color: ink, cap: 'round' });
+      const lamp = Math.min(6 * k, half * 0.36);
+      for (const at of [-0.92, 0, 0.92]) g.circle(at * half, 0, lamp).fill(theme.highlight.hover);
       const w = reach(12);
       g.hitArea = new Polygon([-half - 6, -w, half + 6, -w, half + 6, w, -half - 6, w]);
       g.position.set(x, y);

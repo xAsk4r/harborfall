@@ -252,13 +252,13 @@
   line-height: 1.45;
 }
 .fix-tools {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
   gap: 5px;
 }
 .fix-tools .btn {
-  flex: 1 0 auto;
-  padding-inline: 8px;
+  min-inline-size: 0;
+  padding-inline: 2px;
   font-size: 14px;
 }
 .fix-more {
@@ -280,7 +280,7 @@
   gap: 6px;
 }
 .fix-panel .foot .btn {
-  flex: 1;
+  flex: 1 0 auto;
   min-block-size: 46px;
   padding-inline: 8px;
 }
@@ -1592,8 +1592,28 @@
   .tb:not(.x, .at-sea) .tiles {
     grid-template-columns: repeat(3, 1fr);
   }
+  /* eleven tiles: the picture stands beside the words */
+  .tb.x.at-sea .build-tile {
+    display: grid;
+    grid-template-columns: 21px minmax(0, 1fr);
+    gap: 0 2px;
+    align-content: center;
+    padding: 2px 3px;
+  }
   .tb.x.at-sea .build-tile .pic-box {
-    display: none;
+    grid-row: 1 / span 2;
+    block-size: 30px;
+    font-size: 22px;
+  }
+  .tb.x.at-sea .build-tile .pic {
+    block-size: 28px;
+    max-inline-size: 21px;
+  }
+  .tb.x.at-sea .build-tile .label {
+    font-size: 12px;
+    line-height: 1.2;
+    letter-spacing: -0.2px;
+    white-space: normal;
   }
   /* the spots to tap stay in sight above the tools */
   .tb.fixing {
@@ -1603,9 +1623,6 @@
     max-block-size: 336px;
     padding-block-end: 0;
     overflow: auto;
-  }
-  .fix-panel .hint {
-    display: none;
   }
   .fix-tools .btn {
     padding-inline: 5px;

@@ -594,7 +594,7 @@ export function incomingTradeDialog(
       ),
     );
   });
-  if (m.own !== undefined) modal.body.append(counterBuilder(m.own, cb.custom, modal.footer));
+  if (m.own !== undefined) modal.body.append(counterBuilder(m.own, cb.custom, modal.footer, ok));
   return modal;
 }
 
@@ -606,6 +606,7 @@ function counterBuilder(
   own: NonNullable<IncomingModel['own']>,
   send: (give: Hand, want: Hand, giveCom: CommodityHand, wantCom: CommodityHand) => string | null,
   footer: HTMLElement,
+  accept: HTMLElement,
 ): HTMLElement {
   const mine = noCards();
   const theirs = noCards();
@@ -617,12 +618,22 @@ function counterBuilder(
       const [want, wantCom] = split(mine);
       error.textContent = send(give, want, giveCom, wantCom) ?? '';
     },
-    'btn',
+    'btn primary',
     { attrs: { 'data-act': 'send-counter' } },
   );
   const el = h(
     'details',
-    { cls: 'counter-own', on: { toggle: () => (el.open ? footer.append(go) : go.remove()) } },
+    {
+      cls: 'counter-own',
+      on: {
+        toggle: () => {
+          if (el.open) footer.append(go);
+          else go.remove();
+          // brass goes to the button of what the player is doing
+          accept.classList.toggle('primary', !el.open);
+        },
+      },
+    },
     h('summary', { text: t('trade.ownCounter'), attrs: { 'data-act': 'own-counter' } }),
     // the proposer gives what I ask for, and wants what I offer
     dealBuilder(
@@ -753,12 +764,14 @@ export function victoryDialog(m: VictoryModel, cb: { again(): void; menu(): void
       {},
       ...facts.map(([label, of]) => {
         const best = Math.max(...ranked.map(of));
+        // a mark for whoever stands alone at the top, not for a tie
+        const alone = best > 0 && ranked.filter((r) => of(r) === best).length === 1;
         return h(
           'tr',
           {},
           h('th', { text: label, attrs: { scope: 'row' } }),
           ...ranked.map((r) =>
-            h('td', { cls: best > 0 && of(r) === best ? 'best' : '', text: String(of(r)) }),
+            h('td', { cls: alone && of(r) === best ? 'best' : '', text: String(of(r)) }),
           ),
         );
       }),

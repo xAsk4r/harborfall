@@ -550,6 +550,8 @@ export class Hud {
     this.discard.hidden = !x?.can.discardBoon;
     const c = this.x ? (m.choice ?? null) : null;
     this.root.classList.toggle('choosing', c !== null);
+    // an open question is the next step, not the end of the turn
+    this.main.endTurn.classList.toggle('primary', c === null);
     // many answers need the room of the hand on a phone, and they show the same cards anyway
     this.root.classList.toggle('many', (c?.options.length ?? 0) > 5);
     this.choice.update(c);

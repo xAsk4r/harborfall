@@ -191,6 +191,16 @@
 .ans.reject {
   color: var(--bad);
 }
+/* goods are dark as the wood: on parchment they are seen */
+.btn.counter .goods {
+  box-sizing: content-box;
+  padding: 3px;
+  background: var(--paper-hi);
+  border-radius: var(--r4);
+}
+.btn.counter {
+  background-size: 1400px auto;
+}
 .counter-own {
   display: grid;
   gap: var(--s8);

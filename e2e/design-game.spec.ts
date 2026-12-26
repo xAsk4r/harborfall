@@ -320,6 +320,7 @@ for (const size of SIZES) {
       await page.locator('#tut').check();
       await page.locator('#btn-new').click();
       await page.locator('#xtut').waitFor();
+      await plain(page);
       await look(page, shot('guide-1-expansion'), { main: '[data-act="xtut-ok"]' });
       await page.goto('/');
       await page.locator('#mode-base').check();
