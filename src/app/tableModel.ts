@@ -201,7 +201,8 @@ export function handsLeft(
       card: cardName(hand.card === 'canal_works' ? 'grain' : 'ore'),
     });
   const laid = hand ?? of(events, 'boon_played')[0];
-  const what = laid && cardPart(laid.card, 'people');
+  // these dice were thrown and paid out already
+  const what = laid && laid.card !== 'fate_weaver' && cardPart(laid.card, 'people');
   if (!what) return null;
   return hand?.players ? t('card.affects', { names: names(hand.players), what }) : what;
 }

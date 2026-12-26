@@ -460,7 +460,8 @@ export class TradeDialog {
         button(
           t('trade.confirmWith', { name: playerName(p) }),
           () => this.cb.confirm(p),
-          'btn primary',
+          // brass says there is one next step; two willing players are a choice
+          o.confirmable.length > 1 ? 'btn' : 'btn primary',
           { attrs: { 'data-act': `confirm-trade-${p}` } },
         ),
       );

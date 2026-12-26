@@ -306,7 +306,7 @@
 [data-look='compact'] .track {
   position: relative;
   display: block;
-  padding: 0 0 6px;
+  padding: 0 0 13px;
   border: 0;
 }
 [data-look='compact'] .track > :not(.track-pic, .levels) {
@@ -360,7 +360,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--s8);
-  block-size: 420px;
+  max-block-size: 420px;
   padding: var(--s12);
   font-size: var(--fs-body);
 }
@@ -1048,7 +1048,7 @@
     box-shadow: var(--depth-4);
   }
   .hud .hud-log[data-look='open'] {
-    block-size: 60%;
+    max-block-size: 60%;
   }
 
   .hud-bottom {
@@ -1173,9 +1173,9 @@
     block-size: 32px;
   }
   [data-look='compact'] .track .levels i {
-    inline-size: 8px;
-    block-size: 8px;
-    border-width: 1.4px;
+    inline-size: 6.5px;
+    block-size: 6.5px;
+    border-width: 1.2px;
   }
 
   /* cards without their words: the picture and the number fit the hand of a phone */

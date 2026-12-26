@@ -188,7 +188,10 @@ export class TableHud {
       on.room();
     });
 
-    this.panels = new PanelSet(() => this.refresh());
+    this.panels = new PanelSet(() => {
+      this.refresh();
+      on.room();
+    });
     const close = () => void this.panels.close();
     this.player = playerSheet(0, kind, { close, rename: on.rename, points: on.points });
     const sheets: readonly (readonly [PanelId, Sheet, HTMLButtonElement | undefined])[] = [
@@ -428,6 +431,7 @@ export class TableHud {
     const taken = dice ? dice.above + dice.below : 0;
     const beside = dice !== null && free.height - taken > LEAST_WINDOW;
     this.window.show(r, beside);
+    this.calm();
     const { style } = this.window.el;
     const edge = far ? window.innerHeight - free.bottom : free.top;
     style.setProperty('--dice-room', beside ? `${taken + edge}px` : '');
@@ -439,6 +443,7 @@ export class TableHud {
     if (!this.telling) return;
     const had = this.window.el.contains(document.activeElement);
     this.window.hide();
+    this.calm();
     this.root.classList.remove('telling');
     if (had) this.main.focus({ preventScroll: true });
     this.on.told();
@@ -458,12 +463,19 @@ export class TableHud {
       m.seats.map((s) => s.id),
     );
     this.cards.el.classList.toggle('flip', this.across(m.current));
+    this.calm();
   }
 
   closeCards(): boolean {
     const was = !this.cards.el.hidden;
     this.cards.hide();
+    this.calm();
     return was;
+  }
+
+  /** An open window holds the next step, so the button at the edge gives up its brass. */
+  private calm(): void {
+    this.main.classList.toggle('primary', !this.telling && this.cards.el.hidden === true);
   }
 
   get telling(): boolean {

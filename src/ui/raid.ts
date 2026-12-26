@@ -124,7 +124,9 @@ export function raidOverlay(r: RaidView, ms: number, tell?: RaidTelling): Promis
       outcome(r, tell),
     );
     modal.footer.append(
-      button(t('raid.skip'), () => modal.close(), 'btn', { attrs: { 'data-act': 'raid-skip' } }),
+      button(t('raid.go'), () => modal.close(), 'btn primary', {
+        attrs: { 'data-act': 'raid-skip' },
+      }),
     );
     modal.show();
   });

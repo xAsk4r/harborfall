@@ -149,6 +149,7 @@
   gap: var(--s8);
 }
 .seed-row {
+  margin-block-start: var(--s12);
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;

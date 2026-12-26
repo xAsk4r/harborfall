@@ -145,7 +145,7 @@ Rules: no letter-spacing in Arabic. No Rakkas below 24 px, except the count badg
 - Token: cream disc, Rakkas numeral, dots below. 6 and 8 are red. In table mode 6 and 9 are underlined, on the tokens and in the total.
 - Rolled hex: a yellow rim with an ink edge and a soft glow. The painting stays untouched. Other hexes are darkened by 34 % from the roll until "next turn", so everyone around the table sees at a glance which land pays. Before the roll the whole map is bright. The owner saw this and kept it (2026-12-25).
 - Both modes draw the same board with the same pieces (`BoardRenderer`).
-- The board is never mirrored, and panels never resize it. A panel may cover sea, but not a hex or a harbor. Exceptions: the card reference, and any sheet that a player opens on a tablet or phone. They close again with one press.
+- The board is never mirrored. Beside an open sheet of a table on a large screen it moves aside; otherwise panels never resize it. A panel may cover sea, but not a hex or a harbor. Exceptions: the card reference, and any sheet that a player opens on a tablet or phone. They close again with one press.
 
 ## 8. Components and states
 

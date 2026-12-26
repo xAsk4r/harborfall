@@ -606,6 +606,27 @@ legend,
     0 0 0 6px var(--focus);
 }
 
+/* heading of a panel: its name, then the button that closes it */
+.panel-head {
+  --seal: 34px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.panel-head h2 {
+  flex: 1;
+  min-inline-size: 0;
+  font: 800 17px/1.4 var(--text);
+  overflow-wrap: anywhere;
+}
+.panel-head .field {
+  flex: 1;
+  inline-size: 0;
+}
+.panel-head [hidden] {
+  display: none;
+}
+
 /* a line that says something for a moment; two classes, because screens reset their paragraphs */
 .toast.panel {
   position: fixed;

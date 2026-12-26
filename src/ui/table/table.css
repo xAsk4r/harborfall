@@ -710,6 +710,9 @@
 }
 /* not now: it can still be read */
 .hand-card.off {
+  color: var(--ink-soft);
+}
+.hand-card.off > :first-child {
   opacity: 0.5;
 }
 .card-read {
@@ -764,6 +767,12 @@
 .tb [data-slot='side-bottom'] {
   bottom: calc(var(--dock-b) + var(--dock-h) + 26px);
 }
+/* beside an open sheet the map moves aside; on smaller screens the sheet lies over it */
+@media (min-width: 1101px) {
+  .tb:has([data-slot^='side']:not([hidden])) {
+    --after: calc(var(--edge) + var(--col) + 10px + 312px + 34px);
+  }
+}
 /* everything but the strip and the side buttons */
 .tb [data-slot='whole'] {
   inset: 14px calc(var(--edge) + var(--col) + 10px) calc(var(--dock-b) + var(--dock-h) + 24px)
@@ -771,25 +780,6 @@
   z-index: 4;
   inline-size: auto;
   max-block-size: none;
-}
-.panel-head {
-  --seal: 34px;
-  display: flex;
-  gap: 9px;
-  align-items: center;
-}
-.panel-head h2 {
-  flex: 1;
-  min-inline-size: 0;
-  font: 800 17px/1.4 var(--text);
-  overflow-wrap: anywhere;
-}
-.panel-head .field {
-  flex: 1;
-  inline-size: 0;
-}
-.panel-head [hidden] {
-  display: none;
 }
 .tb [data-slot] h3 {
   font: 800 15.5px/1.4 var(--text);
@@ -1125,7 +1115,7 @@
   font: 400 24px/1 var(--display);
 }
 .page .ladder {
-  grid-template-columns: 34px 96px 1fr;
+  grid-template-columns: 42px 96px 1fr;
   gap: 0 10px;
   align-items: center;
   padding-block: 5px;
@@ -1547,6 +1537,10 @@
     gap: 6px;
   }
   .tb .util > :nth-child(2):not(:last-child) {
+    display: none;
+  }
+  /* the seal says who threw it; the words would lie on the badges below */
+  .tb .result .by {
     display: none;
   }
   .tb .side {
